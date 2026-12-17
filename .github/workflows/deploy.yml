@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,27 +40,44 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
-      - name: Upload Pages artifact
+      - name: Upload site
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-artifact@v4
         with:
+          name: site
           path: dist
+          retention-days: 3
 
   deploy:
-    name: Deploy to GitHub Pages
+    # Publishes the verified build to the gh-pages branch, which GitHub Pages serves.
+    # Regular commits on top of the branch: no force push, history stays intact.
+    name: Deploy to GitHub Pages (gh-pages branch)
     needs: verify
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
     steps:
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
+      - uses: actions/checkout@v5
         with:
-          enablement: true
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          ref: gh-pages
+          path: site
+      - uses: actions/download-artifact@v5
+        with:
+          name: site
+          path: build
+      - name: Commit build to gh-pages
+        run: |
+          find site -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r build/. site/
+          touch site/.nojekyll
+          cd site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Deploy ${GITHUB_SHA::7}"
+          git push origin gh-pages

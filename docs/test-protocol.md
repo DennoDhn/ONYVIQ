@@ -32,4 +32,4 @@ Doku-Screenshots: `node scripts/screenshots.mjs` gegen `npm run preview`.
 
 ## CI
 
-Der Workflow `.github/workflows/deploy.yml` führt dieselben Schritte bei jedem Push auf `main` aus und veröffentlicht nur bei Erfolg.
+Der Workflow `.github/workflows/deploy.yml` führt dieselben Schritte bei jedem Push auf `main` aus und veröffentlicht nur bei Erfolg auf den Branch `gh-pages`. Erster CI-Lauf auf GitHub (Run 50102602109): Prüf-Job mit Lint, Typecheck, Unit-Tests, Build und E2E grün; der damalige Deploy-Schritt über `actions/configure-pages` scheiterte, weil das Workflow-Token Pages nicht erstmalig aktivieren darf – daher die Umstellung auf den `gh-pages`-Branch.

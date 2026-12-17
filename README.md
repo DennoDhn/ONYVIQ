@@ -40,7 +40,9 @@ Weitere Skripte: `npm run icons` (PNG-Icons aus der Marke rendern), `node script
 
 ## Deployment
 
-GitHub Actions (`.github/workflows/deploy.yml`) installiert per `npm ci`, führt Lint, Typecheck, Unit-Tests, Build und E2E-Tests aus und veröffentlicht `dist/` über GitHub Pages. Rechte des Workflows: `contents: read`, `pages: write`, `id-token: write`. Es werden keine Secrets benötigt.
+Live-Vorschau: **https://dennodhn.github.io/ONYVIQ/**
+
+GitHub Actions (`.github/workflows/deploy.yml`) installiert per `npm ci`, führt Lint, Typecheck, Unit-Tests, Build und E2E-Tests aus. Nur wenn alles grün ist, wird `dist/` als normaler Commit auf den Branch `gh-pages` gelegt, den GitHub Pages ausliefert. Rechte: Prüf-Job `contents: read`, Deploy-Job `contents: write`. Es werden keine Secrets benötigt.
 
 Die App nutzt Hash-Routing und relative Pfade (`base: './'`), funktioniert daher unter jedem Pages-Unterpfad und bei Reload/Deep-Links.
 
