@@ -1,0 +1,35 @@
+# Testprotokoll
+
+Lokaler Lauf am 17.12.2026 in einer Linux-Umgebung (Node 22, Chromium über Playwright 1.63), ausgehend von einem sauberen `npm ci`.
+
+| Schritt | Befehl | Exit-Code | Ergebnis |
+|---|---|---|---|
+| Installation | `npm ci` | 0 | Lockfile-Installation |
+| Lint | `npm run lint` | 0 | keine Befunde |
+| Typecheck | `npm run typecheck` | 0 | TypeScript strict, keine Fehler |
+| Unit-Tests | `npm test` | 0 | 3 Dateien, 34 Tests bestanden |
+| Build | `npm run build` | 0 | `dist/` inkl. Service Worker, 31 Precache-Einträge |
+| E2E | `npm run e2e` | 0 | 31 bestanden, 1 übersprungen (Lasttest nur Desktop) |
+
+## Abgedeckte E2E-Fälle (Projekte „mobile“ = Pixel 7 und „desktop“ = 1440 × 900)
+
+- Global Chat: senden, reagieren (Respekt), antworten mit Zitat, bearbeiten („bearbeitet“), löschen mit Bestätigung; kein Bild-Button im Global Chat
+- Suche mit Sprung zur Nachricht; privat speichern und im Tab „Gespeichert“ wiederfinden
+- Filter „Nur an mich“: Indikator „Filter (1 aktiv)“, Zurücksetzen
+- Ansicht Compact wird angewendet
+- Deep Link + Reload behalten die Sitzung; Zurück-Navigation
+- Privat: eingehende Anfrage annehmen, danach privat schreiben
+- Jugendbereich: eigener Global Chat (14–17), keine privaten Nachrichten, kein Council
+- Council: Mitglied ohne Zugriff; Moderatorin übernimmt einen Fall, verwarnt mit Begründung, Fall „Gelöst“, Eintrag im Audit
+- Barrierefreiheit (axe, inkl. Farbkontrast, ohne „serious“/„critical“ Befunde): Welcome, Global, Räume, Privat, Profil sowie Global im hellen Theme
+- Last (Desktop): Szenario 5.000 Personen, 50/s und Burst 100/s → gemessene Verarbeitung > 10/s, höchstens 320 DOM-Zeilen, Eingabe reagiert < 1,5 s
+
+## Visuelle Prüfung
+
+Manuelle Sichtprüfung von Screenshots bei 320 × 640, 390 × 844, 768 × 1024 und 1440 × 900 (dunkle und helle Themes, alle Hauptbereiche, Sheets, Council, Demo Studio). Dabei gefundene und behobene Fehler u. a.: abgeschnittene Segment-Steuerungen, überlappende Lesemodus-Taste, wiederholte Namenszeilen in 1:1-Chats, verschobene Avatar-Initialen, zu geringer Kontrast von Metatexten, verlorene Sitzung nach Reload (Persistenz wurde durch Debounce nie geschrieben).
+
+Doku-Screenshots: `node scripts/screenshots.mjs` gegen `npm run preview`.
+
+## CI
+
+Der Workflow `.github/workflows/deploy.yml` führt dieselben Schritte bei jedem Push auf `main` aus und veröffentlicht nur bei Erfolg.

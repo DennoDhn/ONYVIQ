@@ -1,0 +1,304 @@
+/**
+ * ONYVIQ domain model.
+ *
+ * Invariants (enforced by policies in this folder, and later by the server):
+ * - PublicProfile never carries account data (e-mail, birth date, legal name).
+ * - Age bands are strictly separated: no entity of one band is ever visible to the other.
+ * - Account type, rank, title and role are independent dimensions. Rank and title never grant permissions.
+ * - The demo adapter's policy checks are a UX simulation, not a security boundary.
+ */
+
+export type Id = string;
+export type IsoTime = string;
+/** Epoch milliseconds. */
+export type Millis = number;
+
+export type AgeBand = 'adult' | 'youth';
+export const AGE_BAND_LABEL: Record<AgeBand, string> = { adult: '18+', youth: '14–17' };
+
+export type VerificationState = 'unverified' | 'pending' | 'verified' | 'revoked';
+export type AccountType = 'member' | 'team';
+
+export type PresenceState = 'online' | 'away' | 'dnd' | 'open' | 'invisible';
+
+export type Interest = 'talk' | 'friends' | 'meet' | 'flirt' | 'photos';
+/** Interests visible in the adult band. The youth band only supports neutral conversation. */
+export const ADULT_INTERESTS: Interest[] = ['talk', 'friends', 'meet', 'flirt', 'photos'];
+export const YOUTH_INTERESTS: Interest[] = ['talk', 'friends'];
+
+export type Rank = 'member' | 'regular' | 'insider' | 'ambassador' | 'elite' | 'legacy';
+export const RANK_ORDER: Rank[] = ['member', 'regular', 'insider', 'ambassador', 'elite', 'legacy'];
+
+export type TitleId =
+  | 'early-member'
+  | 'pioneer'
+  | 'veteran'
+  | 'community-hero'
+  | 'lounge-legend'
+  | 'night-owl'
+  | 'original-member'
+  | 'top-helper'
+  | 'founder';
+
+export type Role =
+  | 'member'
+  | 'supporter'
+  | 'scout'
+  | 'host'
+  | 'eventmanager'
+  | 'reporter'
+  | 'journalist'
+  | 'photographer'
+  | 'factchecker'
+  | 'editor'
+  | 'locationmanager'
+  | 'communitymanager'
+  | 'moderator'
+  | 'senior-moderator'
+  | 'administrator'
+  | 'owner';
+
+export type ScopeKind = 'global' | 'room' | 'region' | 'case' | 'location';
+export interface Scope {
+  kind: ScopeKind;
+  /** Undefined = whole kind (e.g. every room). */
+  id?: Id;
+}
+
+export interface PermissionGrant {
+  role: Role;
+  scope: Scope;
+  grantedBy: Id;
+  grantedAt: IsoTime;
+  /** Probation grants carry a narrower permission set. */
+  probation?: boolean;
+}
+
+/** Cosmetic, never permission-bearing. */
+export interface Cosmetics {
+  frame?: 'none' | 'hairline' | 'satin' | 'signature';
+  nameAccent?: boolean;
+}
+
+/** Public projection. Safe to show to any member of the same age band. */
+export interface PublicProfile {
+  id: Id;
+  nick: string;
+  band: AgeBand;
+  /** Derived, optional and coarse. Never the birth date. */
+  ageLabel?: string;
+  presence: PresenceState;
+  interests: Interest[];
+  interestsVisible: boolean;
+  rank?: Rank;
+  title?: TitleId;
+  /** Public team badge: derived from verified grants server-side, never user-chosen. */
+  teamBadge?: 'moderator' | 'host' | 'editor' | 'team';
+  bio?: string;
+  hue: number;
+  cosmetics?: Cosmetics;
+  /** True for every account in the demo. */
+  demo: true;
+}
+
+/** Private projection. Never mapped into public DTOs. */
+export interface PrivateAccount {
+  id: Id;
+  email: string;
+  birthDate: string;
+  legalName?: string;
+  verification: VerificationState;
+  type: AccountType;
+  grants: PermissionGrant[];
+}
+
+export type ChannelKind = 'room' | 'direct';
+export type RoomCategory = 'global' | 'lounge' | 'topic' | 'youth';
+export type RoomStatus = 'active' | 'closed' | 'archived';
+
+export interface RoomPolicy {
+  band: AgeBand;
+  /** Seconds between messages per member; 0 = off. */
+  slowModeSeconds: number;
+  maxLength: number;
+  textOnly: true;
+}
+
+export interface Room {
+  id: Id;
+  slug: string;
+  name: string;
+  description: string;
+  category: RoomCategory;
+  status: RoomStatus;
+  policy: RoomPolicy;
+  /** Visual identity, a hue in degrees for the room's emblem. */
+  hue: number;
+  glyph: string;
+  hostId?: Id;
+  moderatorIds: Id[];
+  rules: string[];
+  announcement?: string;
+  /** Simulated presence, always labelled as simulation in the UI. */
+  simulatedPresence: number;
+}
+
+export type ReactionKind = 'like' | 'sympathy' | 'funny' | 'helpful' | 'respect';
+export const REACTIONS: { kind: ReactionKind; emoji: string; label: string }[] = [
+  { kind: 'like', emoji: '👍', label: 'Gefällt mir' },
+  { kind: 'sympathy', emoji: '🤍', label: 'Sympathisch' },
+  { kind: 'funny', emoji: '😄', label: 'Lustig' },
+  { kind: 'helpful', emoji: '💡', label: 'Hilfreich' },
+  { kind: 'respect', emoji: '🙏', label: 'Respekt' },
+];
+
+export type DeliveryState = 'pending' | 'sent' | 'delivered' | 'read' | 'failed';
+
+export interface ReplyRef {
+  messageId: Id;
+  authorId: Id;
+  /** Bounded excerpt captured at reply time. */
+  excerpt: string;
+}
+
+export interface MessageImage {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+export interface Message {
+  id: Id;
+  /** Idempotency key generated by the client. Retries reuse it. */
+  clientId?: Id;
+  channelId: Id;
+  kind: 'user' | 'system';
+  authorId: Id;
+  text: string;
+  createdAt: Millis;
+  editedAt?: Millis;
+  deleted?: 'author' | 'moderation';
+  replyTo?: ReplyRef;
+  mentions: Id[];
+  reactions: Partial<Record<ReactionKind, Id[]>>;
+  delivery?: DeliveryState;
+  /** Only in adult direct messages. Never in rooms. */
+  image?: MessageImage;
+  /** Monotonic sequence number within the channel (deterministic order). */
+  seq: number;
+}
+
+export type RequestState = 'pending' | 'accepted' | 'declined' | 'blocked';
+
+export interface Conversation {
+  id: Id;
+  peerId: Id;
+  state: RequestState;
+  /** Who sent the request. */
+  requestedBy: Id;
+  requestNote?: string;
+  favorite: boolean;
+  archived: boolean;
+  muted: boolean;
+  unread: number;
+  peerTyping: boolean;
+  createdAt: Millis;
+  lastActivity: Millis;
+}
+
+export type ReportCategory = 'spam' | 'harassment' | 'unwanted-contact' | 'fraud' | 'sexual' | 'privacy' | 'other';
+export const REPORT_CATEGORIES: { id: ReportCategory; label: string }[] = [
+  { id: 'spam', label: 'Spam' },
+  { id: 'harassment', label: 'Belästigung' },
+  { id: 'unwanted-contact', label: 'Unerwünschte Kontaktaufnahme' },
+  { id: 'fraud', label: 'Betrug' },
+  { id: 'sexual', label: 'Sexualisierte Inhalte / Missbrauch' },
+  { id: 'privacy', label: 'Datenschutzverletzung' },
+  { id: 'other', label: 'Sonstiges' },
+];
+
+export type CaseStatus = 'open' | 'assigned' | 'review' | 'escalated' | 'resolved';
+export type CasePriority = 'low' | 'normal' | 'high' | 'critical';
+export type ModerationActionKind = 'none' | 'warn' | 'remove-message' | 'timeout' | 'room-ban' | 'suspend';
+
+export interface ModerationCase {
+  id: Id;
+  category: ReportCategory;
+  priority: CasePriority;
+  status: CaseStatus;
+  band: AgeBand;
+  reporterId: Id;
+  subjectId: Id;
+  messageId?: Id;
+  channelId?: Id;
+  /** Minimal context: the reported message only, never the full private history. */
+  excerpt?: string;
+  note?: string;
+  assigneeId?: Id;
+  action?: ModerationActionKind;
+  reason?: string;
+  createdAt: Millis;
+  timeline: { at: Millis; actorId: Id; text: string }[];
+}
+
+export interface AuditEvent {
+  id: Id;
+  at: IsoTime;
+  actorId: Id;
+  actorRoles: Role[];
+  permission: string;
+  scope: Scope;
+  action: string;
+  objectType: string;
+  objectId: Id;
+  caseId?: Id;
+  reason?: string;
+  outcome: 'success' | 'denied' | 'error';
+  /** Minimal diff, never secrets or full private messages. */
+  diff?: { field: string; before?: string; after?: string }[];
+  simulated: true;
+}
+
+export type Density = 'classic' | 'compact' | 'comfort';
+export type ThemeId = 'obsidian-gold' | 'midnight-sapphire' | 'royal-emerald' | 'crimson-noir' | 'arctic-platinum' | 'amethyst';
+export type MotionPref = 'system' | 'reduced' | 'full';
+export type EnterBehaviour = 'auto' | 'send' | 'newline';
+
+export interface UserPreferences {
+  theme: ThemeId;
+  density: Density;
+  fontScale: number;
+  motion: MotionPref;
+  sound: boolean;
+  haptics: boolean;
+  enter: EnterBehaviour;
+  reduceOthersCosmetics: boolean;
+  readReceipts: boolean;
+  showPresence: boolean;
+  allowRequests: 'everyone' | 'shared-interest' | 'nobody';
+  notifyMentions: boolean;
+  notifyPrivate: boolean;
+  notifyRequests: boolean;
+  quietHours: boolean;
+}
+
+export interface SavedMessage {
+  messageId: Id;
+  channelId: Id;
+  authorNick: string;
+  text: string;
+  savedAt: Millis;
+}
+
+export interface FeatureFlags {
+  rooms: boolean;
+  private: boolean;
+  privateImages: boolean;
+  reputation: boolean;
+  pulse: boolean;
+  council: boolean;
+  signal: boolean;
+  places: boolean;
+  demoStudio: boolean;
+}

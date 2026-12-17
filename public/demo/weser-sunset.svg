@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+  <title>Fiktives Demo-Bild: Sonnenuntergang über einem Fluss (Illustration, ONYVIQ)</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2340"/><stop offset="0.45" stop-color="#8a4a5c"/><stop offset="0.72" stop-color="#e09a6a"/><stop offset="1" stop-color="#f4c98e"/></linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9946b"/><stop offset="1" stop-color="#1b2033"/></linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff1cf"/><stop offset="0.6" stop-color="#ffd48f"/><stop offset="1" stop-color="#ffd48f" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1200" height="520" fill="url(#sky)"/>
+  <circle cx="760" cy="470" r="170" fill="url(#sun)"/>
+  <rect y="500" width="1200" height="300" fill="url(#water)"/>
+  <g fill="#fff3d6" opacity="0.55">
+    <rect x="690" y="520" width="140" height="4" rx="2"/><rect x="660" y="548" width="200" height="3" rx="1.5"/><rect x="710" y="580" width="110" height="3" rx="1.5"/><rect x="640" y="615" width="230" height="2" rx="1"/><rect x="700" y="660" width="120" height="2" rx="1"/>
+  </g>
+  <path d="M0 500 L0 455 C120 440 210 470 320 460 C420 450 470 430 560 470 L560 500 Z" fill="#141826"/>
+  <path d="M900 500 L900 470 C980 450 1040 430 1120 445 C1160 452 1185 460 1200 465 L1200 500 Z" fill="#141826"/>
+  <g fill="#0e111b"><rect x="160" y="400" width="10" height="64"/><rect x="152" y="392" width="26" height="12" rx="3"/><rect x="1010" y="420" width="6" height="40"/></g>
+  <path d="M260 600 l60 -10 l40 10 l-90 8 z" fill="#0e111b" opacity="0.85"/>
+</svg>

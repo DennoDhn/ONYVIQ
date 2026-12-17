@@ -1,0 +1,49 @@
+# Rechte-Matrix
+
+Quelle: `src/domain/permissions.ts` (diese Tabelle wurde aus dem Code erzeugt). Geprüft durch `tests/unit/permissions.test.ts`.
+
+## Grundsätze
+
+1. **Default Deny** – erlaubt ist nur, was eine Rolle ausdrücklich gewährt.
+2. **Reihenfolge der Prüfung:** Account gesperrt → anderer Altersbereich → nur eigene Inhalte (`*.own`) → Rollen.
+3. **Altersbereiche** 14–17 und 18+ werden nie überschritten – auch nicht von Moderation oder Administration.
+4. **Privilegierte Rollen** (alles außer `member`) wirken nur für geprüfte Erwachsene. Jugend-Accounts erhalten nie privilegierte Rechte.
+5. **Scope:** Rollen können auf einen Raum, eine Region, einen Fall oder eine Location begrenzt sein (z. B. Host nur für den eigenen Raum).
+6. **Probezeit** entzieht folgenreiche Rechte: `user.suspend`, `role.assign`, `room.close`, `article.publish`, `flags.manage`.
+7. **Keine Eigenzuweisung** von Rollen. Rang, Titel und Kosmetik verleihen **keine** Rechte.
+8. In der Vorschau ist alles eine UI-Simulation. In Produktion muss der Server jede Anfrage selbst prüfen.
+
+## Rollen × Berechtigungen
+
+| Berechtigung | member | supporter | scout | host | eventmanager | reporter | journalist | photographer | factchecker | editor | locationmanager | communitymanager | moderator | senior-moderator | administrator | owner |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Nachrichten senden (`message.send`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Eigene Nachrichten bearbeiten (`message.edit.own`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Eigene Nachrichten löschen (`message.delete.own`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Nachrichten entfernen (Moderation) (`message.remove`) | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ |
+| Melden (`report.create`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Meldungen einsehen (`report.read`) | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ |
+| Meldungen zuweisen (`report.assign`) | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ |
+| Meldungen abschließen (`report.resolve`) | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ |
+| Meldungen eskalieren (`report.escalate`) | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ |
+| Verwarnen (`user.warn`) | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ |
+| Zeitlich stummschalten (`user.timeout`) | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ |
+| Account sperren (`user.suspend`) | · | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ |
+| Raum vorschlagen (`room.propose`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Raum erstellen (`room.create`) | · | · | · | ✓ | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ |
+| Eigenen Raum bearbeiten (`room.update.own`) | · | · | · | ✓ | · | · | · | · | · | · | · | · | · | · | · | · |
+| Räume bearbeiten (`room.update`) | · | · | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ |
+| Räume schließen (`room.close`) | · | · | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ |
+| Slow Mode steuern (`room.slowmode`) | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ |
+| Veranstaltung einreichen (`event.submit`) | · | · | · | ✓ | ✓ | · | · | · | · | · | · | ✓ | · | · | · | · |
+| Veranstaltung freigeben (`event.approve`) | · | · | · | · | · | · | · | · | · | · | · | ✓ | · | · | ✓ | ✓ |
+| Artikel entwerfen (`article.draft`) | · | · | · | · | · | ✓ | ✓ | · | · | ✓ | · | · | · | · | · | · |
+| Artikel prüfen (`article.review`) | · | · | · | · | · | · | · | · | ✓ | ✓ | · | · | · | · | · | · |
+| Artikel veröffentlichen (`article.publish`) | · | · | · | · | · | · | · | · | · | ✓ | · | · | · | · | · | · |
+| Eigene Location pflegen (`location.update.own`) | · | · | · | · | · | · | · | · | · | · | ✓ | · | · | · | · | · |
+| Supporttickets bearbeiten (`support.handle`) | · | ✓ | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
+| Rollen vergeben (`role.assign`) | · | · | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ |
+| Audit einsehen (`audit.read`) | · | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | ✓ | ✓ |
+| Feature Flags verwalten (`flags.manage`) | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | ✓ |
+| Council-Arbeitsbereich (`council.access`) | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
