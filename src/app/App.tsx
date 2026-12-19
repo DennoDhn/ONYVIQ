@@ -22,7 +22,11 @@ function useApplyPreferences() {
   const prefs = useApp((s) => s.prefs);
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.theme = prefs.theme;
+    const switching = root.dataset.theme && root.dataset.theme !== prefs.theme;
+    const calm = prefs.motion === 'reduced' || (prefs.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (switching && !calm && doc.startViewTransition) doc.startViewTransition(() => (root.dataset.theme = prefs.theme));
+    else root.dataset.theme = prefs.theme;
     root.dataset.motion = prefs.motion;
     root.dataset.density = prefs.density;
     root.style.setProperty('--font-scale', String(prefs.fontScale));

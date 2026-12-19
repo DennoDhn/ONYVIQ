@@ -64,24 +64,42 @@ export function initials(nick: string): string {
   return [...clean].slice(0, 2).join('').toUpperCase() || '·';
 }
 
+type AvatarProfile = Pick<PublicProfile, 'nick' | 'hue'> & Partial<Pick<PublicProfile, 'cosmetics' | 'rank'>>;
+
+/**
+ * Facet avatar: an octagonal cut stone. The frame is the rank's material (cosmetic only);
+ * `plain` removes it when the viewer reduces other people's cosmetics.
+ * `live` lets a Legacy frame turn slowly – used only in large, focused contexts (profile), never in the chat flow.
+ */
 export const Avatar = memo(function Avatar({
   profile,
   size = 36,
   presence,
   plain,
+  live,
 }: {
-  profile: Pick<PublicProfile, 'nick' | 'hue' | 'cosmetics'> | undefined;
+  profile: AvatarProfile | undefined;
   size?: number;
   presence?: PresenceState;
   plain?: boolean;
+  live?: boolean;
 }) {
   const nick = profile?.nick ?? '?';
   const hue = profile?.hue ?? 40;
-  const frame = plain ? 'none' : (profile?.cosmetics?.frame ?? 'none');
+  const rank = plain ? undefined : profile?.rank;
+  const frame = plain ? 'none' : rank ? `rank-${rank}` : (profile?.cosmetics?.frame ?? 'none');
+  const ring = size >= 56 ? 3 : size >= 36 ? 2 : 1.5;
   return (
-    <span className={`avatar avatar--frame-${frame}`} style={{ width: size, height: size, ['--hue' as string]: hue, fontSize: Math.round(size * 0.36) }} aria-hidden="true">
-      <span className="avatar__face">{initials(nick)}</span>
-      {presence && presence !== 'invisible' && <span className={`presence-dot presence-dot--${presence}`} />}
+    <span
+      className={`avatar avatar--${frame} ${live ? 'avatar--live' : ''}`}
+      style={{ width: size, height: size, ['--hue' as string]: hue, ['--ring' as string]: `${ring}px`, fontSize: Math.round(size * 0.34) }}
+      aria-hidden="true"
+    >
+      <span className="avatar__frame">
+        <span className="avatar__face">{initials(nick)}</span>
+      </span>
+      {rank === 'legacy' && size >= 28 && <span className="avatar__spark" />}
+      {presence && presence !== 'invisible' && <span key={presence} className={`presence-dot presence-dot--${presence}`} />}
     </span>
   );
 });
@@ -99,36 +117,94 @@ export const PRESENCE_LABEL: Record<PresenceState, string> = {
 export function PresenceLabel({ state }: { state: PresenceState }) {
   return (
     <span className="presence-label">
-      <span className={`presence-dot presence-dot--${state} presence-dot--inline`} aria-hidden="true" />
+      <span key={state} className={`presence-dot presence-dot--${state} presence-dot--inline`} aria-hidden="true" />
       {PRESENCE_LABEL[state]}
     </span>
   );
 }
 
-/** Rank: a small faceted mark plus label. Cosmetic only. */
+/** Rank sigils: one facet vocabulary, growing in complexity from Member to Legacy. */
+const SIGIL: Record<Rank, ReactNode> = {
+  member: <path d="M4.2 1.6h3.6l2.6 2.6v3.6L7.8 10.4H4.2L1.6 7.8V4.2z" fill="none" stroke="currentColor" strokeWidth="1.3" />,
+  regular: <path d="M6 0.8 11.2 6 6 11.2 0.8 6z" fill="currentColor" />,
+  insider: (
+    <>
+      <path d="M6 0.6 11.4 6 6 11.4 0.6 6z" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M6 3.4 8.6 6 6 8.6 3.4 6z" fill="currentColor" />
+    </>
+  ),
+  ambassador: (
+    <>
+      <path d="M6 0.4 8.6 3 6 5.6 3.4 3z" fill="currentColor" />
+      <path d="M3 5.6 5.6 8.2 3 10.8 0.4 8.2z" fill="currentColor" opacity="0.8" />
+      <path d="M9 5.6 11.6 8.2 9 10.8 6.4 8.2z" fill="currentColor" opacity="0.8" />
+    </>
+  ),
+  elite: <path d="M6 0.3 7.3 4.2 11.2 2.7 8.4 6 11.2 9.3 7.3 7.8 6 11.7 4.7 7.8 0.8 9.3 3.6 6 0.8 2.7 4.7 4.2z" fill="currentColor" />,
+  legacy: (
+    <>
+      <path d="M9.9 4.6v3.2L7.6 10.1H4.4L2.1 7.8V4.6l2.3-2.3h3.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M5.1 4.9h1.8l1.2 1.2v1.6L6.9 8.9H5.1L3.9 7.7V6.1z" fill="currentColor" />
+      <path d="M10.3 0.3l1.4 1.4-1.4 1.4-1.4-1.4z" fill="currentColor" />
+    </>
+  ),
+};
+
+export function RankSigil({ rank, size = 12 }: { rank: Rank; size?: number }) {
+  return (
+    <svg className={`sigil sigil--${rank}`} width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
+      {SIGIL[rank]}
+    </svg>
+  );
+}
+
+/** Rank: sigil plus label. Cosmetic only – never a permission. */
 export function RankMark({ rank, withLabel = false }: { rank: Rank; withLabel?: boolean }) {
   return (
-    <span className={`rank rank--${rank}`} title={`Rank: ${RANK_META[rank].label}`}>
-      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-        <path d="M5 0.6 L9.4 5 L5 9.4 L0.6 5 Z" fill="currentColor" opacity={rank === 'member' ? 0.55 : 1} />
-        {rank === 'legacy' && <path d="M5 2.6 L7.4 5 L5 7.4 L2.6 5 Z" fill="var(--surface-1)" />}
-      </svg>
-      {withLabel ? <span>{RANK_META[rank].label}</span> : <span className="sr-only">Rank {RANK_META[rank].label}</span>}
+    <span className={`rank rank--${rank} ${withLabel ? 'rank--labelled' : ''}`} title={`Rank: ${RANK_META[rank].label}`}>
+      <RankSigil rank={rank} size={withLabel ? 12 : 11} />
+      {withLabel ? <span className="rank__label">{RANK_META[rank].label}</span> : <span className="sr-only">Rank {RANK_META[rank].label}</span>}
     </span>
   );
 }
 
+/** Large rank insignia for profiles: sigil on a material medallion. */
+export function RankInsignia({ rank }: { rank: Rank }) {
+  return (
+    <span className={`insignia insignia--${rank}`}>
+      <span className="insignia__medal" aria-hidden="true">
+        <RankSigil rank={rank} size={18} />
+      </span>
+      <span className="insignia__text">
+        <span className="insignia__kicker">Rank</span>
+        <span className="insignia__name">{RANK_META[rank].label}</span>
+      </span>
+    </span>
+  );
+}
+
+/** Cosmetic title: set in italic serif – an inscription, never confused with an official role. */
 export function TitleTag({ title }: { title: TitleId }) {
   return <span className="title-tag">{TITLE_META[title].label}</span>;
 }
 
-const TEAM_LABEL = { moderator: 'Moderation', host: 'Host', editor: 'Redaktion', team: 'Team' } as const;
-/** Team badge: derived from verified grants, visually distinct from cosmetics and not user-selectable. */
-export function TeamBadge({ kind }: { kind: keyof typeof TEAM_LABEL }) {
+export type TeamKind = NonNullable<PublicProfile['teamBadge']>;
+const TEAM_LABEL: Record<TeamKind, string> = { moderator: 'Moderation', host: 'Host', editor: 'Redaktion', press: 'Presse', support: 'Support', team: 'Team' };
+const TEAM_GLYPH: Record<TeamKind, ReactNode> = {
+  moderator: <path d="M6 0.8 10.6 2.6V6.1C10.6 8.6 8.6 10.5 6 11.2 3.4 10.5 1.4 8.6 1.4 6.1V2.6z" fill="currentColor" />,
+  host: <path d="M4.2 1.2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 1.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM6.4 6.4 11 11M8.6 8.6l1.4-1.4M9.8 9.8l1.2-1.2" fill="currentColor" stroke="currentColor" strokeWidth="1.2" />,
+  editor: <path d="M8.6 1.2 10.8 3.4 4.2 10H2V7.8z" fill="currentColor" />,
+  press: <path d="M1.4 2h7.2v8H2.6a1.2 1.2 0 0 1-1.2-1.2zM8.6 4h2v4.8a1.2 1.2 0 0 1-1 1.2M3 3.8h4M3 5.6h4M3 7.4h2.6" fill="none" stroke="currentColor" strokeWidth="1.2" />,
+  support: <path d="M6 1a5 5 0 1 1 0 10A5 5 0 0 1 6 1zm0 2.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM2.5 2.5l2 2M9.5 2.5l-2 2M2.5 9.5l2-2M9.5 9.5l-2-2" fill="currentColor" stroke="currentColor" strokeWidth="0.6" fillRule="evenodd" />,
+  team: <path d="M10 4.2v3.6L7.8 10H4.2L2 7.8V4.2L4.2 2h3.6M5 5h2v2H5z" fill="none" stroke="currentColor" strokeWidth="1.5" />,
+};
+
+/** Official role plate: engraved, neutral, uppercase. Derived from verified grants, never user-selectable. */
+export function TeamBadge({ kind }: { kind: TeamKind }) {
   return (
-    <span className={`team-badge team-badge--${kind}`} title={`Verifizierte Rolle: ${TEAM_LABEL[kind]}`}>
-      <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true">
-        <path d="M6 0.8 L10.6 2.6 V6.1 C10.6 8.6 8.6 10.5 6 11.2 C3.4 10.5 1.4 8.6 1.4 6.1 V2.6 Z" fill="currentColor" />
+    <span className={`team-badge team-badge--${kind}`} title={`Verifizierte Funktion: ${TEAM_LABEL[kind]}`}>
+      <svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true">
+        {TEAM_GLYPH[kind]}
       </svg>
       {TEAM_LABEL[kind]}
     </span>

@@ -23,7 +23,8 @@ body {
   line-height: var(--lh-ui);
   font-weight: var(--fw-regular);
   color: var(--text-1);
-  background: var(--surface-0);
+  background: var(--atmosphere, var(--surface-0));
+  background-attachment: fixed;
   font-feature-settings: 'cv11', 'ss01', 'ss03';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -112,8 +113,14 @@ ol {
 .display {
   font-family: var(--font-display);
   font-weight: 400;
-  letter-spacing: -0.005em;
-  line-height: 1.05;
+  letter-spacing: -0.012em;
+  line-height: 1.02;
+}
+.display em,
+.serif-italic {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
 }
 
 .caps {
@@ -141,12 +148,12 @@ ol {
   inset: 0;
   pointer-events: none;
   z-index: 1;
-  opacity: 0.035;
+  opacity: var(--grain-opacity, 0.035);
+  mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 [data-theme='arctic-platinum'] .grain::before {
-  opacity: 0.02;
-  filter: invert(1);
+  display: none;
 }
 
 /* Scrollbars: thin and quiet */
@@ -234,5 +241,116 @@ ol {
   }
   100% {
     background-color: transparent;
+  }
+}
+
+/* ---------------------------------------------------------------- Facet motion */
+
+/* Own message: lifts in from the composer and catches the light once. */
+@keyframes msg-send {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes facet-sweep {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+@keyframes reaction-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes count-roll {
+  from {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+}
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-len, 200);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes spark-ignite {
+  0%,
+  45% {
+    opacity: 0;
+    transform: translate(-6px, 6px) scale(0.2);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes core-rise {
+  0%,
+  30% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes presence-shift {
+  0% {
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes legacy-turn {
+  to {
+    --legacy-angle: 570deg;
+  }
+}
+@property --legacy-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 210deg;
+}
+
+/* Theme change: a single, calm cross-fade (View Transitions where available). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-in-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
   }
 }

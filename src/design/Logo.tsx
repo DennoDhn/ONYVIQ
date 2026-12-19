@@ -1,32 +1,48 @@
 import { useId } from 'react';
 
 /**
- * ONYVIQ mark: an open orbit ("O") around a cut onyx facet, with a single point that
- * has left the orbit — Connect Beyond. Pure geometry, original artwork.
+ * ONYVIQ Facet mark: an octagonal ring (a cut stone seen from above), open on its upper-right
+ * facet. The cut core sits at the centre, a spark has left the ring through the opening –
+ * Connect Beyond. Pure geometry, original artwork; the chamfer is the system's signature shape.
  */
-export function LogoMark({ size = 32, title, mono = false }: { size?: number; title?: string; mono?: boolean }) {
+export const RING_PATH = 'M52.25 24.19 L52.25 41.81 L39.81 54.25 L22.19 54.25 L9.75 41.81 L9.75 24.19 L22.19 11.75 L39.81 11.75';
+export const CORE_PATH = 'M27.9 25.5 L34.1 25.5 L38.5 29.9 L38.5 36.1 L34.1 40.5 L27.9 40.5 L23.5 36.1 L23.5 29.9 Z';
+export const FACET_PATH = 'M27.9 25.5 L34.1 25.5 L31 33 Z M23.5 29.9 L27.9 25.5 L31 33 Z';
+export const SPARK_PATH = 'M53.4 6.6 L57.4 10.6 L53.4 14.6 L49.4 10.6 Z';
+
+export function LogoMark({ size = 32, title, mono = false, animated = false }: { size?: number; title?: string; mono?: boolean; animated?: boolean }) {
   const id = useId().replace(/:/g, '');
-  const stroke = mono ? 'currentColor' : `url(#g${id})`;
+  const metal = mono ? 'currentColor' : `url(#m${id})`;
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" role={title ? 'img' : 'presentation'} aria-label={title} aria-hidden={title ? undefined : true}>
+    <svg
+      className={`logo-mark ${animated ? 'logo-mark--animated' : ''}`}
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      role={title ? 'img' : 'presentation'}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+    >
       {!mono && (
         <defs>
-          <linearGradient id={`g${id}`} x1="8" y1="6" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-            <stop offset="0" style={{ stopColor: 'var(--logo-a, #f3e5c6)' }} />
-            <stop offset="0.42" style={{ stopColor: 'var(--logo-b, #d6bc8b)' }} />
-            <stop offset="0.7" style={{ stopColor: 'var(--logo-c, #9f8253)' }} />
-            <stop offset="1" style={{ stopColor: 'var(--logo-d, #e9d6ae)' }} />
+          <linearGradient id={`m${id}`} x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+            <stop offset="0" style={{ stopColor: 'var(--logo-a, #f6e8c9)' }} />
+            <stop offset="0.38" style={{ stopColor: 'var(--logo-b, #d8bf8e)' }} />
+            <stop offset="0.68" style={{ stopColor: 'var(--logo-c, #8f7448)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--logo-a, #f6e8c9)' }} />
           </linearGradient>
-          <linearGradient id={`f${id}`} x1="24" y1="18" x2="40" y2="46" gradientUnits="userSpaceOnUse">
-            <stop offset="0" style={{ stopColor: 'var(--logo-a, #f3e5c6)' }} stopOpacity="0.95" />
-            <stop offset="1" style={{ stopColor: 'var(--logo-c, #9f8253)' }} stopOpacity="0.55" />
+          <linearGradient id={`c${id}`} x1="24" y1="25" x2="38" y2="41" gradientUnits="userSpaceOnUse">
+            <stop offset="0" style={{ stopColor: 'var(--logo-b, #d8bf8e)' }} stopOpacity="0.95" />
+            <stop offset="1" style={{ stopColor: 'var(--logo-c, #8f7448)' }} stopOpacity="0.7" />
           </linearGradient>
         </defs>
       )}
-      <path d="M53.75 21.86 A24 24 0 1 1 42.14 10.25" fill="none" stroke={stroke} strokeWidth="3.4" strokeLinecap="round" />
-      <path d="M32 19.5 L40.5 32 L32 44.5 L23.5 32 Z" fill={mono ? 'currentColor' : `url(#f${id})`} opacity={mono ? 0.9 : 1} />
-      <path d="M32 19.5 L32 44.5 M23.5 32 L40.5 32" stroke={mono ? 'var(--surface-0)' : 'rgba(9,11,14,0.35)'} strokeWidth="0.8" />
-      <path d="M51.9 7.6 L55.6 11.3 L51.9 15 L48.2 11.3 Z" fill={stroke} />
+      <path className="logo-mark__ring" d={RING_PATH} pathLength={100} fill="none" stroke={metal} strokeWidth="4.4" strokeLinejoin="miter" strokeMiterlimit={4} />
+      <g className="logo-mark__core">
+        <path d={CORE_PATH} fill={mono ? 'currentColor' : `url(#c${id})`} />
+        <path d={FACET_PATH} fill={mono ? 'var(--surface-0)' : 'var(--logo-d, #fff6df)'} opacity={mono ? 0.35 : 0.5} />
+      </g>
+      <path className="logo-mark__spark" d={SPARK_PATH} fill={metal} />
     </svg>
   );
 }
@@ -34,7 +50,7 @@ export function LogoMark({ size = 32, title, mono = false }: { size?: number; ti
 export function Wordmark({ className = '' }: { className?: string }) {
   return (
     <span className={`wordmark ${className}`} aria-label="ONYVIQ">
-      ONYVIQ
+      <span aria-hidden="true">ONYVIQ</span>
     </span>
   );
 }

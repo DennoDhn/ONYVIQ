@@ -152,7 +152,7 @@ function Reactions({ m, meId, onAction, compact }: { m: Message; meId: string; o
             }}
           >
             <span aria-hidden="true">{r.emoji}</span>
-            <span className="num reaction__count">{who.length > 99 ? '99+' : who.length}</span>
+            <span key={who.length} className="num reaction__count">{who.length > 99 ? '99+' : who.length}</span>
           </button>
         );
       })}
@@ -201,8 +201,8 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
         {nick}
       </button>
       {author?.teamBadge && <TeamBadge kind={author.teamBadge} />}
-      {author?.rank && density !== 'compact' && <RankMark rank={author.rank} />}
-      {author?.title && cosmetics && density === 'comfort' && <TitleTag title={author.title} />}
+      {author?.rank && <RankMark rank={author.rank} />}
+      {author?.title && cosmetics && density !== 'compact' && <TitleTag title={author.title} />}
     </>
   );
 
@@ -269,6 +269,8 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
     p.highlighted ? 'msg--highlight' : '',
     p.animate ? 'msg--enter' : '',
     deleted ? 'msg--deleted' : '',
+    cosmetics && author?.rank ? `msg--rank-${author.rank}` : '',
+    author?.teamBadge ? 'msg--official' : '',
   ].join(' ');
 
   const open = () => onAction(m, { type: 'actions' });

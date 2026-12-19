@@ -1,14 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>ONYVIQ</title>
   <defs>
-    <linearGradient id="g" x1="8" y1="6" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f3e5c6"/><stop offset="0.42" stop-color="#d6bc8b"/><stop offset="0.7" stop-color="#9f8253"/><stop offset="1" stop-color="#e9d6ae"/>
+    <linearGradient id="m" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f6e8c9"/><stop offset=".38" stop-color="#d8bf8e"/><stop offset=".68" stop-color="#8f7448"/><stop offset="1" stop-color="#f6e8c9"/>
     </linearGradient>
-    <linearGradient id="f" x1="24" y1="18" x2="40" y2="46" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f3e5c6" stop-opacity="0.95"/><stop offset="1" stop-color="#9f8253" stop-opacity="0.55"/>
+    <linearGradient id="c" x1="24" y1="25" x2="38" y2="41" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d8bf8e" stop-opacity=".95"/><stop offset="1" stop-color="#8f7448" stop-opacity=".7"/>
     </linearGradient>
   </defs>
-  <path d="M53.75 21.86 A24 24 0 1 1 42.14 10.25" fill="none" stroke="url(#g)" stroke-width="3.4" stroke-linecap="round"/>
-  <path d="M32 19.5 L40.5 32 L32 44.5 L23.5 32 Z" fill="url(#f)"/>
-  <path d="M32 19.5 L32 44.5 M23.5 32 L40.5 32" stroke="rgba(9,11,14,0.35)" stroke-width="0.8"/>
-  <path d="M51.9 7.6 L55.6 11.3 L51.9 15 L48.2 11.3 Z" fill="url(#g)"/>
+  <path d="M52.25 24.19 L52.25 41.81 L39.81 54.25 L22.19 54.25 L9.75 41.81 L9.75 24.19 L22.19 11.75 L39.81 11.75" fill="none" stroke="url(#m)" stroke-width="4.4" stroke-miterlimit="4"/>
+  <path d="M27.9 25.5 L34.1 25.5 L38.5 29.9 L38.5 36.1 L34.1 40.5 L27.9 40.5 L23.5 36.1 L23.5 29.9 Z" fill="url(#c)"/>
+  <path d="M27.9 25.5 L34.1 25.5 L31 33 Z M23.5 29.9 L27.9 25.5 L31 33 Z" fill="#fff6df" opacity=".5"/>
+  <path d="M53.4 6.6 L57.4 10.6 L53.4 14.6 L49.4 10.6 Z" fill="url(#m)"/>
 </svg>

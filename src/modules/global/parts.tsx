@@ -52,7 +52,7 @@ export function Subline({ channelId, presence, simulated = true, extra }: { chan
             </>
           )}
           {extra && <span className="subline__extra">{extra}</span>}
-          {simulated && <span className="sim-tag">Simulation</span>}
+          {simulated && <span className="subline__sim">&nbsp;· simuliert</span>}
         </span>
       )}
     </span>

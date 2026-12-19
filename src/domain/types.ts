@@ -93,7 +93,7 @@ export interface PublicProfile {
   rank?: Rank;
   title?: TitleId;
   /** Public team badge: derived from verified grants server-side, never user-chosen. */
-  teamBadge?: 'moderator' | 'host' | 'editor' | 'team';
+  teamBadge?: 'moderator' | 'host' | 'editor' | 'press' | 'support' | 'team';
   bio?: string;
   hue: number;
   cosmetics?: Cosmetics;

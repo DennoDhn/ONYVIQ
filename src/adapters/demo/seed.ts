@@ -288,7 +288,17 @@ const ADULT_BIOS = [
 ];
 const YOUTH_BIOS = ['Basketball und Musik.', 'Zeichnet gern.', 'Lernt gerade Gitarre.', 'Lieblingsfach: Bio.', '', ''];
 
-const RANK_POOL: Rank[] = ['member', 'member', 'member', 'regular', 'regular', 'insider', 'ambassador', 'elite', 'legacy'];
+// Weighted so high ranks stay rare and the chat stays calm: ~40 % Member … ~3 % Legacy.
+const RANK_POOL: Rank[] = [
+  ...Array<Rank>(13).fill('member'),
+  ...Array<Rank>(8).fill('regular'),
+  ...Array<Rank>(5).fill('insider'),
+  ...Array<Rank>(4).fill('ambassador'),
+  ...Array<Rank>(2).fill('elite'),
+  'legacy',
+];
+/** A few fixed identities so every rank is visible in the demo. */
+const RANK_BY_INDEX: Record<number, Rank> = { 2: 'legacy', 7: 'elite', 11: 'ambassador' };
 const TITLE_POOL: (TitleId | undefined)[] = [undefined, undefined, undefined, 'early-member', 'pioneer', 'veteran', 'night-owl', 'top-helper', 'lounge-legend', 'community-hero'];
 const PRESENCE_POOL: PresenceState[] = ['online', 'online', 'online', 'open', 'open', 'away', 'dnd'];
 const ADULT_INTEREST_SETS: Interest[][] = [['talk'], ['talk', 'friends'], ['friends'], ['meet', 'talk'], ['flirt', 'meet'], ['talk', 'flirt'], ['friends', 'meet'], ['photos', 'talk'], ['flirt'], []];
@@ -304,7 +314,8 @@ export function botProfile(band: AgeBand, index: number): PublicProfile {
   let nick = base + rng.pick(SUFFIX);
   if (index >= FIRST.length) nick = `${base}${index % 97}`;
   const id = `b-${band}-${index}`;
-  const team = band === 'adult' && index === 5 ? ('moderator' as const) : undefined;
+  const TEAM_BY_INDEX: Record<number, NonNullable<PublicProfile['teamBadge']>> = { 5: 'moderator', 13: 'support', 22: 'press' };
+  const team = band === 'adult' ? TEAM_BY_INDEX[index] : undefined;
   return {
     id,
     nick,
@@ -314,7 +325,7 @@ export function botProfile(band: AgeBand, index: number): PublicProfile {
     interests: band === 'adult' ? rng.pick(ADULT_INTEREST_SETS) : rng.pick(YOUTH_INTEREST_SETS),
     interestsVisible: rng.chance(0.85),
     // No public reputation dynamics in the youth band.
-    rank: band === 'adult' ? rng.pick(RANK_POOL) : undefined,
+    rank: band === 'adult' ? (RANK_BY_INDEX[index] ?? rng.pick(RANK_POOL)) : undefined,
     title: band === 'adult' ? rng.pick(TITLE_POOL) : undefined,
     teamBadge: team,
     bio: band === 'adult' ? rng.pick(ADULT_BIOS) : rng.pick(YOUTH_BIOS),
