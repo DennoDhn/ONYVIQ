@@ -8,6 +8,7 @@ import './design/components.css';
 import './design/layout.css';
 import './design/chat.css';
 import './design/screens.css';
+import './design/eclipse.css';
 import { App } from './app/App';
 import { engine } from './adapters/demo/engine';
 import { initPwa } from './app/pwa';

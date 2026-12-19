@@ -1,14 +1,18 @@
 import { useId } from 'react';
 
 /**
- * ONYVIQ Facet mark: an octagonal ring (a cut stone seen from above), open on its upper-right
- * facet. The cut core sits at the centre, a spark has left the ring through the opening –
- * Connect Beyond. Pure geometry, original artwork; the chamfer is the system's signature shape.
+ * ONYVIQ ECLIPSE mark: a faceted bolt of champagne metal. The light falls from the upper
+ * right, so the right facets are lit and the left ones lie in shadow – an eclipse in one
+ * stroke. A small spark has left the upper tip. Original geometry, pure vector.
  */
-export const RING_PATH = 'M52.25 24.19 L52.25 41.81 L39.81 54.25 L22.19 54.25 L9.75 41.81 L9.75 24.19 L22.19 11.75 L39.81 11.75';
-export const CORE_PATH = 'M27.9 25.5 L34.1 25.5 L38.5 29.9 L38.5 36.1 L34.1 40.5 L27.9 40.5 L23.5 36.1 L23.5 29.9 Z';
-export const FACET_PATH = 'M27.9 25.5 L34.1 25.5 L31 33 Z M23.5 29.9 L27.9 25.5 L31 33 Z';
-export const SPARK_PATH = 'M53.4 6.6 L57.4 10.6 L53.4 14.6 L49.4 10.6 Z';
+export const BOLT_PATH = 'M41 3 L14.5 35.5 L29.5 35.5 L21.5 61 L49.5 26.5 L34.5 26.5 Z';
+/** Shadow facets (left halves of both limbs). */
+export const SHADE_PATH = 'M41 3 L14.5 35.5 L25 35.5 L36.6 18.8 Z M29.5 35.5 L21.5 61 L33 35.5 Z';
+/** Highlight bevel along the lit edges. */
+export const BEVEL_PATH = 'M41 3 L34.5 26.5 L49.5 26.5';
+export const SPARK_PATH = 'M53 6 L54.4 9.6 L58 11 L54.4 12.4 L53 16 L51.6 12.4 L48 11 L51.6 9.6 Z';
+/** Kept for icon rendering scripts that still import the old names. */
+export const RING_PATH = BOLT_PATH;
 
 export function LogoMark({ size = 32, title, mono = false, animated = false }: { size?: number; title?: string; mono?: boolean; animated?: boolean }) {
   const id = useId().replace(/:/g, '');
@@ -25,23 +29,20 @@ export function LogoMark({ size = 32, title, mono = false, animated = false }: {
     >
       {!mono && (
         <defs>
-          <linearGradient id={`m${id}`} x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-            <stop offset="0" style={{ stopColor: 'var(--logo-a, #f6e8c9)' }} />
-            <stop offset="0.38" style={{ stopColor: 'var(--logo-b, #d8bf8e)' }} />
-            <stop offset="0.68" style={{ stopColor: 'var(--logo-c, #8f7448)' }} />
-            <stop offset="1" style={{ stopColor: 'var(--logo-a, #f6e8c9)' }} />
-          </linearGradient>
-          <linearGradient id={`c${id}`} x1="24" y1="25" x2="38" y2="41" gradientUnits="userSpaceOnUse">
-            <stop offset="0" style={{ stopColor: 'var(--logo-b, #d8bf8e)' }} stopOpacity="0.95" />
-            <stop offset="1" style={{ stopColor: 'var(--logo-c, #8f7448)' }} stopOpacity="0.7" />
+          <linearGradient id={`m${id}`} x1="52" y1="4" x2="14" y2="60" gradientUnits="userSpaceOnUse">
+            <stop offset="0" style={{ stopColor: 'var(--logo-a, #fbf1dc)' }} />
+            <stop offset="0.35" style={{ stopColor: 'var(--logo-b, #dcc398)' }} />
+            <stop offset="0.7" style={{ stopColor: 'var(--logo-c, #8a6e45)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--logo-b, #dcc398)' }} />
           </linearGradient>
         </defs>
       )}
-      <path className="logo-mark__ring" d={RING_PATH} pathLength={100} fill="none" stroke={metal} strokeWidth="4.4" strokeLinejoin="miter" strokeMiterlimit={4} />
       <g className="logo-mark__core">
-        <path d={CORE_PATH} fill={mono ? 'currentColor' : `url(#c${id})`} />
-        <path d={FACET_PATH} fill={mono ? 'var(--surface-0)' : 'var(--logo-d, #fff6df)'} opacity={mono ? 0.35 : 0.5} />
+        <path d={BOLT_PATH} fill={metal} />
+        <path d={SHADE_PATH} fill="#000" opacity={mono ? 0.28 : 0.42} />
       </g>
+      <path className="logo-mark__ring" d={BOLT_PATH} pathLength={100} fill="none" stroke={mono ? 'currentColor' : 'var(--logo-d, #fff4dc)'} strokeOpacity={mono ? 0.6 : 0.55} strokeWidth="0.9" strokeLinejoin="miter" />
+      <path d={BEVEL_PATH} fill="none" stroke="#fff" strokeOpacity={mono ? 0.3 : 0.7} strokeWidth="1.1" strokeLinejoin="miter" />
       <path className="logo-mark__spark" d={SPARK_PATH} fill={metal} />
     </svg>
   );

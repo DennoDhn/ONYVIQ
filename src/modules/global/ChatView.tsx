@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, Filter, Search } from 'lucide-react';
+import { ChevronLeft, Filter, MoreHorizontal, Search } from 'lucide-react';
 import type { Id, Interest, Message, MessageImage } from '../../domain/types';
 import { ADULT_INTERESTS, YOUTH_INTERESTS } from '../../domain/types';
 import { LIMITS } from '../../domain/text';
@@ -19,6 +19,9 @@ import {
 import { ui } from '../../state/ui';
 import { engine } from '../../adapters/demo/engine';
 import { IconButton } from '../../design/components/primitives';
+import { Sheet } from '../../design/components/Sheet';
+import { LogoMark } from '../../design/Logo';
+import { EclipseHeader, EclipseSegmented, EclipseWordmark } from '../../design/eclipse/Eclipse';
 import { MessageList, type MessageListHandle } from './MessageList';
 import { Composer } from './Composer';
 import type { RowAction } from './MessageRow';
@@ -44,7 +47,13 @@ interface Props {
   emptyLabel?: string;
   /** Replaces the composer (e.g. pending request). */
   footer?: ReactNode;
+  /** ECLIPSE hero header (Global Chat): brand row, large title, subline and quick filter. */
+  hero?: { title: string; subline: ReactNode };
+  /** Entries of the header's "more" menu (hero header only). */
+  menu?: { label: string; icon: ReactNode; onClick: () => void }[];
 }
+
+type Quick = 'all' | Interest;
 
 export function ChatView(p: Props) {
   const channel = useApp((s) => s.channels[p.channelId]);
@@ -60,6 +69,7 @@ export function ChatView(p: Props) {
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [actionsFor, setActionsFor] = useState<Message | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const listRef = useRef<MessageListHandle>(null);
@@ -160,25 +170,73 @@ export function ChatView(p: Props) {
 
   const fc = filterCount(filter);
   const interests: Interest[] = band === 'adult' ? ADULT_INTERESTS : YOUTH_INTERESTS;
+  const quickOptions: { value: Quick; label: string }[] =
+    band === 'adult'
+      ? [
+          { value: 'all', label: 'Alle' },
+          { value: 'friends', label: 'Freunde' },
+          { value: 'flirt', label: 'Flirt' },
+        ]
+      : [
+          { value: 'all', label: 'Alle' },
+          { value: 'talk', label: 'Reden' },
+          { value: 'friends', label: 'Freunde' },
+        ];
+  const onlyInterests = !filter.personal && filter.people.length === 0;
+  const quick: Quick | null = !onlyInterests ? null : filter.interests.length === 0 ? 'all' : filter.interests.length === 1 && quickOptions.some((o) => o.value === filter.interests[0]) ? filter.interests[0]! : null;
+  // The quick filter alone needs no extra bar: the plate already says what is shown.
+  const showFilterBar = fc > 0 && !(p.hero && quick && quick !== 'all');
   const maxLength = p.maxLength ?? (p.kind === 'direct' ? LIMITS.directMaxLength : LIMITS.roomMaxLength);
   const mentionPool = recentAuthors;
 
   return (
     <div className={`chat chat--${p.kind}`}>
-      <header className="chat-head">
-        {p.onBack && <IconButton label="Zurück" icon={<ChevronLeft size={22} />} onClick={p.onBack} className="chat-head__back" />}
-        <div className="chat-head__emblem">{p.emblem}</div>
-        <div className="chat-head__titles">
-          <h1 className="chat-head__title truncate">{p.title}</h1>
-          <div className="chat-head__sub">{p.subtitle}</div>
-        </div>
-        <div className="chat-head__actions">
-          <IconButton label="Suchen" icon={<Search size={19} />} onClick={() => setSearchOpen(true)} />
-          {p.kind === 'room' && <IconButton label={fc ? `Filter (${fc} aktiv)` : 'Filter'} icon={<Filter size={18} />} onClick={() => setFilterOpen(true)} active={fc > 0} badge={fc} />}
-          {p.actions}
-        </div>
-        <span className="chat-head__sheen" aria-hidden="true" />
-      </header>
+      {p.hero ? (
+        <EclipseHeader
+          className="chat-head"
+          top={
+            <>
+              <span className="ec-brand">
+                <LogoMark size={46} />
+                <EclipseWordmark />
+              </span>
+              <div className="chat-head__actions">
+                <IconButton label="Suchen" icon={<Search size={22} strokeWidth={1.6} />} onClick={() => setSearchOpen(true)} />
+                <IconButton label={fc ? `Filter (${fc} aktiv)` : 'Filter'} icon={<Filter size={20} strokeWidth={1.6} />} onClick={() => setFilterOpen(true)} active={fc > 0} badge={fc} />
+                {p.menu && p.menu.length > 0 && <IconButton label="Mehr" icon={<MoreHorizontal size={24} strokeWidth={1.8} />} onClick={() => setMoreOpen(true)} />}
+              </div>
+            </>
+          }
+        >
+          <h1 className="ec-title">{p.hero.title}</h1>
+          <div className="ec-sub">{p.hero.subline}</div>
+          <EclipseSegmented<Quick>
+            label="Schnellfilter nach Interesse"
+            options={quickOptions}
+            value={quick}
+            onChange={(v) => setFilter({ ...filter, interests: v === 'all' ? [] : [v] })}
+          />
+        </EclipseHeader>
+      ) : (
+        <EclipseHeader
+          className="chat-head"
+          top={
+            <>
+              {p.onBack && <IconButton label="Zurück" icon={<ChevronLeft size={22} />} onClick={p.onBack} className="chat-head__back" />}
+              <div className="chat-head__emblem">{p.emblem}</div>
+              <div className="chat-head__titles">
+                <h1 className="chat-head__title truncate">{p.title}</h1>
+                <div className="chat-head__sub">{p.subtitle}</div>
+              </div>
+              <div className="chat-head__actions">
+                <IconButton label="Suchen" icon={<Search size={19} />} onClick={() => setSearchOpen(true)} />
+                {p.kind === 'room' && <IconButton label={fc ? `Filter (${fc} aktiv)` : 'Filter'} icon={<Filter size={18} />} onClick={() => setFilterOpen(true)} active={fc > 0} badge={fc} />}
+                {p.actions}
+              </div>
+            </>
+          }
+        />
+      )}
 
       {offline && (
         <div className="banner banner--warning" role="status">
@@ -186,7 +244,7 @@ export function ChatView(p: Props) {
         </div>
       )}
       {p.banner}
-      {fc > 0 && (
+      {showFilterBar && (
         <div className="filter-bar" role="status">
           <span className="filter-bar__label">
             Gefiltert: {[...filter.interests.map((i) => INTEREST_LABEL[i]), filter.personal ? 'An mich' : null, filter.people.length ? `${filter.people.length} Person${filter.people.length > 1 ? 'en' : ''}` : null].filter(Boolean).join(' · ')}
@@ -285,6 +343,26 @@ export function ChatView(p: Props) {
           if (!listRef.current?.jumpTo(id)) toast('Die Nachricht ist nicht mehr im geladenen Verlauf.');
         }}
       />
+      {p.menu && (
+        <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Mehr" size="sm">
+          <ul className="menu">
+            {p.menu.map((m) => (
+              <li key={m.label}>
+                <button
+                  className="menu__item"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    m.onClick();
+                  }}
+                >
+                  {m.icon}
+                  <span>{m.label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
       {p.kind === 'room' && <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} filter={filter} onChange={setFilter} interests={interests} recentAuthors={recentAuthors} />}
     </div>
   );

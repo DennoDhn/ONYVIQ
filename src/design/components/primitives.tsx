@@ -124,28 +124,43 @@ export function PresenceLabel({ state }: { state: PresenceState }) {
 }
 
 /** Rank sigils: one facet vocabulary, growing in complexity from Member to Legacy. */
+/* Rank insignia (ECLIPSE): small jewellery, readable at 14 px. Each has a lit facet
+   (white, low opacity) on the side of the light. */
 const SIGIL: Record<Rank, ReactNode> = {
-  member: <path d="M4.2 1.6h3.6l2.6 2.6v3.6L7.8 10.4H4.2L1.6 7.8V4.2z" fill="none" stroke="currentColor" strokeWidth="1.3" />,
-  regular: <path d="M6 0.8 11.2 6 6 11.2 0.8 6z" fill="currentColor" />,
+  member: <circle cx="6" cy="6" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.3" />,
+  regular: (
+    <>
+      <path d="M6 1.4 10.6 6 6 10.6 1.4 6z" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M6 4.2 7.8 6 6 7.8 4.2 6z" fill="currentColor" />
+    </>
+  ),
   insider: (
     <>
-      <path d="M6 0.6 11.4 6 6 11.4 0.6 6z" fill="none" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M6 3.4 8.6 6 6 8.6 3.4 6z" fill="currentColor" />
+      <path d="M1.2 4.3 3.4 1.6h5.2l2.2 2.7L6 11z" fill="currentColor" />
+      <path d="M1.2 4.3h9.6M3.4 1.6 4.6 4.3 6 11M8.6 1.6 7.4 4.3 6 11M4.6 4.3 6 1.6l1.4 2.7" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="0.6" />
+      <path d="M7.4 4.3h3.4L6 11z" fill="#fff" opacity="0.22" />
     </>
   ),
   ambassador: (
     <>
-      <path d="M6 0.4 8.6 3 6 5.6 3.4 3z" fill="currentColor" />
-      <path d="M3 5.6 5.6 8.2 3 10.8 0.4 8.2z" fill="currentColor" opacity="0.8" />
-      <path d="M9 5.6 11.6 8.2 9 10.8 6.4 8.2z" fill="currentColor" opacity="0.8" />
+      <path d="M6 0.7 10.6 2.4V6c0 2.6-2 4.5-4.6 5.3C3.4 10.5 1.4 8.6 1.4 6V2.4z" fill="currentColor" />
+      <path d="M6 0.7 10.6 2.4V6c0 2.6-2 4.5-4.6 5.3z" fill="#fff" opacity="0.2" />
+      <path d="M6 3.4 6.8 5.1 8.6 5.3 7.3 6.5 7.6 8.3 6 7.4 4.4 8.3 4.7 6.5 3.4 5.3 5.2 5.1z" fill="#fff" opacity="0.75" />
     </>
   ),
-  elite: <path d="M6 0.3 7.3 4.2 11.2 2.7 8.4 6 11.2 9.3 7.3 7.8 6 11.7 4.7 7.8 0.8 9.3 3.6 6 0.8 2.7 4.7 4.2z" fill="currentColor" />,
+  elite: (
+    <>
+      <path d="M1 9.2.9 3.1l2.8 2.5L6 1.6l2.3 4 2.8-2.5-.1 6.1z" fill="currentColor" />
+      <path d="M6 1.6l2.3 4 2.8-2.5-.1 6.1H6z" fill="#fff" opacity="0.22" />
+      <rect x="1" y="9.8" width="10" height="1.5" rx="0.4" fill="currentColor" />
+    </>
+  ),
   legacy: (
     <>
-      <path d="M9.9 4.6v3.2L7.6 10.1H4.4L2.1 7.8V4.6l2.3-2.3h3.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M5.1 4.9h1.8l1.2 1.2v1.6L6.9 8.9H5.1L3.9 7.7V6.1z" fill="currentColor" />
-      <path d="M10.3 0.3l1.4 1.4-1.4 1.4-1.4-1.4z" fill="currentColor" />
+      <path d="M1 10 .9 4.6l2.6 2.1L6 3.4l2.5 3.3 2.6-2.1L11 10z" fill="currentColor" />
+      <path d="M6 3.4l2.5 3.3 2.6-2.1L11 10H6z" fill="#fff" opacity="0.25" />
+      <path d="M6 0 6.6 1.4 8 2 6.6 2.6 6 4 5.4 2.6 4 2 5.4 1.4z" fill="currentColor" />
+      <rect x="1" y="10.5" width="10" height="1.3" rx="0.4" fill="currentColor" />
     </>
   ),
 };
@@ -162,7 +177,7 @@ export function RankSigil({ rank, size = 12 }: { rank: Rank; size?: number }) {
 export function RankMark({ rank, withLabel = false }: { rank: Rank; withLabel?: boolean }) {
   return (
     <span className={`rank rank--${rank} ${withLabel ? 'rank--labelled' : ''}`} title={`Rank: ${RANK_META[rank].label}`}>
-      <RankSigil rank={rank} size={withLabel ? 12 : 11} />
+      <RankSigil rank={rank} size={withLabel ? 13 : 14} />
       {withLabel ? <span className="rank__label">{RANK_META[rank].label}</span> : <span className="sr-only">Rank {RANK_META[rank].label}</span>}
     </span>
   );

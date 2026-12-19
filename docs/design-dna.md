@@ -23,10 +23,12 @@ Sechs Themes über `data-theme`: Obsidian Gold, Midnight Sapphire, Royal Emerald
 
 ## Formen und Bewegung
 
-- Geometrie „Facet“: Oktogone für Marke, Avatare, Raum-Embleme und die Senden-Taste. Die Gruppen-Ecke der Chatblase ist geschliffen.
-- Radien und Fasung kommen pro Theme aus Tokens (`--r-bubble`, `--bevel`, `--r-card`, `--r-control`), z. B. Obsidian Gold 16/11/14/12 px.
-- Licht: eine Quelle pro Theme (`--atmosphere`), obere Kantenlichter (`--edge-hi`), leichte Körnung. Glas nur in Bedienleisten.
-- Bewegung 120–560 ms, nur mit Bedeutung (Senden, Reaktion, Sheet, Statuswechsel, Theme-Wechsel, Logo). Kein Dauerblinken. Reduzierte Bewegung setzt alle Dauern und Verzögerungen auf null.
+- Geometrie „ECLIPSE“ (seit v0.3.0, Details in [eclipse.md](eclipse.md)):
+  - Kopf und Navigation sind kurvige Rahmen aus gebürstetem Titan mit einer Lichtkante, die der Kurve folgt. Im Kopf ist sie an der rechten Schulter am hellsten, in der Navigation unten links.
+  - Die Senden-Taste ist eine asymmetrische Champagner-Titan-Klinge.
+  - Avatare sind rund, der Schnellfilter hat eine gleitende Metallplatte.
+- Die frühere Facetten-Geometrie (v0.2.0) lebt in Rank-Sigillen und Raum-Emblemen weiter.
+- Bewegung 120–620 ms, nur mit Bedeutung (Senden-Lichtlauf, wandernder Navigationsmarker, Filterplatte, Reaktion, Sheet, Logo). Keine Daueranimation. Reduzierte Bewegung setzt alle Dauern und Verzögerungen auf null.
 
 ## Identität
 
@@ -36,7 +38,7 @@ Sechs Themes über `data-theme`: Obsidian Gold, Midnight Sapphire, Royal Emerald
 
 ## Marke
 
-Bildmarke: Oktogon-Ring, an einer Facette geöffnet, mit Kern und austretendem Funken. Sie ist auch als 16-px-Favicon erkennbar. Eigene Zeichnung (`assets/mark.svg`), daraus Favicon, App-Icons und maskierbares Icon (`npm run icons`).
+Bildmarke (ECLIPSE): facettierter Blitz aus Champagner-Metall mit Fase, Schattenfacetten und vierstrahligem Funken. Die Wortmarke ist „ONYVIQ“ weit gesperrt mit der Editionszeile „ECLIPSE“. Die Bildmarke ist auch als 16-px-Favicon erkennbar. Eigene Zeichnung (`assets/mark.svg`), daraus Favicon, App-Icons und maskierbares Icon (`npm run icons`).
 
 ## Mobile First
 

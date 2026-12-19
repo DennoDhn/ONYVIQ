@@ -297,11 +297,11 @@ export function MessageList(p: Props) {
     }
     const own = m.authorId === p.meId;
     const grouped = !!prev && prev.kind === 'user' && m.kind === 'user' && prev.authorId === m.authorId && m.createdAt - prev.createdAt < 3 * 60_000 && !m.replyTo;
-    let replyState: 'ok' | 'blocked' | 'filtered' | 'missing' | undefined;
+    let replyState: 'ok' | 'blocked' | 'filtered' | 'missing' | 'deleted' | undefined;
     let replyAuthorNick: string | undefined;
     if (m.replyTo) {
       replyAuthorNick = p.profiles[m.replyTo.authorId]?.nick;
-      replyState = p.blocked.has(m.replyTo.authorId) ? 'blocked' : !p.byId[m.replyTo.messageId] ? 'missing' : p.hiddenIds.has(m.replyTo.messageId) ? 'filtered' : 'ok';
+      replyState = p.blocked.has(m.replyTo.authorId) ? 'blocked' : !p.byId[m.replyTo.messageId] ? 'missing' : p.byId[m.replyTo.messageId]?.deleted ? 'deleted' : p.hiddenIds.has(m.replyTo.messageId) ? 'filtered' : 'ok';
     }
     rows.push(
       <MessageRow

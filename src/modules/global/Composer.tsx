@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Check, CornerUpLeft, ImagePlus, Pencil, Smile, Timer, X } from 'lucide-react';
+import { Check, CornerUpLeft, ImagePlus, Pencil, Smile, Timer, X } from 'lucide-react';
 import type { Id, Message, MessageImage, PublicProfile } from '../../domain/types';
 import { checkSend, DEFAULT_SEND_POLICY } from '../../domain/rateLimit';
 import { graphemeLength, validateMessage, validationMessage } from '../../domain/text';
@@ -7,6 +7,7 @@ import { EMOJI_GROUPS, pushRecentEmoji, recentEmojis } from './emoji';
 import { useApp } from '../../state/store';
 import { ui } from '../../state/ui';
 import { Avatar } from '../../design/components/primitives';
+import { EclipseSendButton } from '../../design/eclipse/Eclipse';
 
 const drafts = new Map<Id, string>();
 try {
@@ -56,6 +57,7 @@ function useCountdown(until: number) {
 }
 
 export function Composer(p: Props) {
+  const narrow = useNarrow();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(() => drafts.get(p.channelId) ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +70,9 @@ export function Composer(p: Props) {
   const sendLog = useApp((s) => s.sendLog[p.channelId]);
   const recentOwn = useApp((s) => s.recentOwn[p.channelId]);
   const [blockedUntil, setBlockedUntil] = useState(0);
+  const [sending, setSending] = useState(false);
+  const sendTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(sendTimer.current), []);
   const wait = useCountdown(blockedUntil);
 
   // Channel switch: restore that channel's draft.
@@ -168,6 +173,10 @@ export function Composer(p: Props) {
       return;
     }
     p.onSend(text, image ?? undefined);
+    // Short confirmation on the send blade: one light sweep, the plane lifts off and returns.
+    clearTimeout(sendTimer.current);
+    setSending(true);
+    sendTimer.current = setTimeout(() => setSending(false), 620);
     setText('');
     setImage(null);
     drafts.delete(p.channelId);
@@ -282,9 +291,9 @@ export function Composer(p: Props) {
         </div>
       )}
 
-      <div className={`composer ${p.disabledReason ? 'is-disabled' : ''} ${error ? 'has-error' : ''}`}>
+      <div className={`composer ${p.disabledReason ? 'is-disabled' : ''} ${error ? 'has-error' : ''} ${canSend ? 'is-ready' : ''}`}>
         <button className={`composer__tool ${emojiOpen ? 'is-on' : ''}`} aria-label="Emoji einfügen" aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)} disabled={!!p.disabledReason}>
-          <Smile size={21} aria-hidden="true" />
+          <Smile size={23} strokeWidth={1.6} aria-hidden="true" />
         </button>
         {p.allowImages && (
           <button className={`composer__tool ${imagesOpen ? 'is-on' : ''}`} aria-label="Demo-Bild anhängen" aria-expanded={imagesOpen} onClick={() => setImagesOpen((v) => !v)} disabled={!!p.disabledReason}>
@@ -300,7 +309,7 @@ export function Composer(p: Props) {
           className="composer__input"
           rows={1}
           value={text}
-          placeholder={p.disabledReason ?? p.placeholder}
+          placeholder={p.disabledReason ?? (narrow ? p.placeholder.replace('Nachricht schreiben …', 'Nachricht …') : p.placeholder)}
           disabled={!!p.disabledReason}
           onChange={(e) => {
             update(e.target.value);
@@ -329,9 +338,14 @@ export function Composer(p: Props) {
               {Math.ceil(wait / 1000)}
             </span>
           ) : (
-            <button className="composer__send" aria-label={p.editing ? 'Änderung speichern' : 'Senden'} onClick={submit} disabled={!canSend}>
-              {p.editing ? <Check size={19} aria-hidden="true" /> : <ArrowUp size={19} aria-hidden="true" />}
-            </button>
+            <EclipseSendButton
+              label={p.editing ? 'Änderung speichern' : 'Senden'}
+              onClick={submit}
+              disabled={!canSend}
+              ready={canSend}
+              sending={sending}
+              icon={p.editing ? <Check size={22} strokeWidth={2.4} aria-hidden="true" /> : undefined}
+            />
           )}
         </div>
       </div>
@@ -380,4 +394,18 @@ function EmojiPanel({ onPick, onClose }: { onPick: (e: string) => void; onClose:
       </div>
     </div>
   );
+}
+
+/** True on very narrow phones (320–360 px), where the long placeholder would wrap. */
+function useNarrow() {
+  const query = '(max-width: 360px)';
+  const [narrow, setNarrow] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const mq = matchMedia(query);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return narrow;
 }

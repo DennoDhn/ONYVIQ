@@ -1,0 +1,1168 @@
+/* ==========================================================================
+   ONYVIQ ECLIPSE – design system layer
+   Binding reference: the ECLIPSE mockup (docs/eclipse.md).
+   Layers, back to front:
+     1 frame    brushed dark titanium with a bronze key light
+     2 panel    calm obsidian sheet that carries the conversation
+     3 edges    hairline light along the panel's curved boundaries
+     4 metal    champagne titanium for the active filter and the send blade
+   ========================================================================== */
+
+:root,
+[data-theme] {
+  --ec-light: color-mix(in srgb, var(--accent) 70%, #fff6e6);
+  --ec-bronze: color-mix(in srgb, var(--accent) 55%, #7a4518);
+  --ec-panel: color-mix(in srgb, var(--surface-0) 55%, var(--surface-1));
+  --ec-frame: var(--surface-1);
+  --ec-frame-hi: var(--surface-3);
+  --ec-ink: #18120a;
+  --ec-champagne: linear-gradient(180deg, #f6ead2 0%, #e0c9a0 38%, #c3a576 70%, #93774d 100%);
+  --ec-row-line: color-mix(in srgb, var(--text-1) 8%, transparent);
+  --ec-brush: repeating-linear-gradient(97deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 3px);
+}
+[data-theme='obsidian-gold'] {
+  --ec-light: #f4dfb4;
+  --ec-bronze: #b9874f;
+  --ec-panel: #0a0a0b;
+  --ec-frame: #0f0e0d;
+  --ec-frame-hi: #1d1a16;
+  --rank-elite: #efc25c;
+  --rank-insider: #8db9f3;
+}
+[data-theme='arctic-platinum'] {
+  --ec-light: #6f88ad;
+  --ec-bronze: #8aa0bf;
+  --ec-panel: #fbfbfc;
+  --ec-frame: #dfe3e8;
+  --ec-frame-hi: #eef0f3;
+  --ec-ink: #0f1724;
+  --ec-champagne: linear-gradient(180deg, #ffffff 0%, #e3e8ef 40%, #b9c3d1 75%, #8d9aad 100%);
+  --ec-brush: repeating-linear-gradient(97deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 3px);
+}
+
+/* -------------------------------------------------------------- Frame */
+
+.ec-head {
+  position: relative;
+  z-index: var(--z-header);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  align-items: stretch;
+  background:
+    radial-gradient(70% 140% at 92% -10%, color-mix(in srgb, var(--ec-bronze) 30%, transparent), transparent 62%),
+    radial-gradient(60% 120% at 6% -30%, rgba(255, 255, 255, 0.05), transparent 70%),
+    var(--ec-brush),
+    linear-gradient(180deg, var(--ec-frame-hi), var(--ec-frame) 70%);
+  /* the base style of .chat-head is replaced entirely */
+  height: auto;
+  padding: 0;
+  gap: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ec-head > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  overflow: visible;
+  pointer-events: none;
+}
+.ec-panel path {
+  fill: var(--ec-panel);
+}
+.ec-swoosh path:not(.ec-swoosh__band) {
+  fill: none;
+  stroke-width: 1;
+}
+.ec-edge path {
+  fill: none;
+}
+.ec-edge__line {
+  stroke-width: 1.6;
+}
+.ec-edge__bloom {
+  stroke-width: 6;
+  opacity: 1;
+}
+.ec-edge__shadow {
+  stroke: rgba(0, 0, 0, 0.75);
+  stroke-width: 3;
+}
+[data-theme='arctic-platinum'] .ec-edge__shadow {
+  stroke: rgba(40, 60, 90, 0.12);
+}
+/* The light source itself: where the curve turns, the metal catches it. */
+.ec-head__flare {
+  position: absolute;
+  right: 10%;
+  width: 58%;
+  height: 32px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(50% 50% at 60% 52%, color-mix(in srgb, #fff4dc 70%, transparent), color-mix(in srgb, var(--ec-light) 62%, transparent) 26%, color-mix(in srgb, var(--ec-bronze) 34%, transparent) 54%, transparent 78%);
+  filter: blur(5px);
+  mix-blend-mode: screen;
+}
+[data-theme='arctic-platinum'] .ec-head__flare {
+  mix-blend-mode: multiply;
+  opacity: 0.35;
+}
+
+.ec-head__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 70px;
+  padding: 4px 6px 0 26px;
+}
+.ec-head:not(.ec-head--hero) .ec-head__row {
+  min-height: 56px;
+  padding: 0 6px 16px 14px;
+}
+.ec-head:not(.ec-head--hero) {
+  margin-bottom: -10px;
+}
+.ec-head__row .chat-head__actions {
+  margin-left: auto;
+}
+.ec-head__row .iconbtn {
+  color: var(--text-1);
+}
+.ec-head__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  padding: 20px 18px 10px 18px;
+}
+.ec-title,
+.ec-sub {
+  padding-left: 16px;
+}
+
+/* Brand lock-up */
+.ec-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ec-brand .logo-mark {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px color-mix(in srgb, var(--ec-bronze) 25%, transparent));
+}
+.ec-word {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1;
+}
+.ec-word__main {
+  font-size: 21px;
+  font-weight: 300;
+  letter-spacing: 0.36em;
+  margin-right: -0.36em;
+  color: var(--text-1);
+  background: linear-gradient(180deg, #fffaf0, color-mix(in srgb, var(--text-1) 82%, var(--ec-light)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.ec-word__sub {
+  margin-top: 6px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.86em;
+  color: color-mix(in srgb, var(--ec-light) 75%, var(--text-3));
+}
+[data-theme='arctic-platinum'] .ec-word__main {
+  background: linear-gradient(180deg, #1b2330, #3b4a60);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Title block */
+.ec-title {
+  font-size: calc(26px * var(--font-scale));
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 1.08;
+  color: var(--text-1);
+}
+.ec-sub {
+  margin-top: 3px;
+}
+.ec-sub .subline {
+  height: 20px;
+  font-size: calc(14.5px * var(--font-scale));
+  color: var(--text-2);
+}
+.ec-sub .presence-dot--inline {
+  display: none;
+}
+.subline__lead {
+  color: var(--text-1);
+}
+.subline__dot {
+  margin: 0 7px;
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------- Segmented quick filter */
+
+.ec-seg {
+  --pad: 3px;
+  position: relative;
+  display: flex;
+  height: 40px;
+  margin-top: 13px;
+  padding: var(--pad);
+  border-radius: 20px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.025)) padding-box,
+    linear-gradient(100deg, color-mix(in srgb, var(--ec-light) 55%, transparent), rgba(255, 255, 255, 0.12) 30%, rgba(255, 255, 255, 0.08) 65%, color-mix(in srgb, var(--ec-light) 45%, transparent)) border-box;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+}
+[data-theme='arctic-platinum'] .ec-seg {
+  background:
+    linear-gradient(180deg, #e9ecf0, #f7f8fa) padding-box,
+    linear-gradient(100deg, #9fb0c7, #d6dde6 40%, #9fb0c7) border-box;
+  box-shadow: inset 0 1px 3px rgba(20, 35, 60, 0.12);
+}
+.ec-seg__plate {
+  position: absolute;
+  top: var(--pad);
+  bottom: var(--pad);
+  left: var(--pad);
+  width: calc((100% - 2 * var(--pad)) / var(--n));
+  border-radius: 17px;
+  background:
+    linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.35) 46%, transparent 60%) no-repeat -200% 0 / 200% 100%,
+    var(--ec-brush),
+    var(--ec-champagne);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1px 0 rgba(60, 40, 15, 0.35),
+    0 3px 10px rgba(0, 0, 0, 0.55),
+    0 0 18px color-mix(in srgb, var(--ec-bronze) 28%, transparent);
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform 420ms var(--ease-spring);
+  animation: ec-plate-shine 900ms var(--ease-out) 200ms both;
+}
+@keyframes ec-plate-shine {
+  to {
+    background-position: 200% 0, 0 0, 0 0;
+  }
+}
+.ec-seg__item {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 19px;
+  font-size: calc(15.5px * var(--font-scale));
+  font-weight: 450;
+  color: var(--text-1);
+  letter-spacing: 0.005em;
+  transition: color var(--dur-medium);
+}
+.ec-seg__item.is-on {
+  color: var(--ec-ink);
+  font-weight: 650;
+}
+.ec-seg__item + .ec-seg__item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 26%;
+  bottom: 26%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--text-1) 28%, transparent), transparent);
+  transition: opacity var(--dur-short);
+}
+.ec-seg__item.is-on::before,
+.ec-seg__item.is-on + .ec-seg__item::before {
+  opacity: 0;
+}
+
+/* --------------------------------------------------------------- Panel */
+
+.chat {
+  background: var(--ec-panel);
+}
+.mlist__content--classic,
+.mlist__content--comfort {
+  max-width: 860px;
+  padding: 0 0 12px;
+}
+.mlist__content--compact {
+  max-width: 900px;
+}
+
+/* -------------------------------------------------------------- Rows */
+
+.msg--classic,
+.msg--comfort {
+  --glint: transparent;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 11px;
+  padding: 8px 12px 8px 18px;
+}
+.msg--comfort {
+  grid-template-columns: 52px minmax(0, 1fr);
+  column-gap: 15px;
+  padding: 15px 16px 14px 22px;
+}
+.msg--classic.msg--own,
+.msg--comfort.msg--own {
+  grid-template-columns: 40px minmax(0, 1fr);
+  padding-left: 18px;
+}
+.msg--comfort.msg--own {
+  grid-template-columns: 52px minmax(0, 1fr);
+  padding-left: 22px;
+}
+.msg--classic.msg--grouped,
+.msg--comfort.msg--grouped {
+  padding-top: 0;
+}
+/* Hairline between authors, starting at the text column like the reference. */
+.msg--classic:not(.msg--grouped)::after,
+.msg--comfort:not(.msg--grouped)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--ec-row-line), var(--ec-row-line) 70%, transparent);
+  pointer-events: none;
+}
+.mlist__content > .msg:first-child::after,
+.day-sep + .msg::after,
+.msg-system + .msg::after {
+  display: none;
+}
+.msg--classic .msg__gutter,
+.msg--comfort .msg__gutter {
+  padding-top: 1px;
+}
+.msg--classic .msg__main,
+.msg--comfort .msg__main,
+.msg--own .msg__main {
+  align-items: stretch;
+}
+.msg--classic .msg__meta,
+.msg--comfort .msg__meta {
+  height: auto;
+  min-height: 19px;
+  gap: 6px;
+  margin: 0;
+  font-size: calc(14.5px * var(--font-scale));
+  line-height: 1.25;
+  align-items: center;
+}
+.msg--comfort .msg__meta {
+  font-size: calc(18px * var(--font-scale));
+}
+.msg--classic .msg__nick,
+.msg--comfort .msg__nick {
+  font-weight: 650;
+  color: var(--text-1);
+  letter-spacing: -0.004em;
+}
+.msg--own .msg__nick {
+  color: var(--accent-hi, var(--accent));
+}
+.msg--classic .msg__time,
+.msg--comfort .msg__time {
+  font-size: calc(12.5px * var(--font-scale));
+  color: var(--text-3);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  margin-left: 6px;
+}
+.msg--classic .msg__edited,
+.msg--comfort .msg__edited {
+  font-size: calc(13px * var(--font-scale));
+  color: var(--text-3);
+  font-style: italic;
+}
+.msg--classic .delivery,
+.msg--comfort .delivery {
+  color: var(--text-3);
+}
+.msg--classic .delivery--read,
+.msg--comfort .delivery--read {
+  color: var(--accent);
+}
+.msg__meta .rank--member {
+  display: none;
+}
+.msg__meta .rank .sigil {
+  width: 15px;
+  height: 15px;
+}
+
+/* Body: no bubble – the text sits directly on the panel. */
+.msg--classic .msg__bubble,
+.msg--comfort .msg__bubble,
+.msg--classic.msg--own .msg__bubble,
+.msg--comfort.msg--own .msg__bubble {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.msg--classic .msg__bubble::before,
+.msg--comfort .msg__bubble::before,
+.msg--classic .msg__bubble::after,
+.msg--comfort .msg__bubble::after {
+  display: none;
+}
+.msg--classic .msg__bubble:active,
+.msg--comfort .msg__bubble:active {
+  transform: none;
+}
+.msg--classic .msg__text,
+.msg--comfort .msg__text {
+  font-size: calc(14px * var(--font-scale));
+  line-height: 1.37;
+  color: color-mix(in srgb, var(--text-1) 94%, transparent);
+  letter-spacing: 0.002em;
+}
+.msg--comfort .msg__text {
+  font-size: calc(17.5px * var(--font-scale));
+  line-height: 1.5;
+}
+.msg--classic .msg__text::after,
+.msg--comfort .msg__text::after {
+  display: none;
+}
+.msg--classic.msg--deleted .msg__bubble,
+.msg--comfort.msg--deleted .msg__bubble {
+  background: none;
+  border: 0;
+}
+@media (hover: hover) {
+  .msg--classic:hover,
+  .msg--comfort:hover {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--text-1) 3%, transparent), transparent 80%);
+  }
+}
+.msg--classic.msg--own,
+.msg--comfort.msg--own {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%);
+}
+.msg--classic.msg--mention,
+.msg--comfort.msg--mention {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 75%);
+}
+.msg--classic.msg--mention .msg__bubble,
+.msg--comfort.msg--mention .msg__bubble {
+  background: none;
+  box-shadow: none;
+}
+.msg--highlight.msg--classic,
+.msg--highlight.msg--comfort {
+  animation: flash 1.8s var(--ease-out);
+}
+
+/* Rank accent: a vertical bar of light at the panel's left edge. */
+.msg--classic::before,
+.msg--comfort::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 10px;
+  bottom: 7px;
+  width: 3.5px;
+  border-radius: 2px;
+  background: var(--rank-bar, transparent);
+  box-shadow: 0 0 8px var(--rank-glow, transparent);
+  pointer-events: none;
+}
+.msg--classic.msg--grouped::before,
+.msg--comfort.msg--grouped::before {
+  top: -2px;
+}
+.msg--rank-insider {
+  --rank-bar: linear-gradient(180deg, #b9d6ff, #5d8fdc 55%, #2f5fae);
+  --rank-glow: rgba(110, 160, 240, 0.35);
+}
+.msg--rank-ambassador {
+  --rank-bar: linear-gradient(180deg, #b6f0d8, #46b58a 55%, #237356);
+  --rank-glow: rgba(80, 190, 150, 0.3);
+}
+.msg--rank-elite {
+  --rank-bar: linear-gradient(180deg, #ffe3a0, #f0a23c 55%, #b8611d);
+  --rank-glow: rgba(240, 160, 60, 0.4);
+}
+.msg--rank-legacy {
+  --rank-bar: linear-gradient(180deg, #fff7e6, #d9bf8c 40%, #b9c6d8 75%, #efe3c8);
+  --rank-glow: rgba(240, 225, 195, 0.35);
+}
+
+/* Reactions: dark tokens with a champagne hairline. */
+.msg--classic .reactions,
+.msg--comfort .reactions {
+  gap: 6px;
+  margin-top: 5px;
+  justify-content: flex-start;
+}
+.msg--classic .reaction,
+.msg--comfort .reaction {
+  height: 27px;
+  padding: 0 11px 0 9px;
+  gap: 6px;
+  border-radius: 14px;
+  font-size: 14px;
+  color: var(--text-1);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.2));
+  border: 1px solid color-mix(in srgb, var(--ec-light) 42%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.msg--classic .reaction__count,
+.msg--comfort .reaction__count {
+  font-size: 14px;
+  font-weight: 500;
+}
+.msg--classic .reaction.is-mine,
+.msg--comfort .reaction.is-mine {
+  border-color: var(--ec-light);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--accent) 6%, transparent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 10px color-mix(in srgb, var(--ec-bronze) 30%, transparent);
+}
+
+/* Mentions: a champagne-lined capsule inside the text. */
+.mention {
+  display: inline-block;
+  padding: 0 8px;
+  margin: 0 1px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ec-light) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--ec-light);
+  font-weight: 500;
+  line-height: 1.32;
+  text-decoration: none;
+}
+.mention--me {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text-1);
+  padding: 0 8px;
+}
+[data-theme='arctic-platinum'] .mention {
+  color: var(--accent);
+}
+
+/* Reply quote: a quiet framed card with the reply line on top. */
+.msg--classic .quote,
+.msg--comfort .quote,
+.chat--direct .quote {
+  width: auto;
+  max-width: 100%;
+  margin: 3px 0 7px;
+  padding: 7px 13px 8px;
+  gap: 2px;
+  border: 1px solid color-mix(in srgb, var(--text-1) 16%, transparent);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.12));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.quote__head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(13.5px * var(--font-scale));
+  color: var(--text-2);
+}
+.quote__head .quote__nick {
+  color: var(--text-1);
+  font-size: inherit;
+  font-weight: 500;
+}
+.msg--classic .quote__text,
+.msg--comfort .quote__text,
+.chat--direct .quote__text {
+  font-style: italic;
+  color: var(--text-1);
+  font-size: calc(14.5px * var(--font-scale));
+}
+.msg--compact .quote__head {
+  font-size: 12px;
+}
+
+/* Avatars: round, like the reference portraits; a dark metal rim, rank frames as before. */
+.avatar__frame,
+.avatar__face {
+  clip-path: circle(50% at 50% 50%);
+}
+.avatar__face {
+  background:
+    radial-gradient(90% 80% at 32% 18%, hsl(var(--hue) 32% 52% / 0.75), transparent 60%),
+    radial-gradient(120% 100% at 70% 110%, rgba(0, 0, 0, 0.55), transparent 60%),
+    linear-gradient(165deg, hsl(var(--hue) 24% 30%), hsl(var(--hue) 26% 12%));
+  color: hsl(var(--hue) 30% 92%);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.avatar--rank-member .avatar__frame,
+.avatar--rank-regular .avatar__frame,
+.avatar--none .avatar__frame {
+  background: linear-gradient(160deg, #4a4540, #121110 60%, #2e2a25);
+  padding: max(1.5px, calc(var(--ring) - 0.5px));
+}
+.avatar__spark {
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+/* The Legacy frame turns once when a profile opens – never permanently. */
+.avatar--live.avatar--rank-legacy .avatar__frame {
+  animation: legacy-turn 2.4s var(--ease-out) 1;
+}
+
+/* ----------------------------------------------------------- Composer */
+
+.composer-wrap {
+  max-width: 880px;
+  padding: 8px 14px 10px;
+  background: var(--ec-panel);
+}
+.composer-wrap::before {
+  display: none;
+}
+.composer {
+  position: relative;
+  align-items: center;
+  gap: 0;
+  min-height: 50px;
+  padding: 0 0 0 5px;
+  border-radius: 25px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #030303, color-mix(in srgb, var(--ec-panel) 80%, #1a1a1a)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 55%, rgba(255, 255, 255, 0.16)) border-box;
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-theme='arctic-platinum'] .composer {
+  background:
+    linear-gradient(180deg, #eef1f4, #ffffff) padding-box,
+    linear-gradient(100deg, #b4c1d2, #dde3ea 40%, #8ea2be 90%) border-box;
+  box-shadow: inset 0 2px 5px rgba(20, 35, 60, 0.1);
+}
+/* Light running along the lower edge into the blade. */
+.composer::after {
+  content: '';
+  position: absolute;
+  right: 120px;
+  bottom: -1px;
+  width: 30%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(240, 154, 92, 0.6));
+  box-shadow: 0 0 6px rgba(240, 154, 92, 0.35);
+  opacity: 0.6;
+  pointer-events: none;
+  transition: opacity var(--dur-medium);
+}
+.composer.is-ready::after,
+.composer:focus-within::after {
+  opacity: 1;
+}
+.composer:focus-within {
+  border-color: transparent;
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.6),
+    0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.composer__tool {
+  width: 42px;
+  height: 42px;
+  border-radius: 21px;
+  color: var(--text-1);
+}
+.composer__input {
+  min-height: 48px;
+  padding: 13px 8px 13px 14px;
+  margin-left: 2px;
+  font-size: max(16px, calc(16.5px * var(--font-scale)));
+  line-height: 1.35;
+  background: linear-gradient(color-mix(in srgb, var(--text-1) 22%, transparent), color-mix(in srgb, var(--text-1) 22%, transparent)) 0 50% / 1px 24px no-repeat;
+}
+.composer__input::placeholder {
+  color: color-mix(in srgb, var(--text-1) 78%, transparent);
+}
+.composer__side {
+  align-self: stretch;
+  align-items: flex-end;
+  margin: -1px -1px -1px 0;
+}
+.composer__count {
+  align-self: center;
+}
+.composer__wait {
+  align-self: center;
+  margin-right: 8px;
+}
+
+/* -------------------------------------------- ECLIPSE signature send button */
+
+.ec-send {
+  position: relative;
+  flex: none;
+  width: 84px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-short) var(--ease-out);
+  transform-origin: 70% 50%;
+}
+.ec-send__art {
+  position: absolute;
+  top: 0;
+  left: -44px;
+  width: 128px;
+  height: 50px;
+  overflow: visible;
+  pointer-events: none;
+}
+.ec-send__bloom,
+.ec-send__glow {
+  fill: none;
+  stroke-linecap: round;
+  transition: opacity var(--dur-medium);
+}
+.ec-send__bloom {
+  stroke-width: 5;
+  opacity: 0.75;
+}
+.ec-send__glow {
+  stroke-width: 1.3;
+}
+.ec-send__shadow {
+  fill: rgba(0, 0, 0, 0.6);
+  filter: blur(2px);
+}
+.ec-send__body {
+  transition: filter var(--dur-medium);
+}
+.ec-send__rim {
+  stroke: #fff7ea;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.ec-send__sweep {
+  transform: translateX(-60px) skewX(-22deg);
+}
+.ec-send__icon {
+  position: absolute;
+  right: 21px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  color: #160f08;
+  filter: drop-shadow(0 1px 0 rgba(255, 244, 226, 0.6));
+  transition:
+    transform var(--dur-short) var(--ease-out),
+    color var(--dur-medium);
+}
+/* Disabled (empty field): the metal rests, slightly unlit; the copper light is low. */
+.ec-send:disabled .ec-send__body {
+  filter: saturate(0.82) brightness(0.86);
+}
+.ec-send:disabled .ec-send__bloom {
+  opacity: 0.6;
+}
+.ec-send:disabled .ec-send__glow {
+  opacity: 0.8;
+}
+.ec-send:disabled .ec-send__icon {
+  color: rgba(22, 15, 8, 0.82);
+}
+/* Ready: the light is fully up. */
+.ec-send.is-ready .ec-send__bloom {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .ec-send:not(:disabled):hover .ec-send__body {
+    filter: brightness(1.06);
+  }
+}
+.ec-send:not(:disabled):active {
+  transform: scale(0.965);
+}
+.ec-send:not(:disabled):active .ec-send__sweep,
+.ec-send.is-sending .ec-send__sweep {
+  animation: ec-sweep 620ms var(--ease-out);
+}
+.ec-send.is-sending .ec-send__icon {
+  animation: ec-fly 620ms var(--ease-out);
+}
+.ec-send.is-sending .ec-send__bloom {
+  animation: ec-pulse 620ms var(--ease-out);
+}
+@keyframes ec-sweep {
+  from {
+    transform: translateX(-60px) skewX(-22deg);
+  }
+  to {
+    transform: translateX(150px) skewX(-22deg);
+  }
+}
+@keyframes ec-fly {
+  0% {
+    transform: none;
+  }
+  38% {
+    transform: translate(14px, -14px);
+    opacity: 0;
+  }
+  39% {
+    transform: translate(-10px, 10px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes ec-pulse {
+  30% {
+    opacity: 1;
+    stroke-width: 9;
+  }
+}
+.ec-send:focus-visible {
+  outline: none;
+}
+.ec-send:focus-visible .ec-send__rim {
+  stroke: var(--focus, #fff);
+  stroke-width: 2;
+  opacity: 1;
+}
+[data-theme='arctic-platinum'] .ec-send__body {
+  filter: saturate(0.2) brightness(1.02);
+}
+
+/* --------------------------------------------------------- Navigation */
+
+.tabbar {
+  height: calc(66px + var(--safe-bottom));
+  padding-top: 8px;
+  border-top: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  isolation: isolate;
+  background:
+    radial-gradient(45% 110% at 0% 0%, color-mix(in srgb, var(--ec-bronze) 34%, transparent), transparent 65%),
+    var(--ec-brush),
+    linear-gradient(180deg, var(--ec-frame-hi), var(--ec-frame) 80%);
+}
+.ec-navedge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 40px;
+  z-index: -1;
+  pointer-events: none;
+}
+.ec-navedge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tabbar__glow {
+  position: absolute;
+  left: max(6px, var(--safe-left));
+  top: 8px;
+  width: calc((100% - 2 * max(6px, var(--safe-left))) / 4);
+  height: 48px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(42% 50% at 50% 42%, color-mix(in srgb, var(--ec-bronze) 26%, transparent), transparent 75%);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform 480ms var(--ease-spring);
+}
+.tabbar__item {
+  gap: 4px;
+  font-size: calc(13px * var(--font-scale));
+  font-weight: 450;
+  color: var(--text-1);
+  letter-spacing: 0.01em;
+}
+.tabbar__item::before {
+  display: none;
+}
+.tabbar__icon {
+  width: 52px;
+  height: 32px;
+}
+.tabbar__icon svg {
+  width: 25px;
+  height: 25px;
+  stroke-width: 1.5;
+}
+.tabbar__item.is-active,
+.tabbar__item.is-active .tabbar__icon {
+  color: var(--ec-light);
+}
+.tabbar__item.is-active .tabbar__icon::after {
+  display: none;
+}
+.tabbar__item.is-active .tabbar__icon svg {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ec-bronze) 55%, transparent));
+}
+.tabbar__item.is-active .tabbar__label {
+  background: linear-gradient(180deg, #fff4dc, var(--ec-light) 45%, var(--ec-bronze));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+[data-theme='arctic-platinum'] .tabbar__item.is-active .tabbar__label {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+/* --------------------------------------------- Global chat on phones */
+
+@media (max-width: 899px) {
+  /* The demo marking moves into the header subline ("Demo • … online"). */
+  .app.is-global .demobar {
+    display: none;
+  }
+  .app.is-global .ec-head {
+    padding-top: var(--safe-top);
+  }
+  /* Keyboard open: the hero folds away so the conversation keeps its space. */
+  .app.is-typing .ec-head__hero {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .ec-word__main {
+    font-size: 18px;
+    letter-spacing: 0.3em;
+    margin-right: -0.3em;
+  }
+  .ec-title {
+    font-size: 27px;
+  }
+  .ec-seg__item {
+    font-size: 15.5px;
+  }
+}
+@media (min-width: 900px) {
+  .ec-head__hero {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+  .ec-head__row {
+    padding-left: 26px;
+  }
+  .ec-seg {
+    max-width: 520px;
+  }
+}
+
+/* System notes: a quiet engraved line, never a heavy card. */
+.chat .msg-system {
+  max-width: 520px;
+  margin: 10px auto;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-3);
+  font-size: calc(12.5px * var(--font-scale));
+  text-align: center;
+  position: relative;
+}
+.chat .msg-system__mark {
+  font-size: 9px;
+}
+/* Reading control: small and out of the reading line. */
+.mlist__corner {
+  top: 8px;
+  right: 10px;
+}
+.mlist__corner .pill--ghost {
+  height: 28px;
+  padding: 0 9px;
+  background: color-mix(in srgb, var(--ec-panel) 70%, transparent);
+  border-color: var(--ec-row-line);
+  box-shadow: none;
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------ One-to-one (Privat)
+   The Global row grammar (avatar column, hairlines, rank light) would only
+   repeat the peer shown in the header. Private talk keeps lean ECLIPSE
+   capsules: satin graphite for the peer, champagne-tinted obsidian for you. */
+.chat--direct .msg.msg--classic,
+.chat--direct .msg.msg--comfort {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 3px 16px 3px 16px;
+  background: none;
+}
+.chat--direct .msg.msg--classic:not(.msg--grouped),
+.chat--direct .msg.msg--comfort:not(.msg--grouped) {
+  padding-top: 9px;
+}
+.chat--direct .msg.msg--classic::before,
+.chat--direct .msg.msg--comfort::before,
+.chat--direct .msg.msg--classic::after,
+.chat--direct .msg.msg--comfort::after {
+  display: none;
+}
+.chat--direct .msg--classic .msg__main,
+.chat--direct .msg--comfort .msg__main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 84%;
+}
+.chat--direct .msg--classic.msg--own .msg__main,
+.chat--direct .msg--comfort.msg--own .msg__main {
+  align-items: flex-end;
+  justify-self: end;
+}
+.chat--direct .msg--classic .msg__bubble,
+.chat--direct .msg--comfort .msg__bubble {
+  padding: 9px 14px 10px;
+  border-radius: 19px 19px 19px 7px;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.035));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.chat--direct .msg--classic.msg--own .msg__bubble,
+.chat--direct .msg--comfort.msg--own .msg__bubble {
+  border-radius: 19px 19px 7px 19px;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--ec-light) 17%, #14110d), color-mix(in srgb, var(--ec-light) 6%, #0c0b0a));
+  border-color: color-mix(in srgb, var(--ec-light) 30%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ec-light) 22%, transparent), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.chat--direct .msg--grouped:not(.msg--own) .msg__bubble {
+  border-top-left-radius: 7px;
+}
+.chat--direct .msg--grouped.msg--own .msg__bubble {
+  border-top-right-radius: 7px;
+}
+[data-theme='arctic-platinum'] .chat--direct .msg--classic .msg__bubble,
+[data-theme='arctic-platinum'] .chat--direct .msg--comfort .msg__bubble {
+  background: linear-gradient(170deg, #ffffff, #f2f3f6);
+  border-color: rgba(20, 30, 50, 0.1);
+  box-shadow: 0 1px 2px rgba(20, 30, 50, 0.06);
+}
+[data-theme='arctic-platinum'] .chat--direct .msg--classic.msg--own .msg__bubble,
+[data-theme='arctic-platinum'] .chat--direct .msg--comfort.msg--own .msg__bubble {
+  background: linear-gradient(165deg, #eef1f6, #e2e7ef);
+  border-color: rgba(60, 80, 120, 0.22);
+}
+
+/* ------------------------------------------------ List pages (Räume, Privat) */
+.ec-page.ec-head {
+  flex: none;
+}
+.ec-page .ec-head__row {
+  justify-content: space-between;
+  align-items: center;
+  min-height: 74px;
+  padding: 6px 14px 18px 24px;
+  margin-bottom: -6px;
+}
+.ec-page__title.page-head__title {
+  font-family: var(--font-ui);
+  font-size: calc(28px * var(--font-scale));
+  font-weight: 350;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+.split-list .split-list__tabs {
+  padding: 10px 16px 12px;
+}
+@media (max-width: 899px) {
+  .ec-page.ec-head {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 479px) {
+  /* "simuliert" is already stated by the DEMO bar on room headers. */
+  .ec-head:not(.ec-head--hero) .subline__sim {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  /* 16px stays: smaller inputs make iOS Safari zoom on focus. */
+  .composer .composer__input {
+    padding-left: 9px;
+    padding-right: 2px;
+  }
+  .composer .composer__tool {
+    width: 36px;
+  }
+}
+.ec-head .chat-head__title {
+  font-family: var(--font-ui);
+  font-size: calc(19px * var(--font-scale));
+  font-weight: 450;
+  letter-spacing: 0.005em;
+}
+.chat--direct .msg--classic .msg__bubble::before,
+.chat--direct .msg--comfort .msg__bubble::before,
+.chat--direct .msg--classic .msg__bubble::after,
+.chat--direct .msg--comfort .msg__bubble::after {
+  display: none;
+}
+.ec-head__hero .ec-seg {
+  max-width: 520px;
+}
+.chat--direct .msg.msg--classic .msg__bubble,
+.chat--direct .msg.msg--comfort .msg__bubble {
+  corner-shape: round;
+}
+
+/* The light that runs over the header's shoulder continues as a fading
+   hairline down the panel's right side, as in the reference frame. */
+@media (max-width: 899px) {
+  .app.is-global .chat {
+    position: relative;
+  }
+  .app.is-global .chat::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: linear-gradient(180deg, transparent 4%, color-mix(in srgb, var(--ec-light) 45%, transparent) 12%, color-mix(in srgb, var(--ec-bronze) 22%, transparent) 40%, transparent 72%);
+    pointer-events: none;
+    z-index: 3;
+  }
+}

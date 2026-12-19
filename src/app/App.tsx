@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react';
-import { FlaskConical, Globe2, LayoutGrid, MessageCircle, Shield, UserRound } from 'lucide-react';
+import { FlaskConical, Globe2, Layers, MessageCircle, Shield, UserRound } from 'lucide-react';
 import { navigate, useRoute } from './router';
 import { FLAGS } from './flags';
 import { platform, useInstall } from './pwa';
 import { permit, useApp, useMe, usePersona } from '../state/store';
 import { ui, useUi } from '../state/ui';
 import { Brand } from '../design/Logo';
+import { EclipseNavEdge } from '../design/eclipse/Eclipse';
 import { Avatar, Button } from '../design/components/primitives';
 import { Sheet } from '../design/components/Sheet';
 import { Toasts } from '../design/components/Toasts';
@@ -52,7 +53,7 @@ function usePrivateBadge() {
 
 const NAV = [
   { id: 'global', label: 'Global', icon: Globe2, path: '/global' },
-  { id: 'rooms', label: 'Räume', icon: LayoutGrid, path: '/rooms' },
+  { id: 'rooms', label: 'Räume', icon: Layers, path: '/rooms' },
   { id: 'private', label: 'Privat', icon: MessageCircle, path: '/private' },
   { id: 'profile', label: 'Profil', icon: UserRound, path: '/profile' },
 ] as const;
@@ -109,9 +110,14 @@ function Shell() {
       screen = <GlobalScreen />;
   }
   const nested = (section === 'rooms' || section === 'private') && !!detail;
+  const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section);
+  const navIndex = Math.max(
+    0,
+    NAV.findIndex((n) => section === n.id || (n.id === 'profile' && section === 'council')),
+  );
 
   return (
-    <div className={`app grain ${nested ? 'is-nested' : ''} ${composerFocused ? 'is-typing' : ''}`}>
+    <div className={`app grain ${nested ? 'is-nested' : ''} ${composerFocused ? 'is-typing' : ''} ${isGlobal ? 'is-global' : ''}`}>
       <DemoBar />
       <div className="app__body">
         <nav className="rail" aria-label="Hauptnavigation">
@@ -163,7 +169,9 @@ function Shell() {
           {screen}
         </main>
       </div>
-      <nav className="tabbar" aria-label="Hauptnavigation">
+      <nav className="tabbar" aria-label="Hauptnavigation" style={{ ['--i' as string]: navIndex }}>
+        <EclipseNavEdge />
+        <span className="tabbar__glow" aria-hidden="true" />
         {NAV.map((n) => {
           const Icon = n.icon;
           const active = section === n.id || (n.id === 'profile' && section === 'council') || (n.id === 'global' && !NAV.some((x) => x.id === section) && section !== 'council');

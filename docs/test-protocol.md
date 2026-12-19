@@ -22,6 +22,8 @@ Lokaler Lauf am 19.12.2026 (nach dem Signature Redesign; erster Lauf am 17.12.20
 - Jugendbereich: eigener Global Chat (14–17), keine privaten Nachrichten, kein Council
 - Council: Mitglied ohne Zugriff; Moderatorin übernimmt einen Fall, verwarnt mit Begründung, Fall „Gelöst“, Eintrag im Audit
 - Barrierefreiheit (axe, inkl. Farbkontrast, ohne „serious“/„critical“ Befunde): Welcome, Global, Räume, Privat, Profil sowie Global im hellen Theme
+- ECLIPSE (visuelle Regression, `eclipse.spec.ts`): Pixelproben belegen die Klingenform und das Metall der Senden-Taste. Außerdem geprüft: Zustände deaktiviert/bereit/sendet, Lichtkante heller als das Panel, wandernder Navigationsmarker und wandernde Filterplatte, Eingabefeld über der Navigation.
+- Zitat einer gelöschten Nachricht zeigt „Gelöschte Nachricht“ statt des alten Texts (durch den Global-Test aufgedeckt und behoben).
 - Last (Desktop): Szenario 5.000 Personen, 50/s und Burst 100/s → gemessene Verarbeitung > 10/s, höchstens 320 DOM-Zeilen, Eingabe reagiert < 1,5 s
 
 ## Visuelle Prüfung
@@ -35,6 +37,30 @@ Doku-Screenshots: `node scripts/screenshots.mjs` gegen `npm run preview`.
 - Vorher-Nachher-Aufnahmen mit `node scripts/audit.mjs <ordner>` bei 320, 375, 390, 412, 768 und 1440 px. Abgedeckt: alle sechs Themes, Classic, Compact und Comfort, Aktions-Sheet, Profil-Sheet, Filter, Erwähnung, Räume, Privat, 1:1-Chat, Profil, Council, Demo Studio und Jugendbereich. Ergebnis: keine Seitenfehler.
 - Farbkontrast (axe `color-contrast`) in allen sechs Themes auf Global, Räume, Privat und Profil: keine Befunde.
 - Dabei behoben: Rank-Haarlinie saß neben statt auf der geschliffenen Kante; abgeschnittene Lesemodus-Taste auf dem Desktop; „simuliert“ wurde bei 320 px abgeschnitten (dort wird es jetzt ausgeblendet, die Demo-Leiste bleibt); Autorenspalte in Compact war vertikal versetzt; verzögerte Einblendungen ignorierten reduzierte Bewegung; im 1:1-Chat wiederholte sich die Rank-Linie an jeder Blase.
+
+## ECLIPSE-QA (19.12.2026)
+
+- Mehrere Vergleichsdurchgänge: echte App bei 390 × 844 neben der Referenz, jeweils mit Korrekturen.
+  - Ausrichtung des Hero
+  - Proportionen von Titel, Zeilen, Filter, Eingabe und Navigation
+  - grauer Schleier im Eingabefeld
+  - Größe, Material, Bürststrich und Lichtlauf der Klinge
+  - Stärke des Flares
+  - Schriftdichte
+- Weitere Prüfungen:
+  - Breiten 320, 390, 412, 768 und 1440 px
+  - Arctic Platinum und Jugendbereich
+  - Räume-Liste, Raum-Chat, 1:1-Chat mobil und Desktop
+  - Profil, Council, Willkommen, Aktions-Sheet
+  - Tippen-Zustand
+- Dabei behoben:
+  - In 1:1-Chats wurde die Textspalte zusammengedrückt, und alte Blasen-Fasen sowie Rank-Leisten erschienen. Jetzt gibt es eigene ECLIPSE-Kapseln.
+  - Der Platzhalter brach bei 320 px um.
+  - Der Wortmarke fehlte eine zulässige Beschriftung (axe `aria-prohibited-attr`).
+  - Die Lesemodus-Taste hatte in Arctic zu wenig Kontrast.
+  - „simuliert“ wurde im kompakten Raumkopf abgeschnitten.
+- Farbkontrast (axe) in allen sechs Themes auf Global, Räume, Privat und Profil: keine Befunde.
+- Scroll-Leistung unter Last: siehe [eclipse.md](eclipse.md), Abschnitt 8.
 
 ## CI
 

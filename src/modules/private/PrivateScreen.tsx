@@ -14,8 +14,9 @@ import { ui } from '../../state/ui';
 import { navigate } from '../../app/router';
 import { FLAGS } from '../../app/flags';
 import { Sheet } from '../../design/components/Sheet';
-import { Avatar, Button, EmptyState, IconButton, PRESENCE_LABEL, Segmented } from '../../design/components/primitives';
+import { Avatar, Button, EmptyState, IconButton, PRESENCE_LABEL } from '../../design/components/primitives';
 import { ChatView } from '../global/ChatView';
+import { EclipseHeader, EclipseSegmented } from '../../design/eclipse/Eclipse';
 
 type Tab = 'all' | 'requests' | 'archive';
 
@@ -63,15 +64,12 @@ function InboxList({ activeId }: { activeId?: string }) {
   const shown = tab === 'requests' ? requests : tab === 'archive' ? list.filter((c) => c.archived) : list.filter((c) => !c.archived && !(c.state === 'pending' && c.requestedBy !== meId) && c.state !== 'declined');
   return (
     <section className="split-list" aria-label="Private Nachrichten">
-      <header className="page-head">
-        <h1 className="page-head__title display">Privat</h1>
-      </header>
+      <EclipseHeader className="ec-page" top={<h1 className="page-head__title ec-page__title">Privat</h1>} />
       <div className="split-list__tabs">
-        <Segmented<Tab>
+        <EclipseSegmented<Tab>
           label="Ansicht"
           value={tab}
           onChange={setTab}
-          size="sm"
           options={[
             { value: 'all', label: 'Gespräche' },
             { value: 'requests', label: requests.length ? `Anfragen · ${requests.length}` : 'Anfragen' },

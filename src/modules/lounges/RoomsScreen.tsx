@@ -6,8 +6,9 @@ import { navigate } from '../../app/router';
 import { engine } from '../../adapters/demo/engine';
 import { EVENTS, eventStart } from '../../adapters/demo/seed';
 import { Sheet } from '../../design/components/Sheet';
-import { Button, EmptyState, IconButton, Segmented } from '../../design/components/primitives';
+import { Button, EmptyState, IconButton } from '../../design/components/primitives';
 import { ChatView } from '../global/ChatView';
+import { EclipseHeader, EclipseSegmented } from '../../design/eclipse/Eclipse';
 import { RoomEmblem, Subline } from '../global/parts';
 
 type Tab = 'lounges' | 'topics' | 'favorites';
@@ -50,16 +51,20 @@ function RoomList({ activeId }: { activeId?: string }) {
 
   return (
     <section className="split-list" aria-label="Räume">
-      <header className="page-head">
-        <h1 className="page-head__title display">Räume</h1>
-        <IconButton label="Raum vorschlagen" icon={<Lightbulb size={19} />} onClick={() => setProposeOpen(true)} />
-      </header>
+      <EclipseHeader
+        className="ec-page"
+        top={
+          <>
+            <h1 className="page-head__title ec-page__title">Räume</h1>
+            <IconButton label="Raum vorschlagen" icon={<Lightbulb size={21} strokeWidth={1.6} />} onClick={() => setProposeOpen(true)} />
+          </>
+        }
+      />
       <div className="split-list__tabs">
-        <Segmented<Tab>
+        <EclipseSegmented<Tab>
           label="Raumtyp"
           value={tab}
           onChange={setTab}
-          size="sm"
           options={
             band === 'youth'
               ? [

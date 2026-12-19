@@ -18,7 +18,7 @@
 - **Räume**: Lounges, Themenräume, Favoriten, Raumvorschläge, Community-Abende.
 - **Council** (nur für berechtigte Demo-Rollen): Meldungen mit Fallstatus, Audit (simuliert, nicht unveränderlich), Rechte-Matrix mit Richtlinien-Proben, Betriebsübersicht mit klar gekennzeichneten Beispielwerten.
 - **Demo Studio**: Personas wechseln, Szenarien (ruhig, 20, 500, 5.000 Personen), Lasttests 1/10/25/50 pro Sekunde und Burst 100/s – konfigurierte und gemessene Werte getrennt angezeigt; Offline- und Fehler-Simulation.
-- **Design**: eigenes Token-System, sechs Themes (Obsidian Gold, Midnight Sapphire, Royal Emerald, Crimson Noir, Arctic Platinum hell, Amethyst), Schriftgröße, reduzierte Bewegung, lokale Schriften.
+- **Design „ECLIPSE“** (v0.3.0, siehe [docs/eclipse.md](docs/eclipse.md)): kurvige Titan-Rahmen mit Lichtkante für Kopf und Navigation, Champagner-Titan-Senden-Klinge, Schnellfilter mit Metallplatte, kompakte Chatzeilen mit Rank-Lichtleisten; eigenes Token-System, sechs Themes (Obsidian Gold, Midnight Sapphire, Royal Emerald, Crimson Noir, Arctic Platinum hell, Amethyst), Schriftgröße, reduzierte Bewegung, lokale Schriften.
 - **PWA**: Manifest, maskierbares Icon, Service Worker mit Update-Hinweis, Installationshilfe für iOS/Android/Desktop.
 
 ## Entwicklung

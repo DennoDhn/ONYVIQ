@@ -27,7 +27,7 @@ function typingText(ids: Id[], profiles: Record<Id, PublicProfile>): string {
 }
 
 /** Fixed-height subline: presence count or typing indicator, never shifting the header. */
-export function Subline({ channelId, presence, simulated = true, extra }: { channelId: Id; presence?: number; simulated?: boolean; extra?: string }) {
+export function Subline({ channelId, presence, simulated = true, extra, lead }: { channelId: Id; presence?: number; simulated?: boolean; extra?: string; lead?: string }) {
   const typing = useApp((s) => s.channels[channelId]?.typing);
   const profiles = useApp((s) => s.profiles);
   const blocked = useApp((s) => s.blocked);
@@ -45,6 +45,14 @@ export function Subline({ channelId, presence, simulated = true, extra }: { chan
         </span>
       ) : (
         <span className="subline__presence">
+          {lead && (
+            <>
+              <span className="subline__lead">{lead}</span>
+              <span className="subline__dot" aria-hidden="true">
+                •
+              </span>
+            </>
+          )}
           {presence !== undefined && (
             <>
               <span className="presence-dot presence-dot--online presence-dot--inline" aria-hidden="true" />

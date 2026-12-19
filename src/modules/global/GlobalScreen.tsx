@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
-import { BookOpen, CalendarDays, Gauge } from 'lucide-react';
-import { SCENARIOS, bandOf, roomById, slowModeFor, useApp } from '../../state/store';
+import { BookOpen, CalendarDays, FlaskConical, Gauge, Shield } from 'lucide-react';
+import { SCENARIOS, bandOf, permit, roomById, slowModeFor, useApp } from '../../state/store';
+import { navigate } from '../../app/router';
 import { ui } from '../../state/ui';
 import { engine } from '../../adapters/demo/engine';
 import { EVENTS, eventStart, globalRoomId } from '../../adapters/demo/seed';
@@ -15,6 +16,13 @@ export function GlobalScreen() {
   const room = roomById(gid)!;
   const scenario = useApp((s) => s.demo.scenario);
   const slow = useApp((s) => slowModeFor(gid, s));
+  const councilAccess = useApp(() => FLAGS.council && permit('council.access').allowed);
+  const menu = [
+    ...(FLAGS.pulse ? [{ label: 'Pulse – Überblick', icon: <Gauge size={19} aria-hidden="true" />, onClick: () => ui.setPulse(true) }] : []),
+    { label: 'Chatregeln', icon: <BookOpen size={19} aria-hidden="true" />, onClick: () => ui.setRules(true) },
+    ...(councilAccess ? [{ label: 'Council', icon: <Shield size={19} aria-hidden="true" />, onClick: () => navigate('/council') }] : []),
+    ...(FLAGS.demoStudio ? [{ label: 'Demo Studio', icon: <FlaskConical size={19} aria-hidden="true" />, onClick: () => ui.setStudio(true) }] : []),
+  ];
   useEffect(() => {
     engine.focusRoom(null);
     engine.ensureChannel(gid);
@@ -26,9 +34,14 @@ export function GlobalScreen() {
         channelId={gid}
         kind="room"
         title={band === 'youth' ? 'Global · 14–17' : 'Global'}
+        hero={{
+          title: band === 'youth' ? 'Global Chat · 14–17' : 'Global Chat',
+          subline: <Subline channelId={gid} presence={SCENARIOS[scenario].presence + 1} lead="Demo" simulated={false} />,
+        }}
+        menu={menu}
         subtitle={<Subline channelId={gid} presence={SCENARIOS[scenario].presence + 1} />}
         emblem={<RoomEmblem room={room} size={38} />}
-        placeholder={band === 'youth' ? 'Nachricht an alle (moderiert)' : 'Nachricht an alle'}
+        placeholder={band === 'youth' ? 'Nachricht schreiben … (moderiert)' : 'Nachricht schreiben …'}
         maxLength={room.policy.maxLength}
         slowModeSeconds={slow}
         actions={

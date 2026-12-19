@@ -25,7 +25,7 @@ export interface RowProps {
   own: boolean;
   mentionsMe: boolean;
   replyAuthorNick?: string;
-  replyState?: 'ok' | 'blocked' | 'filtered' | 'missing';
+  replyState?: 'ok' | 'blocked' | 'filtered' | 'missing' | 'deleted';
   highlighted: boolean;
   animate: boolean;
   reduceCosmetics: boolean;
@@ -163,7 +163,7 @@ function Reactions({ m, meId, onAction, compact }: { m: Message; meId: string; o
 function ReplyQuote({ m, nick, state, onAction }: { m: Message; nick?: string; state: RowProps['replyState']; onAction: RowProps['onAction'] }) {
   const r = m.replyTo!;
   const text =
-    state === 'blocked' ? 'Nachricht einer blockierten Person' : state === 'missing' ? 'Ursprüngliche Nachricht nicht mehr verfügbar' : r.excerpt || 'Gelöschte Nachricht';
+    state === 'blocked' ? 'Nachricht einer blockierten Person' : state === 'missing' ? 'Ursprüngliche Nachricht nicht mehr verfügbar' : state === 'deleted' ? 'Gelöschte Nachricht' : r.excerpt || 'Gelöschte Nachricht';
   return (
     <button
       className={`quote ${state !== 'ok' && state !== 'filtered' ? 'quote--muted' : ''}`}
@@ -172,9 +172,12 @@ function ReplyQuote({ m, nick, state, onAction }: { m: Message; nick?: string; s
         if (state !== 'blocked') onAction(m, { type: 'jump', messageId: r.messageId });
       }}
     >
-      <span className="sr-only">Antwort auf </span>
-      <span className="quote__nick">{state === 'blocked' ? 'Blockiert' : nick}</span>
-      <span className="quote__text">{text}</span>
+      <span className="quote__head">
+        <CornerUpLeft size={13} strokeWidth={2} aria-hidden="true" />
+        <span>Antwort auf </span>
+        <span className="quote__nick">{state === 'blocked' ? 'Blockiert' : nick}</span>
+      </span>
+      <span className="quote__text">{state === 'ok' || state === 'filtered' ? `„${text}“` : text}</span>
     </button>
   );
 }
@@ -195,13 +198,21 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
   const deleted = !!m.deleted;
   const nick = author?.nick ?? 'Unbekannt';
   const cosmetics = !p.reduceCosmetics;
+  // ECLIPSE row meta: [rank insignia] nick · time · state · official role · title
   const meta = (
     <>
+      {author?.rank && <RankMark rank={author.rank} />}
       <button className={`msg__nick ${cosmetics && author?.cosmetics?.nameAccent ? 'msg__nick--accent' : ''}`} onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'profile', userId: m.authorId }))}>
         {nick}
       </button>
       {author?.teamBadge && <TeamBadge kind={author.teamBadge} />}
-      {author?.rank && <RankMark rank={author.rank} />}
+      {density !== 'compact' && (
+        <time className="msg__time num" dateTime={new Date(m.createdAt).toISOString()} title={fullFmt.format(m.createdAt)}>
+          {time}
+        </time>
+      )}
+      {density !== 'compact' && m.editedAt && !deleted && <span className="msg__edited">bearbeitet</span>}
+      {density !== 'compact' && own && <Delivery m={m} />}
       {author?.title && cosmetics && density !== 'compact' && <TitleTag title={author.title} />}
     </>
   );
@@ -220,17 +231,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
     </>
   );
 
-  const status = (
-    <span className="msg__status">
-      {m.editedAt && !deleted && <span className="msg__edited">bearbeitet</span>}
-      {density !== 'compact' && (
-        <time className="msg__time num" dateTime={new Date(m.createdAt).toISOString()} title={fullFmt.format(m.createdAt)}>
-          {time}
-        </time>
-      )}
-      {own && <Delivery m={m} />}
-    </span>
-  );
+  const status = density === 'compact' && m.editedAt && !deleted ? <span className="msg__edited"> · bearbeitet</span> : null;
 
   const tools = p.quickTools && !deleted && (
     <div className="msg__tools" role="toolbar" aria-label="Nachrichtenaktionen">
@@ -292,6 +293,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
           <span className="msg__who">{meta}</span>
           <div className="msg__content">
             {body}
+            {status}
             <Reactions m={m} meId={p.meId} onAction={onAction} compact />
             {failed}
             {pendingNote}
@@ -305,22 +307,21 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
 
   return (
     <div className={cls} data-id={m.id}>
-      {!own && (
-        <div className="msg__gutter">
-          {!grouped && (
-            <button className="msg__avatar" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'profile', userId: m.authorId }))}>
-              <span className="sr-only">Profil von {nick}</span>
-              <Avatar profile={author} size={density === 'comfort' ? 40 : 34} plain={!cosmetics} />
-            </button>
-          )}
-        </div>
-      )}
+      <div className="msg__gutter">
+        {!grouped && (
+          <button className="msg__avatar" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'profile', userId: m.authorId }))}>
+            <span className="sr-only">Profil von {nick}</span>
+            <Avatar profile={author} size={density === 'comfort' ? 52 : 40} plain={!cosmetics} presence={author?.presence === 'online' ? 'online' : undefined} />
+          </button>
+        )}
+      </div>
       <div className="msg__main">
-        {!grouped && !own && <div className="msg__meta">{meta}</div>}
+        {!grouped && <div className="msg__meta">{meta}</div>}
         <div className="msg__bubble" tabIndex={0} onClick={open} onKeyDown={onKey}>
           {own && <span className="sr-only">Deine Nachricht: </span>}
           {body}
-          {status}
+          {grouped && m.editedAt && !deleted && <span className="msg__edited"> · bearbeitet</span>}
+          {grouped && own && <Delivery m={m} />}
         </div>
         <Reactions m={m} meId={p.meId} onAction={onAction} compact={false} />
         {failed}

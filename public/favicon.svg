@@ -1,11 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="m" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f6e8c9"/><stop offset=".4" stop-color="#d8bf8e"/><stop offset=".7" stop-color="#a3875a"/><stop offset="1" stop-color="#f6e8c9"/>
+    <radialGradient id="t" cx="70%" cy="10%" r="100%"><stop offset="0" stop-color="#2a2620"/><stop offset=".5" stop-color="#121110"/><stop offset="1" stop-color="#070708"/></radialGradient>
+    <linearGradient id="m" x1="52" y1="4" x2="14" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbf1dc"/><stop offset=".35" stop-color="#dcc398"/><stop offset=".7" stop-color="#9a7c50"/><stop offset="1" stop-color="#dcc398"/>
     </linearGradient>
   </defs>
-  <path d="M17 1h30l16 16v30L47 63H17L1 47V17z" fill="#0b0d10"/>
-  <path d="M52.25 24.19 L52.25 41.81 L39.81 54.25 L22.19 54.25 L9.75 41.81 L9.75 24.19 L22.19 11.75 L39.81 11.75" fill="none" stroke="url(#m)" stroke-width="6" stroke-miterlimit="4"/>
-  <path d="M26.5 24 L35.5 24 L40 28.5 L40 37.5 L35.5 42 L26.5 42 L22 37.5 L22 28.5 Z" fill="#d8bf8e"/>
-  <path d="M54 5 L59 10 L54 15 L49 10 Z" fill="url(#m)"/>
+  <rect width="64" height="64" rx="14" fill="url(#t)"/>
+  <g transform="translate(5 3) scale(.86)">
+    <path d="M41 3 L14.5 35.5 L29.5 35.5 L21.5 61 L49.5 26.5 L34.5 26.5 Z" fill="url(#m)"/>
+    <path d="M41 3 L14.5 35.5 L25 35.5 L36.6 18.8 Z M29.5 35.5 L21.5 61 L33 35.5 Z" fill="#000" opacity=".35"/>
+  </g>
 </svg>
