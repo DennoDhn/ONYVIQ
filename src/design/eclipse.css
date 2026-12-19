@@ -18,7 +18,7 @@
   --ec-ink: #18120a;
   --ec-champagne: linear-gradient(180deg, #f6ead2 0%, #e0c9a0 38%, #c3a576 70%, #93774d 100%);
   --ec-row-line: color-mix(in srgb, var(--text-1) 8%, transparent);
-  --ec-brush: repeating-linear-gradient(97deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 3px);
+  --ec-brush: none;
 }
 [data-theme='obsidian-gold'] {
   --ec-light: #f4dfb4;
@@ -37,7 +37,93 @@
   --ec-frame-hi: #eef0f3;
   --ec-ink: #0f1724;
   --ec-champagne: linear-gradient(180deg, #ffffff 0%, #e3e8ef 40%, #b9c3d1 75%, #8d9aad 100%);
-  --ec-brush: repeating-linear-gradient(97deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 3px);
+  --ec-mat-champagne: var(--ec-mat-platinum);
+}
+
+/* -------------------------------------------------- Material rendering
+   Ten materials, each built from layered gradients, masks and textures:
+     obsidian glass · brushed black titanium · champagne titanium · satin platinum ·
+     dark graphite · precision metallic edge · ambient reflection · micro grain ·
+     specular highlight · contact shadow
+   The textures are procedural SVG noise (no images): anisotropic noise for
+   brushing, isotropic noise for grain. */
+:root {
+  /* baked by scripts/render-textures.mjs: bitmaps are decoded once, SVG filters re-rasterise per paint */
+  --ec-tex-brush: url('./eclipse/tex/brush.png');
+  --ec-tex-grain: url('./eclipse/tex/grain.png');
+  --ec-mat-obsidian-glass:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 38%),
+    radial-gradient(120% 80% at 50% -20%, rgba(255, 255, 255, 0.05), transparent 60%),
+    linear-gradient(180deg, #070707, #0c0b0b);
+  --ec-mat-graphite: linear-gradient(180deg, #1a1918, #121110 55%, #0d0c0c);
+  --ec-mat-champagne:
+    linear-gradient(176deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 30%),
+    linear-gradient(100deg, #b9875c 0%, #f1d3ad 22%, #fff2df 38%, #e2bb92 56%, #c79a70 74%, #f0d2ad 90%, #b98c64 100%);
+  --ec-mat-platinum: linear-gradient(180deg, #f7f7f5, #d9dadb 50%, #b7b9bc);
+  --ec-edge-precision: linear-gradient(180deg, rgba(255, 244, 222, 0.55), rgba(255, 244, 222, 0.08) 40%, rgba(0, 0, 0, 0.5));
+  --ec-ambient: radial-gradient(90% 60% at 60% 0%, rgba(255, 210, 160, 0.06), transparent 70%);
+  --ec-specular: radial-gradient(closest-side, #fff 0%, rgba(255, 246, 228, 0.8) 18%, rgba(255, 196, 130, 0.32) 46%, transparent 100%);
+  --ec-contact: 0 1px 0 rgba(0, 0, 0, 0.8), 0 6px 14px -6px rgba(0, 0, 0, 0.9);
+  /* layer intensities (signature defaults; data-fx scales them) */
+  --ec-o-band: 1;
+  --ec-o-brush: 1;
+  --ec-o-contact: 0.85;
+  --ec-o-metal: 1;
+  --ec-o-bloom: 0.75;
+  --ec-o-line: 1;
+  --ec-o-sweep: 0.8;
+  --ec-o-glint: 0.9;
+  --ec-o-tex: 0.26;
+  --ec-o-grain: 0.05;
+}
+:root[data-fx='eco'] {
+  --ec-o-brush: 0;
+  --ec-o-bloom: 0;
+  --ec-o-glint: 0.45;
+  --ec-o-tex: 0.14;
+  --ec-o-grain: 0;
+  --ec-o-sweep: 0.55;
+}
+:root[data-fx='ultra'] {
+  --ec-o-bloom: 1;
+  --ec-o-glint: 1;
+  --ec-o-tex: 0.36;
+  --ec-o-grain: 0.08;
+  --ec-o-sweep: 1;
+}
+:root,
+[data-theme] {
+  --ec-glow: color-mix(in srgb, var(--ec-light) 60%, #ff9a4a);
+}
+[data-theme='arctic-platinum'] {
+  --ec-glow: #9fb4d4;
+}
+
+/* Material plane: a rotated, oversized texture layer clipped by its host. */
+.ec-mat {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -2;
+}
+.ec-mat > i {
+  position: absolute;
+  inset: -60% -30%;
+  background-image: var(--ec-tex-brush);
+  background-size: 220px 220px;
+  opacity: var(--ec-o-tex);
+  mix-blend-mode: overlay;
+}
+.ec-mat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--ec-tex-grain);
+  opacity: var(--ec-o-grain);
+}
+[data-theme='arctic-platinum'] .ec-mat > i {
+  mix-blend-mode: soft-light;
 }
 
 /* -------------------------------------------------------------- Frame */
@@ -50,12 +136,12 @@
   flex-direction: column;
   isolation: isolate;
   align-items: stretch;
+  /* brushed black titanium, lit from the eclipse point (upper middle-right) */
   background:
-    radial-gradient(70% 140% at 92% -10%, color-mix(in srgb, var(--ec-bronze) 30%, transparent), transparent 62%),
-    radial-gradient(60% 120% at 6% -30%, rgba(255, 255, 255, 0.05), transparent 70%),
-    var(--ec-brush),
-    linear-gradient(180deg, var(--ec-frame-hi), var(--ec-frame) 70%);
-  /* the base style of .chat-head is replaced entirely */
+    radial-gradient(46% 110% at 60% 62%, color-mix(in srgb, var(--ec-glow) 22%, transparent), transparent 70%),
+    radial-gradient(60% 120% at 100% 0%, color-mix(in srgb, var(--ec-bronze) 18%, transparent), transparent 70%),
+    radial-gradient(50% 130% at 0% 0%, rgba(255, 255, 255, 0.06), transparent 70%),
+    linear-gradient(180deg, var(--ec-frame-hi), var(--ec-frame) 80%);
   height: auto;
   padding: 0;
   gap: 0;
@@ -75,42 +161,102 @@
 .ec-panel path {
   fill: var(--ec-panel);
 }
-.ec-swoosh path:not(.ec-swoosh__band) {
+.ec-back path {
   fill: none;
+}
+.ec-back .ec-l-band {
+  opacity: var(--ec-o-band);
+}
+.ec-l-brush {
+  opacity: var(--ec-o-brush);
+}
+.ec-l-brush path {
+  stroke: var(--ec-light);
   stroke-width: 1;
+}
+.ec-l-corner {
+  stroke-width: 1;
+}
+.ec-l-sweep {
+  stroke-width: 1.1;
+  opacity: var(--ec-o-sweep);
 }
 .ec-edge path {
   fill: none;
 }
-.ec-edge__line {
-  stroke-width: 1.6;
+.ec-l-contact {
+  fill: none;
+  stroke: #000;
+  stroke-width: 7;
+  opacity: var(--ec-o-contact);
 }
-.ec-edge__bloom {
-  stroke-width: 6;
-  opacity: 1;
-}
-.ec-edge__shadow {
-  stroke: rgba(0, 0, 0, 0.75);
+.ec-l-metal {
+  stroke: color-mix(in srgb, var(--ec-bronze) 45%, #1a120b);
   stroke-width: 3;
+  opacity: var(--ec-o-metal);
 }
-[data-theme='arctic-platinum'] .ec-edge__shadow {
-  stroke: rgba(40, 60, 90, 0.12);
+.ec-l-bloom {
+  stroke-width: 9;
+  opacity: var(--ec-o-bloom);
 }
-/* The light source itself: where the curve turns, the metal catches it. */
-.ec-head__flare {
+.ec-l-line {
+  stroke-width: 1.25;
+  opacity: var(--ec-o-line);
+}
+[data-theme='arctic-platinum'] .ec-l-contact {
+  opacity: 0.12;
+}
+[data-theme='arctic-platinum'] .ec-l-metal {
+  stroke: #c3ccd8;
+}
+
+/* Specular highlight at the eclipse point: a hot core with a horizontal streak. */
+.ec-l-glint {
   position: absolute;
-  right: 10%;
-  width: 58%;
-  height: 32px;
-  z-index: -1;
+  z-index: 0;
+  width: 240px;
+  height: 60px;
+  margin: -30px 0 0 -120px;
   pointer-events: none;
-  background: radial-gradient(50% 50% at 60% 52%, color-mix(in srgb, #fff4dc 70%, transparent), color-mix(in srgb, var(--ec-light) 62%, transparent) 26%, color-mix(in srgb, var(--ec-bronze) 34%, transparent) 54%, transparent 78%);
-  filter: blur(5px);
+  opacity: var(--ec-o-glint);
+  background:
+    radial-gradient(closest-side, #fff 0%, rgba(255, 246, 226, 0.95) 14%, rgba(255, 176, 96, 0.5) 40%, transparent 75%) 50% 50% / 46px 12px no-repeat,
+    radial-gradient(closest-side, rgba(255, 238, 210, 0.85), rgba(255, 160, 80, 0.3) 45%, transparent) 50% 50% / 230px 5px no-repeat,
+    radial-gradient(closest-side, rgba(255, 150, 70, 0.34), rgba(255, 130, 60, 0.1) 55%, transparent) 50% 50% / 240px 60px no-repeat;
   mix-blend-mode: screen;
 }
-[data-theme='arctic-platinum'] .ec-head__flare {
-  mix-blend-mode: multiply;
+[data-theme='arctic-platinum'] .ec-l-glint {
+  mix-blend-mode: normal;
   opacity: 0.35;
+}
+
+/* Eclipse Sweep: one light wave runs along the edge when the view appears. */
+.ec-l-wave {
+  stroke: #fff4e0;
+  stroke-width: 1.6;
+  stroke-dasharray: 9 91;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  animation: ec-wave 2.2s var(--ease-out) 0.25s 1 both;
+}
+:root[data-fx='eco'] .ec-l-wave {
+  display: none;
+}
+@keyframes ec-wave {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    stroke-dashoffset: -2;
+    opacity: 0;
+  }
 }
 
 .ec-head__row {
@@ -153,7 +299,7 @@
   min-width: 0;
 }
 .ec-brand .logo-mark {
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px color-mix(in srgb, var(--ec-bronze) 25%, transparent));
+  margin: -10px -12px -10px -14px;
 }
 .ec-word {
   display: inline-flex;
@@ -161,7 +307,7 @@
   line-height: 1;
 }
 .ec-word__main {
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 300;
   letter-spacing: 0.36em;
   margin-right: -0.36em;
@@ -172,11 +318,11 @@
   -webkit-text-fill-color: transparent;
 }
 .ec-word__sub {
-  margin-top: 6px;
-  font-size: 9px;
+  margin-top: 7px;
+  font-size: 9.5px;
   font-weight: 500;
-  letter-spacing: 0.86em;
-  color: color-mix(in srgb, var(--ec-light) 75%, var(--text-3));
+  letter-spacing: 0.9em;
+  color: color-mix(in srgb, var(--ec-light) 82%, #c9a27a);
 }
 [data-theme='arctic-platinum'] .ec-word__main {
   background: linear-gradient(180deg, #1b2330, #3b4a60);
@@ -242,15 +388,22 @@
   left: var(--pad);
   width: calc((100% - 2 * var(--pad)) / var(--n));
   border-radius: 17px;
+  --glint-x: 16%;
+  --glint-y: 1px;
+  --spark-x: 82%;
+  --spark-y: 30%;
+  /* champagne titanium: gloss, fine diagonal brushing, warm metal body */
   background:
     linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.35) 46%, transparent 60%) no-repeat -200% 0 / 200% 100%,
-    var(--ec-brush),
-    var(--ec-champagne);
+    var(--ec-tex-brush) 0 0 / 140px 140px,
+    var(--ec-mat-champagne);
+  background-blend-mode: normal, overlay, normal, normal;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    inset 0 -1px 0 rgba(60, 40, 15, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(80, 45, 15, 0.45),
+    inset 0 -6px 8px -6px rgba(110, 60, 20, 0.35),
     0 3px 10px rgba(0, 0, 0, 0.55),
-    0 0 18px color-mix(in srgb, var(--ec-bronze) 28%, transparent);
+    0 5px 12px -4px rgba(240, 150, 80, calc(0.35 + 0.3 * var(--ec-o-glint)));
   transform: translateX(calc(var(--i) * 100%));
   transition: transform 420ms var(--ease-spring);
   animation: ec-plate-shine 900ms var(--ease-out) 200ms both;
@@ -408,6 +561,14 @@
 .msg__meta .rank .sigil {
   width: 15px;
   height: 15px;
+}
+
+/* Rows outside the viewport skip rendering. Medallions, sigils and materials then cost paint
+   only for the ~10 rows on screen, not for every rendered row at every new message.
+   The list's own anchoring (MessageList) corrects any height estimate on resize. */
+.mlist .msg {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
 }
 
 /* Body: no bubble – the text sits directly on the panel. */
@@ -604,29 +765,77 @@
   font-size: 12px;
 }
 
-/* Avatars: round, like the reference portraits; a dark metal rim, rank frames as before. */
+/* Avatars – ECLIPSE medallions.
+   No portraits of real people: a fictional persona is shown as an engraved monogram on
+   obsidian glass, tinted by the persona's hue, inside a metal rim whose material follows
+   the rank. A precise light point sits on the rim where the screen's light falls. */
 .avatar__frame,
 .avatar__face {
-  clip-path: circle(50% at 50% 50%);
+  clip-path: none;
+  border-radius: 50%;
+}
+/* rank glow on sigils is baked into their material: no per-row filters */
+.msg .rank .sigil {
+  filter: none;
 }
 .avatar__face {
   background:
-    radial-gradient(90% 80% at 32% 18%, hsl(var(--hue) 32% 52% / 0.75), transparent 60%),
-    radial-gradient(120% 100% at 70% 110%, rgba(0, 0, 0, 0.55), transparent 60%),
-    linear-gradient(165deg, hsl(var(--hue) 24% 30%), hsl(var(--hue) 26% 12%));
-  color: hsl(var(--hue) 30% 92%);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    radial-gradient(70% 55% at 34% 22%, rgba(255, 255, 255, 0.16), transparent 62%),
+    radial-gradient(90% 80% at 30% 20%, hsl(var(--hue) 34% 46% / 0.7), transparent 64%),
+    radial-gradient(120% 100% at 70% 115%, rgba(0, 0, 0, 0.7), transparent 60%),
+    linear-gradient(165deg, hsl(var(--hue) 22% 24%), hsl(var(--hue) 26% 8%));
+  font-weight: 560;
+  letter-spacing: 0.07em;
+  text-shadow: none;
 }
+/* engraved champagne monogram: solid metal with a cut shadow above and a lit lip below.
+   (text-shadow instead of filters: rows repaint with every new message) */
+.avatar__mono {
+  color: hsl(var(--hue) 42% 86%);
+  text-shadow:
+    0 -0.5px 0 rgba(0, 0, 0, 0.85),
+    0 0.6px 0 rgba(255, 255, 255, 0.16);
+}
+/* Arctic: a porcelain-platinum face needs a dark, engraved graphite monogram */
+[data-theme='arctic-platinum'] .avatar__face {
+  background:
+    radial-gradient(70% 55% at 34% 22%, rgba(255, 255, 255, 0.9), transparent 62%),
+    radial-gradient(90% 80% at 30% 20%, hsl(var(--hue) 30% 86% / 0.8), transparent 64%),
+    linear-gradient(165deg, hsl(var(--hue) 18% 90%), hsl(var(--hue) 14% 72%));
+}
+[data-theme='arctic-platinum'] .avatar__mono {
+  color: hsl(var(--hue) 24% 22%);
+  text-shadow: 0 0.6px 0 rgba(255, 255, 255, 0.85);
+}
+/* rims: brushed metal sheen as a conic band, lit from the upper left */
 .avatar--rank-member .avatar__frame,
 .avatar--rank-regular .avatar__frame,
 .avatar--none .avatar__frame {
-  background: linear-gradient(160deg, #4a4540, #121110 60%, #2e2a25);
+  background: conic-gradient(from 200deg, #2a2724, #6b645b 12%, #1a1816 30%, #3d3934 55%, #0e0d0c 75%, #57514a 92%, #2a2724);
   padding: max(1.5px, calc(var(--ring) - 0.5px));
 }
+.avatar--rank-insider .avatar__frame {
+  background: conic-gradient(from 200deg, #2a4f8f, #cfe2ff 12%, #3b6fc6 30%, #10264f 55%, #5f8fd8 78%, #e6f0ff 90%, #2a4f8f);
+}
+.avatar--rank-ambassador .avatar__frame {
+  background: conic-gradient(from 200deg, #1d6b49, #c8f3dc 12%, #2e9a68 30%, #0b3423 55%, #4fbb88 78%, #e2fbef 90%, #1d6b49);
+}
+.avatar--rank-elite .avatar__frame {
+  background: conic-gradient(from 200deg, #a8762e, #fff1cf 12%, #e2b25e 28%, #6e4612 55%, #d39d48 76%, #fff4dc 90%, #a8762e);
+}
+.avatar--rank-elite,
+.avatar--rank-legacy,
+.avatar--rank-insider {
+  --glint-x: 22%;
+  --glint-y: 16%;
+}
 .avatar__spark {
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  clip-path: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff, rgba(255, 246, 226, 0.7) 40%, transparent);
+  box-shadow: none;
 }
 /* The Legacy frame turns once when a profile opens – never permanently. */
 .avatar--live.avatar--rank-legacy .avatar__frame {
@@ -684,6 +893,56 @@
 .composer:focus-within::after {
   opacity: 1;
 }
+/* Light wandering: when the field takes focus the copper light glides further out once. */
+.composer::after {
+  transition:
+    opacity var(--dur-medium),
+    width 900ms var(--ease-out);
+}
+.composer:focus-within::after {
+  width: 52%;
+}
+/* Send confirmation: a short light impulse runs along the lower rim into the blade. */
+.composer__pulse {
+  position: absolute;
+  left: 18px;
+  right: 70px;
+  bottom: -1px;
+  height: 2px;
+  pointer-events: none;
+  overflow: visible;
+}
+.composer__pulse::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 90px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #ffd6a6 60%, #fff 85%, transparent);
+  box-shadow: 0 0 10px 2px rgba(255, 170, 90, 0.45);
+  opacity: 0;
+}
+.composer.is-sending .composer__pulse::before {
+  animation: ec-rim-pulse 560ms var(--ease-in-out) 1 both;
+}
+:root[data-fx='eco'] .composer.is-sending .composer__pulse::before {
+  animation-duration: 1ms;
+}
+@keyframes ec-rim-pulse {
+  0% {
+    left: -40px;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(100% - 30px);
+    opacity: 0;
+  }
+}
 .composer:focus-within {
   border-color: transparent;
   box-shadow:
@@ -731,8 +990,6 @@
   border: 0;
   background: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform var(--dur-short) var(--ease-out);
-  transform-origin: 70% 50%;
 }
 .ec-send__art {
   position: absolute;
@@ -772,6 +1029,27 @@
 .ec-send__sweep {
   transform: translateX(-60px) skewX(-22deg);
 }
+.ec-send__bevel {
+  stroke: #3b220f;
+  stroke-width: 3;
+  stroke-opacity: 0.32;
+  transition: stroke-opacity var(--dur-short);
+}
+.ec-send__refract {
+  stroke: #c98549;
+  stroke-width: 0.7;
+  opacity: 0.75;
+}
+.ec-send__spec {
+  opacity: calc(0.55 + 0.45 * var(--ec-o-glint));
+  mix-blend-mode: screen;
+  transition:
+    opacity var(--dur-short),
+    transform var(--dur-medium) var(--ease-out);
+}
+.ec-send:disabled .ec-send__spec {
+  opacity: 0.35;
+}
 .ec-send__icon {
   position: absolute;
   right: 21px;
@@ -809,8 +1087,20 @@
     filter: brightness(1.06);
   }
 }
-.ec-send:not(:disabled):active {
-  transform: scale(0.965);
+/* Press: the blade never moves or resizes. The material answers instead: the light dips,
+   the bevel deepens, the glints flare and the engraved plane settles by a hair. */
+.ec-send:not(:disabled):active .ec-send__body {
+  filter: brightness(0.9) saturate(1.08);
+}
+.ec-send:not(:disabled):active .ec-send__bevel {
+  stroke-opacity: 0.55;
+}
+.ec-send:not(:disabled):active .ec-send__spec {
+  opacity: 1;
+  transform: translateX(-3px);
+}
+.ec-send:not(:disabled):active .ec-send__icon {
+  transform: translateY(0.5px);
 }
 .ec-send:not(:disabled):active .ec-send__sweep,
 .ec-send.is-sending .ec-send__sweep {
@@ -821,6 +1111,15 @@
 }
 .ec-send.is-sending .ec-send__bloom {
   animation: ec-pulse 620ms var(--ease-out);
+}
+.ec-send.is-sending .ec-send__spec {
+  animation: ec-spec 620ms var(--ease-out);
+}
+@keyframes ec-spec {
+  35% {
+    opacity: 1;
+    transform: translateX(6px);
+  }
 }
 @keyframes ec-sweep {
   from {
@@ -861,8 +1160,8 @@
   stroke-width: 2;
   opacity: 1;
 }
-[data-theme='arctic-platinum'] .ec-send__body {
-  filter: saturate(0.2) brightness(1.02);
+[data-theme='arctic-platinum'] .ec-send__art {
+  filter: saturate(0.12) brightness(1.08);
 }
 
 /* --------------------------------------------------------- Navigation */
@@ -876,9 +1175,28 @@
   backdrop-filter: none;
   isolation: isolate;
   background:
-    radial-gradient(45% 110% at 0% 0%, color-mix(in srgb, var(--ec-bronze) 34%, transparent), transparent 65%),
-    var(--ec-brush),
+    radial-gradient(40% 120% at 4% 0%, color-mix(in srgb, var(--ec-glow) 15%, transparent), transparent 65%),
+    radial-gradient(70% 100% at 100% 100%, rgba(255, 255, 255, 0.035), transparent 70%),
     linear-gradient(180deg, var(--ec-frame-hi), var(--ec-frame) 80%);
+}
+.tabbar > .ec-mat {
+  z-index: -2;
+  opacity: 0.6;
+}
+.ec-navedge__echo path {
+  fill: none;
+  stroke-width: 1;
+}
+.ec-l-glint--nav {
+  left: 10%;
+  top: 5px;
+  width: 180px;
+  height: 44px;
+  margin: -22px 0 0 -90px;
+  background:
+    radial-gradient(closest-side, #fff 0%, rgba(255, 240, 214, 0.9) 14%, rgba(255, 170, 90, 0.45) 42%, transparent 76%) 50% 50% / 38px 10px no-repeat,
+    radial-gradient(closest-side, rgba(255, 228, 196, 0.7), rgba(255, 150, 70, 0.2) 50%, transparent) 50% 50% / 176px 4px no-repeat,
+    radial-gradient(closest-side, rgba(255, 140, 60, 0.28), transparent) 50% 50% / 176px 42px no-repeat;
 }
 .ec-navedge {
   position: absolute;

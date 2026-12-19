@@ -196,8 +196,8 @@ export function ChatView(p: Props) {
           className="chat-head"
           top={
             <>
-              <span className="ec-brand">
-                <LogoMark size={46} />
+              <span className="ec-brand fx-sparkle">
+                <LogoMark size={64} />
                 <EclipseWordmark />
               </span>
               <div className="chat-head__actions">

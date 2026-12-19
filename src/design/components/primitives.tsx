@@ -96,7 +96,9 @@ export const Avatar = memo(function Avatar({
       aria-hidden="true"
     >
       <span className="avatar__frame">
-        <span className="avatar__face">{initials(nick)}</span>
+        <span className="avatar__face">
+          <span className="avatar__mono">{initials(nick)}</span>
+        </span>
       </span>
       {rank === 'legacy' && size >= 28 && <span className="avatar__spark" />}
       {presence && presence !== 'invisible' && <span key={presence} className={`presence-dot presence-dot--${presence}`} />}
@@ -126,51 +128,71 @@ export function PresenceLabel({ state }: { state: PresenceState }) {
 /** Rank sigils: one facet vocabulary, growing in complexity from Member to Legacy. */
 /* Rank insignia (ECLIPSE): small jewellery, readable at 14 px. Each has a lit facet
    (white, low opacity) on the side of the light. */
-const SIGIL: Record<Rank, ReactNode> = {
-  member: <circle cx="6" cy="6" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.3" />,
-  regular: (
-    <>
-      <path d="M6 1.4 10.6 6 6 10.6 1.4 6z" fill="none" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M6 4.2 7.8 6 6 7.8 4.2 6z" fill="currentColor" />
-    </>
-  ),
-  insider: (
-    <>
-      <path d="M1.2 4.3 3.4 1.6h5.2l2.2 2.7L6 11z" fill="currentColor" />
-      <path d="M1.2 4.3h9.6M3.4 1.6 4.6 4.3 6 11M8.6 1.6 7.4 4.3 6 11M4.6 4.3 6 1.6l1.4 2.7" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="0.6" />
-      <path d="M7.4 4.3h3.4L6 11z" fill="#fff" opacity="0.22" />
-    </>
-  ),
-  ambassador: (
-    <>
-      <path d="M6 0.7 10.6 2.4V6c0 2.6-2 4.5-4.6 5.3C3.4 10.5 1.4 8.6 1.4 6V2.4z" fill="currentColor" />
-      <path d="M6 0.7 10.6 2.4V6c0 2.6-2 4.5-4.6 5.3z" fill="#fff" opacity="0.2" />
-      <path d="M6 3.4 6.8 5.1 8.6 5.3 7.3 6.5 7.6 8.3 6 7.4 4.4 8.3 4.7 6.5 3.4 5.3 5.2 5.1z" fill="#fff" opacity="0.75" />
-    </>
-  ),
-  elite: (
-    <>
-      <path d="M1 9.2.9 3.1l2.8 2.5L6 1.6l2.3 4 2.8-2.5-.1 6.1z" fill="currentColor" />
-      <path d="M6 1.6l2.3 4 2.8-2.5-.1 6.1H6z" fill="#fff" opacity="0.22" />
-      <rect x="1" y="9.8" width="10" height="1.5" rx="0.4" fill="currentColor" />
-    </>
-  ),
-  legacy: (
-    <>
-      <path d="M1 10 .9 4.6l2.6 2.1L6 3.4l2.5 3.3 2.6-2.1L11 10z" fill="currentColor" />
-      <path d="M6 3.4l2.5 3.3 2.6-2.1L11 10H6z" fill="#fff" opacity="0.25" />
-      <path d="M6 0 6.6 1.4 8 2 6.6 2.6 6 4 5.4 2.6 4 2 5.4 1.4z" fill="currentColor" />
-      <rect x="1" y="10.5" width="10" height="1.3" rx="0.4" fill="currentColor" />
-    </>
-  ),
+/*
+ * ECLIPSE rank insignia. One family – every sigil is cut from the split-diamond geometry of
+ * the brand – but each rank has its own material:
+ *   member     satin graphite outline          regular    brushed steel, split facets
+ *   insider    sapphire, brilliant-cut          ambassador emerald seal, engraved diamond
+ *   elite      champagne crest with two wings  legacy     eclipse foil: diamond inside a ring
+ * Drawn on a 16-unit grid with real gradients, a lit facet and a dark edge.
+ */
+type Stops = [number, string][];
+const lin = (id: string, x1: number, y1: number, x2: number, y2: number, stops: Stops) =>
+  `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" gradientUnits="userSpaceOnUse">${stops
+    .map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`)
+    .join('')}</linearGradient>`;
+/** The split diamond at sigil scale (two chevrons with needles). */
+const SPLIT_L = 'M9.6 1.4 3.4 8 7.2 12.2 8 10.9 5.6 8 9.6 3.4Z';
+const SPLIT_R = 'M6.4 14.6 12.6 8 8.8 3.8 8 5.1 10.4 8 6.4 12.6Z';
+
+/*
+ * Sigils with material are drawn as static SVG images: one decoded bitmap per rank is shared by
+ * every message row, instead of a live gradient tree that is repainted with each new message.
+ */
+const SIGIL_SVG: Record<Exclude<Rank, 'member'>, string> = {
+  regular: `<defs>${lin('a', 3, 2, 13, 14, [[0, '#f4f5f6'], [0.5, '#a9adb3'], [1, '#62666d']])}</defs>
+<path d="M8 1.6 14.4 8 8 14.4 1.6 8Z" fill="url(#a)"/><path d="M8 1.6 14.4 8H1.6Z" fill="#fff" opacity=".28"/>
+<path d="M8 5 11 8 8 11 5 8Z" fill="#1c1d20" opacity=".85"/><path d="M8 1.6 14.4 8 8 14.4 1.6 8Z" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".5"/>`,
+  // brilliant cut: crown and pavilion
+  insider: `<defs>${lin('a', 3, 2, 12, 15, [[0, '#e4f0ff'], [0.35, '#86b2f2'], [0.7, '#3566b8'], [1, '#1b3669']])}</defs>
+<path d="M1.4 6 4.4 2.2h7.2L14.6 6 8 14.6Z" fill="url(#a)"/>
+<path d="M1.4 6h13.2M4.4 2.2 6 6 8 14.6M11.6 2.2 10 6 8 14.6M6 6 8 2.2 10 6" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".45"/>
+<path d="M10 6h4.6L8 14.6Z" fill="#fff" opacity=".2"/><path d="M4.6 3.2 6.6 3.2 5.6 5Z" fill="#fff" opacity=".9"/>
+<path d="M1.4 6 4.4 2.2h7.2L14.6 6 8 14.6Z" fill="none" stroke="#0c1c3a" stroke-opacity=".55" stroke-width=".5"/>`,
+  ambassador: `<defs>${lin('a', 3, 1, 13, 15, [[0, '#d8f7e6'], [0.4, '#5fc795'], [0.75, '#1f7f55'], [1, '#0f4430']])}</defs>
+<path d="M8 .8 14.2 4.4V11.6L8 15.2 1.8 11.6V4.4Z" fill="url(#a)"/><path d="M8 .8 14.2 4.4V11.6L8 8Z" fill="#fff" opacity=".18"/>
+<path d="M8 4.2 11.2 8 8 11.8 4.8 8Z" fill="none" stroke="#eafff4" stroke-width="1.1" opacity=".9"/>
+<path d="M8 .8 14.2 4.4V11.6L8 15.2 1.8 11.6V4.4Z" fill="none" stroke="#062519" stroke-opacity=".6" stroke-width=".5"/>`,
+  // champagne crest: the split diamond with two wings
+  elite: `<defs>${lin('a', 4, 1, 12, 15, [[0, '#fff6e2'], [0.35, '#f2c978'], [0.7, '#c58a32'], [1, '#7c4f16']])}</defs>
+<path d="M.6 5.6 4.4 8 .6 10.4 2 8Z M15.4 5.6 11.6 8 15.4 10.4 14 8Z" fill="url(#a)" opacity=".9"/>
+<path d="${SPLIT_L}" fill="url(#a)"/><path d="${SPLIT_R}" fill="url(#a)"/>
+<path d="M9.6 1.4 3.4 8" stroke="#fff" stroke-opacity=".85" stroke-width=".55" fill="none"/>
+<path d="${SPLIT_L} ${SPLIT_R}" fill="none" stroke="#3d2507" stroke-opacity=".5" stroke-width=".45"/>`,
+  // eclipse foil: the diamond inside a ring
+  legacy: `<defs>${lin('a', 1, 1, 15, 15, [[0, '#fff1d6'], [0.25, '#f3b59a'], [0.5, '#c79bf0'], [0.75, '#7fd3d6'], [1, '#f2d39c']])}${lin('b', 4, 2, 12, 14, [[0, '#ffffff'], [0.5, '#f0d4a8'], [1, '#b98a4e']])}</defs>
+<circle cx="8" cy="8" r="6.7" fill="none" stroke="url(#a)" stroke-width="1.3"/>
+<g transform="translate(8 8) scale(.78) translate(-8 -8)"><path d="${SPLIT_L}" fill="url(#b)"/><path d="${SPLIT_R}" fill="url(#b)"/></g>
+<circle cx="12.6" cy="3.4" r=".9" fill="#fff"/>`,
 };
+const SIGIL_SRC = Object.fromEntries(
+  Object.entries(SIGIL_SVG).map(([rank, body]) => [
+    rank,
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="64" height="64">${body}</svg>`)}`,
+  ]),
+) as Record<Exclude<Rank, 'member'>, string>;
 
 export function RankSigil({ rank, size = 12 }: { rank: Rank; size?: number }) {
-  return (
-    <svg className={`sigil sigil--${rank}`} width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
-      {SIGIL[rank]}
-    </svg>
-  );
+  if (rank === 'member') {
+    // satin graphite outline in the rank colour of the theme
+    return (
+      <svg className="sigil sigil--member" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 2.2 13.8 8 8 13.8 2.2 8Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="miter" opacity="0.9" />
+        <path d="M8 2.2 13.8 8" stroke="#fff" strokeOpacity="0.35" strokeWidth="0.7" fill="none" />
+      </svg>
+    );
+  }
+  return <img className={`sigil sigil--${rank}`} src={SIGIL_SRC[rank]} width={size} height={size} alt="" aria-hidden="true" decoding="async" draggable={false} />;
 }
 
 /** Rank: sigil plus label. Cosmetic only – never a permission. */

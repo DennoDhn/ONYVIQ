@@ -7,6 +7,7 @@ import { PERSONAS, personaProfile } from '../../adapters/demo/seed';
 import { registerCustom, startPersona } from '../../state/store';
 import { navigate } from '../../app/router';
 import { LogoMark } from '../../design/Logo';
+import { EclipseArc } from '../../design/eclipse/Eclipse';
 import { Avatar, Button, Chip, RankMark, TeamBadge } from '../../design/components/primitives';
 import { INTEREST_LABEL } from '../identity/labels';
 
@@ -19,14 +20,17 @@ export function Welcome() {
   return (
     <div className="welcome grain">
       <div className="welcome__light" aria-hidden="true" />
+      <EclipseArc className="welcome__arc" />
       <main className="welcome__inner">
         {mode === 'start' ? (
           <>
             <header className="welcome__brand">
               <div className="welcome__mark">
-                <LogoMark size={76} title="ONYVIQ" animated />
+                <LogoMark size={116} title="ONYVIQ" animated />
               </div>
-              <h1 className="welcome__word">ONYVIQ</h1>
+              <h1 className="welcome__word">
+                ONYVIQ<span className="welcome__edition" aria-hidden="true">ECLIPSE</span>
+              </h1>
               <p className="welcome__claim display">Connect Beyond.</p>
               <p className="welcome__lead">Ein großer, ruhiger Textchat. Sofort mitreden, Menschen kennenlernen, privat schreiben, wenn beide es wollen.</p>
             </header>

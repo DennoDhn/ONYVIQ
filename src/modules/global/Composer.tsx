@@ -63,6 +63,8 @@ export function Composer(p: Props) {
   const [error, setError] = useState<string | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [imagesOpen, setImagesOpen] = useState(false);
+  // A focused field that unmounts (route change) fires no blur: release the typing layout.
+  useEffect(() => () => ui.setComposerFocused(false), []);
   const [image, setImage] = useState<MessageImage | null>(null);
   const [mentionIdx, setMentionIdx] = useState(0);
   const [caret, setCaret] = useState(0);
@@ -291,7 +293,8 @@ export function Composer(p: Props) {
         </div>
       )}
 
-      <div className={`composer ${p.disabledReason ? 'is-disabled' : ''} ${error ? 'has-error' : ''} ${canSend ? 'is-ready' : ''}`}>
+      <div className={`composer ${p.disabledReason ? 'is-disabled' : ''} ${error ? 'has-error' : ''} ${canSend ? 'is-ready' : ''} ${sending ? 'is-sending' : ''}`}>
+        <span className="composer__pulse" aria-hidden="true" />
         <button className={`composer__tool ${emojiOpen ? 'is-on' : ''}`} aria-label="Emoji einfügen" aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)} disabled={!!p.disabledReason}>
           <Smile size={23} strokeWidth={1.6} aria-hidden="true" />
         </button>

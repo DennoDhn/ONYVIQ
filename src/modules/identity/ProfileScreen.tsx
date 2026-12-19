@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, Check, Download, FlaskConical, LogOut, Pencil, RotateCcw, ShieldBan, Trash2 } from 'lucide-react';
-import type { Density, EnterBehaviour, Interest, MotionPref, PresenceState, TitleId } from '../../domain/types';
+import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceState, TitleId } from '../../domain/types';
 import { ADULT_INTERESTS, YOUTH_INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 import { RANK_ORDER } from '../../domain/types';
@@ -134,6 +134,20 @@ export function ProfileScreen() {
                 { value: 'full', label: 'Voll' },
               ]}
             />
+          </div>
+          <div className="setting-block">
+            <span className="field-label">Effektstufe</span>
+            <Segmented<FxLevel>
+              label="Effektstufe"
+              value={prefs.fx}
+              onChange={(fx) => setPrefs({ fx })}
+              options={[
+                { value: 'eco', label: 'Eco' },
+                { value: 'signature', label: 'Signature' },
+                { value: 'ultra', label: 'Ultra' },
+              ]}
+            />
+            <p className="hint">Eco spart Akku und Leistung, Ultra zeigt alle Licht- und Materialeffekte. Reduzierte Bewegung gilt in jeder Stufe.</p>
           </div>
           <Toggle id="pref-cosmetics" checked={prefs.reduceOthersCosmetics} onChange={(v) => setPrefs({ reduceOthersCosmetics: v })} label="Kosmetik anderer reduzieren" description="Profilrahmen und Namensakzente anderer werden schlicht dargestellt." />
         </Section>

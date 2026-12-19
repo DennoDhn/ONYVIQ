@@ -96,6 +96,7 @@ export const DEFAULT_PREFS: UserPreferences = {
   density: 'classic',
   fontScale: 1,
   motion: 'system',
+  fx: 'signature',
   sound: false,
   haptics: false,
   enter: 'auto',

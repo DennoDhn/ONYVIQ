@@ -3,6 +3,7 @@ import { AlertCircle, Check, CheckCheck, Clock3, CornerUpLeft, Eye, MoreHorizont
 import type { Density, Message, PublicProfile, ReactionKind } from '../../domain/types';
 import { REACTIONS } from '../../domain/types';
 import { tokenize } from '../../domain/text';
+import { playFx } from '../../design/eclipse/fx';
 import { Avatar, RankMark, TeamBadge, TitleTag } from '../../design/components/primitives';
 
 export type RowAction =
@@ -148,6 +149,7 @@ function Reactions({ m, meId, onAction, compact }: { m: Message; meId: string; o
             aria-label={`${r.label}: ${who.length}${mine ? ', auch von dir' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
+              if (!mine) playFx(e.currentTarget, 'pulse');
               onAction(m, { type: 'react', kind: r.kind });
             }}
           >

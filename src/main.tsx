@@ -9,6 +9,8 @@ import './design/layout.css';
 import './design/chat.css';
 import './design/screens.css';
 import './design/eclipse.css';
+import './design/eclipse/fx.css';
+import './design/eclipse/surfaces.css';
 import { App } from './app/App';
 import { engine } from './adapters/demo/engine';
 import { initPwa } from './app/pwa';

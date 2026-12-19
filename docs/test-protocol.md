@@ -62,6 +62,18 @@ Doku-Screenshots: `node scripts/screenshots.mjs` gegen `npm run preview`.
 - Farbkontrast (axe) in allen sechs Themes auf Global, Räume, Privat und Profil: keine Befunde.
 - Scroll-Leistung unter Last: siehe [eclipse.md](eclipse.md), Abschnitt 8.
 
+## ECLIPSE-ULTRA-QA (19.12.2026)
+
+- Fünf Vergleichsdurchgänge mit echten Screenshots, davon drei als Detailvergleich in 10 Regionen. Befunde und Verbesserungen je Durchgang: [eclipse-ultra.md](eclipse-ultra.md), Abschnitt 10.
+- Breiten 320, 390, 412 px, Tablet 768 px, Desktop 1440 px; Arctic Platinum, Jugendbereich, Räume, Raum-Chat, Privat, 1:1-Chat, Profil, Council, Willkommen, Aktions-Sheet.
+- Neue E2E-Tests:
+  - Effektstufen Eco/Signature/Ultra (Attribut, Bloom aus bei Eco, Lichtlinie bleibt, Speicherung über Neuladen)
+  - Navigation kehrt nach Verlassen eines fokussierten Eingabefelds zurück
+- Angepasst: Die Lichtkanten-Prüfung misst jetzt am Eclipse-Punkt (x ≈ 236 von 400), wo der Glanzpunkt der neuen Kopfgeometrie sitzt.
+- Beim Senden-Test fiel die wärmere Klinge mit Helligkeit 149 knapp unter die Schwelle 150. Die Klinge wurde aufgehellt; die Schwelle wurde nicht gesenkt.
+- Farbkontrast (axe) in allen sechs Themes: keine Befunde.
+- Leistung unter Last im direkten Vergleich mit v0.3.0: [eclipse-ultra.md](eclipse-ultra.md), Abschnitt 11.
+
 ## CI
 
 Der Workflow `.github/workflows/deploy.yml` führt dieselben Schritte bei jedem Push auf `main` aus und veröffentlicht nur bei Erfolg auf den Branch `gh-pages`. Erster CI-Lauf auf GitHub (Run 50102602109): Prüf-Job mit Lint, Typecheck, Unit-Tests, Build und E2E grün; der damalige Deploy-Schritt über `actions/configure-pages` scheiterte, weil das Workflow-Token Pages nicht erstmalig aktivieren darf – daher die Umstellung auf den `gh-pages`-Branch.

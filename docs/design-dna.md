@@ -38,7 +38,7 @@ Sechs Themes über `data-theme`: Obsidian Gold, Midnight Sapphire, Royal Emerald
 
 ## Marke
 
-Bildmarke (ECLIPSE): facettierter Blitz aus Champagner-Metall mit Fase, Schattenfacetten und vierstrahligem Funken. Die Wortmarke ist „ONYVIQ“ weit gesperrt mit der Editionszeile „ECLIPSE“. Die Bildmarke ist auch als 16-px-Favicon erkennbar. Eigene Zeichnung (`assets/mark.svg`), daraus Favicon, App-Icons und maskierbares Icon (`npm run icons`).
+Bildmarke (ECLIPSE ULTRA, seit v0.4.0): der geteilte Diamant – zwei ineinandergreifende Winkel aus Champagner-Titan mit offenem Kern, oben und unten in Nadeln auslaufend, jeder Schenkel in zwei Facetten geschliffen, Licht von oben links (Details in [eclipse-ultra.md](eclipse-ultra.md)). Die Wortmarke ist „ONYVIQ“ weit gesperrt mit der Editionszeile „ECLIPSE“. Die Bildmarke ist auch als 16-px-Favicon erkennbar. Eigene Zeichnung (`src/design/Logo.tsx`, exportiert nach `assets/mark.svg`), daraus Favicon, App-Icons und maskierbares Icon (`npm run icons`).
 
 ## Mobile First
 

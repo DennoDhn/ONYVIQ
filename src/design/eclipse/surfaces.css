@@ -1,0 +1,306 @@
+/* ==========================================================================
+   ECLIPSE surfaces – the same material language outside the Global Chat.
+   Not every surface gets every effect; all share: obsidian/graphite bodies,
+   a precision metal edge on top, champagne titanium for the active state,
+   the curved light where a surface begins.
+   ========================================================================== */
+
+/* Sheets and dialogs: obsidian glass with a curved light edge along the top. */
+.surface {
+  background:
+    var(--ec-ambient),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 90px),
+    linear-gradient(180deg, #121110, #0b0a0a 60%);
+  border: 1px solid transparent;
+  border-image: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 210, 0.22),
+    0 -10px 40px -10px rgba(0, 0, 0, 0.7),
+    var(--shadow-3);
+  isolation: isolate;
+}
+.surface::before {
+  /* the precision edge: brightest where the screen's light falls (left third) */
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ec-light) 85%, transparent) 30%, #fff 38%, color-mix(in srgb, var(--ec-light) 50%, transparent) 55%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ec-glow) calc(45% * var(--ec-o-bloom)), transparent);
+}
+.surface--sheet,
+.surface--dialog {
+  position: relative;
+}
+.surface__grip {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ec-light) 30%, transparent), var(--ec-light), color-mix(in srgb, var(--ec-light) 30%, transparent));
+  opacity: 0.75;
+}
+.surface__title {
+  font-family: var(--font-ui);
+  font-weight: 450;
+  letter-spacing: 0.005em;
+}
+[data-theme='arctic-platinum'] .surface {
+  background: linear-gradient(180deg, #ffffff, #f3f5f8);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    var(--shadow-3);
+}
+
+/* Cards / setting sections: dark graphite with a fine top edge and micro grain. */
+.section__body,
+.persona,
+.demo-note {
+  background:
+    var(--ec-tex-grain) 0 0 / 160px 160px,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 40%),
+    var(--ec-mat-graphite);
+  background-blend-mode: soft-light, normal, normal;
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 215, 0.12),
+    var(--ec-contact);
+}
+[data-theme='arctic-platinum'] .section__body,
+[data-theme='arctic-platinum'] .persona,
+[data-theme='arctic-platinum'] .demo-note {
+  background: linear-gradient(180deg, #ffffff, #f4f6f9);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 3px rgba(20, 35, 60, 0.08);
+}
+
+/* Segmented controls everywhere speak the quick-filter language. */
+.segmented {
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.025)) padding-box,
+    linear-gradient(100deg, color-mix(in srgb, var(--ec-light) 50%, transparent), rgba(255, 255, 255, 0.1) 30%, rgba(255, 255, 255, 0.07) 65%, color-mix(in srgb, var(--ec-light) 40%, transparent)) border-box;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+.segmented__item {
+  border-radius: 17px;
+  color: var(--text-2);
+}
+.segmented__item.is-on {
+  color: var(--ec-ink);
+  font-weight: 650;
+  background:
+    var(--ec-tex-brush) 0 0 / 140px 140px,
+    var(--ec-mat-champagne);
+  background-blend-mode: overlay, normal, normal;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(80, 45, 15, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.5),
+    0 4px 10px -4px rgba(240, 150, 80, 0.45);
+}
+[data-theme='arctic-platinum'] .segmented {
+  background:
+    linear-gradient(180deg, #e9ecf0, #f7f8fa) padding-box,
+    linear-gradient(100deg, #9fb0c7, #d6dde6 40%, #9fb0c7) border-box;
+}
+
+/* Primary action: champagne titanium. Chips: graphite with a champagne rim when on. */
+.btn--primary {
+  background:
+    var(--ec-tex-brush) 0 0 / 140px 140px,
+    var(--ec-mat-champagne);
+  background-blend-mode: overlay, normal, normal;
+  color: var(--ec-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(80, 45, 15, 0.45),
+    0 3px 10px rgba(0, 0, 0, 0.5),
+    0 6px 14px -6px rgba(240, 150, 80, 0.55);
+}
+.btn--secondary,
+.btn--ghost {
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.1);
+}
+.chip.is-on {
+  border-color: color-mix(in srgb, var(--ec-light) 60%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--ec-light) 16%, transparent), transparent),
+    var(--ec-mat-graphite);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 215, 0.25),
+    0 0 12px -4px color-mix(in srgb, var(--ec-glow) 50%, transparent);
+}
+[data-theme='arctic-platinum'] .chip.is-on {
+  background: linear-gradient(180deg, #eef2f7, #e2e8f0);
+}
+
+/* Toast: obsidian glass; success answers with Precision Feedback. */
+.toast {
+  background: linear-gradient(180deg, #161514, #0d0c0c);
+  border: 1px solid rgba(255, 240, 215, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 215, 0.18),
+    var(--shadow-3);
+  position: relative;
+}
+.toast::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 17px;
+  pointer-events: none;
+  border: 1px solid rgba(255, 236, 205, calc(0.9 * var(--fx-i)));
+  box-shadow: 0 0 calc(14px * var(--fx-i)) rgba(255, 180, 100, 0.4);
+  animation: fx-confirm 700ms var(--ease-out) 1 both;
+}
+[data-theme='arctic-platinum'] .toast {
+  background: #fff;
+  border-color: rgba(20, 35, 60, 0.12);
+}
+
+/* Page titles outside the chat (Council, Profile): ECLIPSE sans, light weight. */
+.page-head__title.display {
+  font-family: var(--font-ui);
+  font-weight: 330;
+  letter-spacing: 0.005em;
+  font-size: calc(30px * var(--font-scale));
+}
+
+/* ----------------------------------------------------------- Welcome */
+.welcome {
+  background:
+    radial-gradient(60% 40% at 62% 30%, color-mix(in srgb, var(--ec-glow) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--ec-frame-hi), #070707 46%);
+}
+.welcome__arc {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 330px;
+  pointer-events: none;
+  z-index: 0;
+}
+.welcome__arc > svg,
+.welcome__arc > .ec-mat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.welcome__arc .ec-l-glint {
+  z-index: 1;
+}
+.welcome__inner {
+  position: relative;
+  z-index: 1;
+}
+.welcome__mark {
+  width: 120px;
+  height: 120px;
+  clip-path: none;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+.welcome__mark::before,
+.welcome__mark::after {
+  display: none;
+}
+.welcome__word {
+  font-family: var(--font-ui);
+  font-weight: 300;
+  letter-spacing: 0.42em;
+  margin-right: -0.42em;
+  background: linear-gradient(180deg, #fffaf0, color-mix(in srgb, var(--text-1) 80%, var(--ec-light)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.welcome__edition {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.95em;
+  margin-right: -0.95em;
+  color: color-mix(in srgb, var(--ec-light) 82%, #c9a27a);
+}
+[data-theme='arctic-platinum'] .welcome__word {
+  background: linear-gradient(180deg, #1b2330, #3b4a60);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.persona {
+  border-radius: 18px;
+}
+.persona:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 215, 0.2),
+    0 0 0 1px color-mix(in srgb, var(--ec-light) 30%, transparent),
+    var(--ec-contact);
+}
+.ec-panel--fade path {
+  fill: #070707;
+}
+.welcome__arc {
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
+}
+
+/* ECLIPSE typography: display text is set in light Inter, like the reference
+   ("Global Chat"). Instrument Serif stays only for the claim and cosmetic titles. */
+.display {
+  font-family: var(--font-ui);
+  font-weight: 330;
+  letter-spacing: -0.008em;
+}
+.welcome__claim.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+.insignia__name,
+.empty__title,
+.profile-card__nick,
+.event__title,
+.identity__nick,
+.identity h1 {
+  font-family: var(--font-ui);
+  font-weight: 380;
+  letter-spacing: 0;
+}
+
+/* Rank unlock: when a profile opens, the rank plate is struck once by a champagne sweep
+   and its sigil lights up (one shot; eco and reduced motion skip it). */
+.identity .rank--labelled,
+.profile-card .rank--labelled {
+  position: relative;
+  overflow: hidden;
+}
+.identity .rank--labelled::after,
+.profile-card .rank--labelled::after {
+  content: '';
+  position: absolute;
+  inset: -30% auto -30% 0;
+  width: 50%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 246, 228, calc(0.75 * var(--fx-i))), transparent);
+  transform: translateX(-130%) skewX(-18deg);
+  animation: rank-unlock 1100ms var(--ease-out) 380ms 1 both;
+}
+.identity .rank--labelled .sigil,
+.profile-card .rank--labelled .sigil {
+  animation: fx-pulse 700ms var(--ease-out) 600ms 1 both;
+}
+@keyframes rank-unlock {
+  to {
+    transform: translateX(330%) skewX(-18deg);
+  }
+}
+:root[data-fx='eco'] .identity .rank--labelled::after,
+:root[data-fx='eco'] .profile-card .rank--labelled::after {
+  display: none;
+}

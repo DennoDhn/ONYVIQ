@@ -82,18 +82,24 @@ test('send blade states: disabled, ready, sending feedback', async ({ page }) =>
 test('header and navigation share the curved light edge', async ({ page, isMobile }) => {
   const head = page.locator('.ec-head').first();
   await expect(head).toBeVisible();
-  const edge = head.locator('.ec-edge__line');
+  const edge = head.locator('.ec-l-line');
   await expect(edge).toHaveCount(1);
   expect(await edge.getAttribute('d')).toMatch(/C.*C/);
 
   // The light edge is visible: brighter than the obsidian panel beneath it.
   const box = (await head.boundingBox())!;
   const shoulder = await page.evaluate(() => {
-    const line = document.querySelector('.ec-head .ec-edge__line') as SVGPathElement;
+    const line = document.querySelector('.ec-head .ec-l-line') as SVGPathElement;
     const svg = line.ownerSVGElement!;
     const vb = svg.viewBox.baseVal;
     const r = svg.getBoundingClientRect();
-    const p = line.getPointAtLength(line.getTotalLength() * 0.76);
+    // the eclipse point: where the titanium sweep crosses the edge (x ≈ 236 of 400)
+    const len = line.getTotalLength();
+    let p = line.getPointAtLength(0);
+    for (let i = 0; i <= 200; i++) {
+      const q = line.getPointAtLength((len * i) / 200);
+      if (Math.abs(q.x - 236) < Math.abs(p.x - 236)) p = q;
+    }
     return { x: r.left + (p.x / vb.width) * r.width, y: r.top + (p.y / vb.height) * r.height };
   });
   const [light, panel] = await samplePixels(page, head, [
@@ -104,7 +110,7 @@ test('header and navigation share the curved light edge', async ({ page, isMobil
 
   if (isMobile) {
     const nav = page.locator('.tabbar');
-    await expect(nav.locator('.ec-navedge .ec-edge__line')).toHaveCount(1);
+    await expect(nav.locator('.ec-navedge .ec-l-line')).toHaveCount(1);
     await expect(nav).toHaveAttribute('style', /--i:\s*0/);
     await nav.getByRole('button', { name: /Räume/ }).click();
     await expect(nav).toHaveAttribute('style', /--i:\s*1/);
@@ -131,4 +137,32 @@ test('composer stays reachable above the navigation', async ({ page, isMobile })
     const nav = (await page.locator('.tabbar').boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(nav.y + 1);
   }
+});
+
+test('effect levels: Eco, Signature and Ultra switch the light layers', async ({ page }) => {
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-fx', 'signature');
+  await page.goto('./#/profile');
+  const levels = page.getByRole('radiogroup', { name: 'Effektstufe' });
+  await levels.getByRole('radio', { name: 'Eco' }).click();
+  await expect(root).toHaveAttribute('data-fx', 'eco');
+  await page.goto('./#/global');
+  // Eco hides the diffuse bloom; the precise light line stays.
+  const bloom = page.locator('.ec-head .ec-l-bloom').first();
+  expect(Number(await bloom.evaluate((el) => getComputedStyle(el).opacity))).toBe(0);
+  await expect(page.locator('.ec-head .ec-l-line').first()).toBeVisible();
+  await page.goto('./#/profile');
+  await levels.getByRole('radio', { name: 'Ultra' }).click();
+  await expect(root).toHaveAttribute('data-fx', 'ultra');
+  // persisted across reload
+  await page.reload();
+  await expect(root).toHaveAttribute('data-fx', 'ultra');
+});
+
+test('navigation returns after leaving a focused composer', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the tab bar only exists on phones');
+  await composer(page).click();
+  await expect(page.locator('.tabbar')).toBeHidden();
+  await page.goto('./#/rooms');
+  await expect(page.locator('.tabbar')).toBeVisible();
 });

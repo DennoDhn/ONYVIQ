@@ -1,0 +1,134 @@
+/* ==========================================================================
+   ECLIPSE Signature FX (see fx.ts). One-shot, transform/opacity only, no loops
+   inside the message list. Intensity: --fx-i (eco 0 · signature .7 · ultra 1).
+   ========================================================================== */
+:root {
+  --fx-i: 0.7;
+}
+:root[data-fx='eco'] {
+  --fx-i: 0;
+}
+:root[data-fx='ultra'] {
+  --fx-i: 1;
+}
+
+/* Champagne Sweep -------------------------------------------------------- */
+.fx-sweep {
+  overflow: hidden;
+}
+.fx-sweep::after {
+  content: '';
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 244, 222, calc(0.55 * var(--fx-i))) 45%, rgba(255, 255, 255, calc(0.8 * var(--fx-i))) 52%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: fx-sweep 620ms var(--ease-out) 1 both;
+}
+@keyframes fx-sweep {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+
+/* Signature Pulse -------------------------------------------------------- */
+.fx-pulse {
+  animation: fx-pulse 520ms var(--ease-out) 1;
+}
+@keyframes fx-pulse {
+  30% {
+    filter: brightness(calc(1 + 0.35 * var(--fx-i))) drop-shadow(0 0 calc(8px * var(--fx-i)) rgba(255, 190, 120, 0.55));
+  }
+}
+
+/* Precision Feedback ----------------------------------------------------- */
+.fx-confirm::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 1px solid rgba(255, 236, 205, calc(0.9 * var(--fx-i)));
+  box-shadow: 0 0 calc(14px * var(--fx-i)) rgba(255, 180, 100, 0.4);
+  animation: fx-confirm 700ms var(--ease-out) 1 both;
+}
+@keyframes fx-confirm {
+  from {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+/* Diamond Glints: tiny, precise reflections on selected metal edges ---------
+   (the host must be positioned; this class never changes its layout) */
+.fx-glint::before {
+  content: '';
+  position: absolute;
+  left: var(--glint-x, 18%);
+  top: var(--glint-y, 0);
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: calc(0.25 + 0.75 * var(--fx-i));
+  background:
+    radial-gradient(closest-side, #fff, rgba(255, 246, 226, 0.6) 30%, transparent 70%) 50% 50% / 6px 6px no-repeat,
+    linear-gradient(90deg, transparent, rgba(255, 248, 232, 0.85), transparent) 50% 50% / 18px 1px no-repeat,
+    linear-gradient(0deg, transparent, rgba(255, 248, 232, 0.6), transparent) 50% 50% / 1px 10px no-repeat;
+  mix-blend-mode: screen;
+}
+
+/* Micro Sparkles: extremely rare, only in ultra, a few times per visit ----- */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-fx='ultra']:not([data-motion='reduced']) .fx-sparkle::after {
+    content: '';
+    position: absolute;
+    left: var(--spark-x, 70%);
+    top: var(--spark-y, 20%);
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    pointer-events: none;
+    background:
+      radial-gradient(closest-side, #fff, transparent) 50% 50% / 4px 4px no-repeat,
+      linear-gradient(90deg, transparent, #fff, transparent) 50% 50% / 10px 1px no-repeat,
+      linear-gradient(0deg, transparent, #fff, transparent) 50% 50% / 1px 10px no-repeat;
+    opacity: 0;
+    animation: fx-sparkle 11s ease-in-out 3s 3 both;
+  }
+}
+@keyframes fx-sparkle {
+  0%,
+  94%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0);
+  }
+  97% {
+    opacity: 0.9;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+/* Material Response: metal surfaces answer touch with light, never with motion */
+.ec-seg__item:active,
+.tabbar__item:active {
+  filter: brightness(1.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-sweep::after,
+  .fx-pulse,
+  .fx-confirm::before {
+    animation: none !important;
+    display: none;
+  }
+}

@@ -1,33 +1,71 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 /*
- * ECLIPSE geometry system.
+ * ECLIPSE geometry & lighting system (v0.4 "Ultra").
  *
- * Two light edges, mirrored on the diagonal: the header's panel edge rises to the right and
- * catches the light at its upper-right shoulder; the navigation's edge sweeps down to the
- * lower left and catches it there. Everything else stays calm. All curves are drawn in a
- * coordinate space whose height is the element's real pixel height, so they are stretched
- * only horizontally; strokes use non-scaling-stroke and keep their hairline width.
+ * Reconstructed from the reference: the obsidian panel rises out of the brushed titanium
+ * frame with a rounded upper-left shoulder, runs almost flat under the brand, then falls
+ * away to the right. Exactly where it starts to fall, a second titanium layer sweeps up to
+ * the upper-right corner – the crossing is the light source of the whole screen (the
+ * "eclipse point"). The navigation mirrors this on the diagonal: its light sits lower left.
+ *
+ * Every curve lives in a space 400 units wide and as tall as the element in real pixels,
+ * so curves stretch horizontally only and strokes keep hairline widths
+ * (non-scaling-stroke). Each optical layer is its own element with its own class, so it
+ * can be tuned or switched per effect level (data-fx = eco | signature | ultra):
+ *
+ *   ec-l-band     back material – darker titanium between sweep and panel edge
+ *   ec-l-brush    fine brushing that follows the curve inside the band
+ *   ec-l-contact  contact shadow the frame casts onto the panel
+ *   ec-l-metal    precise metal edge (the bevel thickness)
+ *   ec-l-bloom    diffuse light scattered from the edge
+ *   ec-l-line     thin light line
+ *   ec-l-sweep    the crossing sweep line
+ *   ec-l-glint    concentrated specular highlight(s) at the light source
+ *   ec-l-wave     "Eclipse Sweep": a one-off light wave that travels along the edge
  */
 
-/** Header panel edge: low on the left, rising to a rounded shoulder at the upper right. */
-export function headerEdge(h: number, top: number) {
-  const l = top + 20; // left start
-  return {
-    edge: `M0 ${l} C 96 ${l - 1}, 196 ${top + 10}, 300 ${top - 2} C 340 ${top - 7}, 372 ${top - 8}, 388 ${top + 2} C 396 ${top + 7}, 400 ${top + 16}, 400 ${top + 30}`,
-    panel: `M0 ${l} C 96 ${l - 1}, 196 ${top + 10}, 300 ${top - 2} C 340 ${top - 7}, 372 ${top - 8}, 388 ${top + 2} C 396 ${top + 7}, 400 ${top + 16}, 400 ${top + 30} L400 ${h + 1} L0 ${h + 1} Z`,
-  };
+/** Light distribution along x (0..1): peak at `at`, falling off over `spread`, never below `floor`. */
+export function lightStops(at: number, spread: number, floor = 0.08, samples = 13): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < samples; i++) {
+    const x = i / (samples - 1);
+    const d = (x - at) / spread;
+    out.push([x, Math.max(floor, Math.exp(-d * d))]);
+  }
+  return out;
 }
 
-/** Navigation edge: the panel's lower-left corner sweeps down into the bar. */
-export function navEdge(dip: number) {
-  return {
-    edge: `M0 ${dip} C 16 ${dip * 0.62}, 44 ${dip * 0.3}, 96 ${dip * 0.14} C 160 ${dip * 0.02}, 260 0, 400 0`,
-    panel: `M0 -1 L400 -1 L400 0 C 260 0, 160 ${dip * 0.02}, 96 ${dip * 0.14} C 44 ${dip * 0.3}, 16 ${dip * 0.62}, 0 ${dip} Z`,
-  };
+/**
+ * Header panel edge. `t` is the y of the flat top, `drop` how far it falls to the right
+ * (104 px in the hero, less in compact headers).
+ */
+export function headerGeometry(h: number, t: number, drop = 104) {
+  const k = drop / 104;
+  const y = (v: number) => +(t + v * k).toFixed(1);
+  const edge =
+    `M0 ${y(34)} C 3 ${y(14)}, 16 ${y(6)}, 44 ${y(3)} ` +
+    `C 110 ${t - 2}, 170 ${t - 2}, 214 ${y(5)} ` +
+    `C 262 ${y(13)}, 306 ${y(28)}, 348 ${y(48)} ` +
+    `C 376 ${y(62)}, 394 ${y(80)}, 400 ${y(104)}`;
+  const panel = `${edge} L400 ${h + 1} L0 ${h + 1} Z`;
+  // The crossing: from the eclipse point, a titanium layer sweeps up to the upper right.
+  const sweep = `M226 ${y(7.5)} C 282 ${y(12)}, 336 ${t - 2}, 402 ${t - 24}`;
+  const band = `${sweep} L402 ${y(110)} L400 ${y(104)} C 394 ${y(80)}, 376 ${y(62)}, 348 ${y(48)} C 306 ${y(28)}, 262 ${y(13)}, 226 ${y(7.5)} Z`;
+  // Upper-left frame swoosh behind the brand.
+  const corner = `M-2 ${y(22)} C 6 ${t - 10}, 26 ${t - 34}, 66 -4`;
+  return { edge, panel, sweep, band, corner, eclipse: { x: 236, y: y(9) } };
 }
 
-function useHeight<T extends HTMLElement>() {
+/** Navigation edge: rises out of the lower-left corner, runs flat, turns up into the panel's right side. */
+export function navGeometry(dip: number) {
+  const edge = `M0 ${dip} C 10 ${dip * 0.55}, 40 ${dip * 0.24}, 100 ${dip * 0.15} C 200 ${dip * 0.07}, 330 ${dip * 0.07}, 372 ${dip * 0.05} C 388 ${dip * 0.04}, 397 ${dip * -0.05}, 400 ${dip * -0.3}`;
+  const panel = `M0 -2 L400 -2 L400 ${dip * -0.3} C 397 ${dip * -0.05}, 388 ${dip * 0.04}, 372 ${dip * 0.05} C 330 ${dip * 0.07}, 200 ${dip * 0.07}, 100 ${dip * 0.15} C 40 ${dip * 0.24}, 10 ${dip * 0.55}, 0 ${dip} Z`;
+  const echo = `M-2 ${dip * 1.9} C 12 ${dip * 1.2}, 40 ${dip * 0.72}, 120 ${dip * 0.5}`;
+  return { edge, panel, echo };
+}
+
+export function useHeight<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [h, setH] = useState(0);
   useLayoutEffect(() => {
@@ -42,100 +80,140 @@ function useHeight<T extends HTMLElement>() {
   return [ref, h] as const;
 }
 
-/**
- * The light edge itself: a hairline in brushed champagne whose intensity follows the
- * direction of the light (`from` = where it is brightest), a soft bloom of the same curve,
- * and a dark shadow line just inside it that gives the panel its thickness.
- */
-export function EclipseLightEdge({ d, h, from }: { d: string; h: number; from: 'right' | 'left' }) {
-  const id = useId().replace(/:/g, '');
-  const stops =
-    from === 'right'
-      ? [
-          [0, 0],
-          [0.35, 0.18],
-          [0.72, 0.55],
-          [0.86, 1],
-          [0.95, 0.65],
-          [1, 0.12],
-        ]
-      : [
-          [0, 0.2],
-          [0.04, 1],
-          [0.2, 0.7],
-          [0.5, 0.22],
-          [1, 0.04],
-        ];
+function Grad({ id, stops, color = 'var(--ec-light)' }: { id: string; stops: [number, number][]; color?: string }) {
   return (
-    <svg className="ec-edge" viewBox={`0 0 400 ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <linearGradient id={id} x1="0" y1="0" x2="400" y2="0" gradientUnits="userSpaceOnUse">
+      {stops.map(([o, a]) => (
+        <stop key={o} offset={o} style={{ stopColor: color, stopOpacity: a }} />
+      ))}
+    </linearGradient>
+  );
+}
+
+/**
+ * EclipseLightEdge – the lighting engine for one curved boundary. Draws contact shadow,
+ * metal edge, bloom, light line and (optionally) a travelling light wave, all driven by
+ * one light distribution so every layer agrees on where the light comes from.
+ */
+export function EclipseLightEdge({
+  d,
+  h,
+  at,
+  spread = 0.22,
+  floor = 0.08,
+  clip,
+  wave = false,
+  className = '',
+}: {
+  d: string;
+  h: number;
+  at: number;
+  spread?: number;
+  floor?: number;
+  /** Path of the surface the contact shadow falls on. */
+  clip?: string;
+  wave?: boolean;
+  className?: string;
+}) {
+  const id = useId().replace(/:/g, '');
+  return (
+    <svg className={`ec-edge ${className}`} viewBox={`0 0 400 ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id={`e${id}`} x1="0" y1="0" x2="400" y2="0" gradientUnits="userSpaceOnUse">
-          {stops.map(([o, a]) => (
-            <stop key={o} offset={o} style={{ stopColor: 'var(--ec-light)', stopOpacity: a }} />
-          ))}
-        </linearGradient>
-        <filter id={`b${id}`} x="-5%" y="-50%" width="110%" height="200%">
-          <feGaussianBlur stdDeviation="2.6" />
+        <Grad id={`l${id}`} stops={lightStops(at, spread, floor)} />
+        <Grad id={`g${id}`} stops={lightStops(at, spread * 0.7, 0)} color="var(--ec-glow)" />
+        <filter id={`b${id}`} x="-5%" y="-80%" width="110%" height="260%">
+          <feGaussianBlur stdDeviation="3.2" />
         </filter>
+        <filter id={`s${id}`} x="-5%" y="-80%" width="110%" height="260%">
+          <feGaussianBlur stdDeviation="2.2" />
+        </filter>
+        {clip && (
+          <clipPath id={`c${id}`}>
+            <path d={clip} />
+          </clipPath>
+        )}
       </defs>
-      <path className="ec-edge__shadow" d={d} vectorEffect="non-scaling-stroke" transform="translate(0 2.2)" />
-      <path className="ec-edge__bloom" d={d} stroke={`url(#e${id})`} filter={`url(#b${id})`} vectorEffect="non-scaling-stroke" />
-      <path className="ec-edge__line" d={d} stroke={`url(#e${id})`} vectorEffect="non-scaling-stroke" />
+      <path className="ec-l-contact" d={d} transform="translate(0 3)" filter={`url(#s${id})`} clipPath={clip ? `url(#c${id})` : undefined} />
+      <path className="ec-l-metal" d={d} vectorEffect="non-scaling-stroke" />
+      <path className="ec-l-bloom" d={d} stroke={`url(#g${id})`} filter={`url(#b${id})`} vectorEffect="non-scaling-stroke" />
+      <path className="ec-l-line" d={d} stroke={`url(#l${id})`} vectorEffect="non-scaling-stroke" />
+      {wave && <path className="ec-l-wave" d={d} pathLength={100} vectorEffect="non-scaling-stroke" />}
     </svg>
   );
 }
 
-/** Material surface for the panel area of a curved element. */
-function PanelShape({ d, h }: { d: string; h: number }) {
+/** A surface (fill only) of a curved element. */
+function PanelShape({ d, h, className = 'ec-panel' }: { d: string; h: number; className?: string }) {
   return (
-    <svg className="ec-panel" viewBox={`0 0 400 ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <svg className={className} viewBox={`0 0 400 ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <path d={d} />
     </svg>
   );
 }
 
-/** Brushed swooshes in the frame above the header edge, following the same direction. */
-function Swooshes({ h, top }: { h: number; top: number }) {
-  const id = useId().replace(/:/g, '');
+/**
+ * Material layer: brushed titanium texture whose grain runs at the given angle.
+ * Rendered as a rotated, clipped plane so the brushing never shows tile seams.
+ */
+export function EclipseMaterial({ kind = 'titanium', angle = -16 }: { kind?: 'titanium' | 'graphite' | 'obsidian'; angle?: number }) {
   return (
-    <svg className="ec-swoosh" viewBox={`0 0 400 ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <span className={`ec-mat ec-mat--${kind}`} aria-hidden="true">
+      <i style={{ transform: `rotate(${angle}deg)` }} />
+    </span>
+  );
+}
+
+/** Back band, curve-following brushing and the crossing sweep of the header. */
+function HeaderBack({ g, h }: { g: ReturnType<typeof headerGeometry>; h: number }) {
+  const id = useId().replace(/:/g, '');
+  const brushes = Array.from({ length: 9 }, (_, i) => i);
+  return (
+    <svg className="ec-back" viewBox={`0 0 400 ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id={`s${id}`} x1="0" y1="0" x2="400" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" style={{ stopColor: 'var(--ec-light)', stopOpacity: 0 }} />
-          <stop offset="0.55" style={{ stopColor: 'var(--ec-bronze)', stopOpacity: 0.35 }} />
-          <stop offset="0.9" style={{ stopColor: 'var(--ec-light)', stopOpacity: 0.5 }} />
-          <stop offset="1" style={{ stopColor: 'var(--ec-light)', stopOpacity: 0 }} />
+        <linearGradient id={`bf${id}`} x1="226" y1="0" x2="400" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" style={{ stopColor: 'var(--ec-bronze)', stopOpacity: 0.34 }} />
+          <stop offset="0.35" style={{ stopColor: 'var(--ec-frame-hi)', stopOpacity: 0.9 }} />
+          <stop offset="1" style={{ stopColor: 'var(--ec-frame)', stopOpacity: 1 }} />
         </linearGradient>
-        <linearGradient id={`f${id}`} x1="0" y1="0" x2="400" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" style={{ stopColor: '#fff', stopOpacity: 0.035 }} />
-          <stop offset="0.6" style={{ stopColor: 'var(--ec-bronze)', stopOpacity: 0.1 }} />
-          <stop offset="1" style={{ stopColor: 'var(--ec-light)', stopOpacity: 0.16 }} />
-        </linearGradient>
+        <Grad id={`sw${id}`} stops={[[0, 0.95], [0.6, 0.95], [0.75, 0.5], [0.9, 0.3], [1, 0.55]]} />
+        <Grad id={`cs${id}`} stops={[[0, 0.5], [0.1, 0.35], [0.2, 0]]} />
+        <clipPath id={`bc${id}`}>
+          <path d={g.band} />
+        </clipPath>
       </defs>
-      <path className="ec-swoosh__band" d={`M-10 ${top + 14} C 90 ${top - 6}, 200 ${top * 0.3}, 300 ${top * 0.08} C 340 0, 380 -4, 410 -8 L410 -20 L-10 -20 Z`} fill={`url(#f${id})`} />
-      <path d={`M-10 ${top + 6} C 110 ${top - 10}, 220 ${top * 0.25}, 410 ${-6}`} stroke={`url(#s${id})`} vectorEffect="non-scaling-stroke" />
-      <path d={`M40 ${top + 2} C 160 ${top - 14}, 270 ${top * 0.5}, 410 ${top * 0.2}`} stroke={`url(#s${id})`} vectorEffect="non-scaling-stroke" opacity="0.6" />
+      <path className="ec-l-band" d={g.band} fill={`url(#bf${id})`} />
+      <g className="ec-l-brush" clipPath={`url(#bc${id})`}>
+        {brushes.map((i) => (
+          <path key={i} d={g.sweep} transform={`translate(${-i * 3} ${i * 5.5 + 3})`} vectorEffect="non-scaling-stroke" style={{ opacity: 0.05 + (i % 3) * 0.035 }} />
+        ))}
+      </g>
+      <path className="ec-l-corner" d={g.corner} stroke={`url(#cs${id})`} vectorEffect="non-scaling-stroke" />
+      <path className="ec-l-sweep" d={g.sweep} stroke={`url(#sw${id})`} vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
 
 /**
- * ECLIPSE header: a brushed titanium frame (logo row) and, below its light edge, the start of
- * the calm chat panel that carries title, subline and the filter.
+ * ECLIPSE header: brushed titanium frame (brand row) and, below its light edge, the calm
+ * obsidian panel that carries title, subline and the filter.
  */
 export function EclipseHeader({ top, children, className = '' }: { top: ReactNode; children?: ReactNode; className?: string }) {
   const [ref, h] = useHeight<HTMLElement>();
   const [rowRef, rowH] = useHeight<HTMLDivElement>();
-  const edgeTop = Math.max(24, rowH - 4);
-  const shape = headerEdge(h, edgeTop);
+  const hero = !!children;
+  const t = hero ? Math.max(30, rowH - 4) : Math.max(24, rowH - 6);
+  const drop = hero ? 104 : Math.max(18, h - t - 2);
+  const g = headerGeometry(h, t, drop);
+  const at = g.eclipse.x / 400;
   return (
-    <header ref={ref} className={`ec-head ${children ? 'ec-head--hero' : ''} ${className}`}>
+    <header ref={ref} className={`ec-head ${hero ? 'ec-head--hero' : ''} ${className}`}>
+      <EclipseMaterial kind="titanium" angle={-14} />
       {h > 0 && (
         <>
-          <Swooshes h={h} top={edgeTop} />
-          <PanelShape d={shape.panel} h={h} />
-          <EclipseLightEdge d={shape.edge} h={h} from="right" />
-          <span className="ec-head__flare" aria-hidden="true" style={{ top: edgeTop - 9 }} />
+          <HeaderBack g={g} h={h} />
+          <PanelShape d={g.panel} h={h} />
+          <EclipseLightEdge d={g.edge} h={h} at={at} spread={0.2} floor={0.12} clip={g.panel} wave={hero} />
+          <span className="ec-l-glint" aria-hidden="true" style={{ left: `${at * 100}%`, top: g.eclipse.y }} />
         </>
       )}
       <div className="ec-head__row" ref={rowRef}>
@@ -146,14 +224,42 @@ export function EclipseHeader({ top, children, className = '' }: { top: ReactNod
   );
 }
 
-/** Curved upper edge of the navigation bar (mirror of the header's light). */
+/** Decorative ECLIPSE arc for full-screen surfaces (welcome): frame, panel edge and eclipse point. */
+export function EclipseArc({ className = '' }: { className?: string }) {
+  const [ref, h] = useHeight<HTMLDivElement>();
+  const t = Math.round(h * 0.555);
+  const g = headerGeometry(h, t, Math.round(h * 0.16));
+  return (
+    <div ref={ref} className={`ec-arc ${className}`} aria-hidden="true">
+      <EclipseMaterial kind="titanium" angle={-14} />
+      {h > 0 && (
+        <>
+          <HeaderBack g={g} h={h} />
+          <PanelShape d={g.panel} h={h} className="ec-panel ec-panel--fade" />
+          <EclipseLightEdge d={g.edge} h={h} at={g.eclipse.x / 400} spread={0.2} floor={0.1} wave />
+          <span className="ec-l-glint" style={{ left: `${(g.eclipse.x / 400) * 100}%`, top: g.eclipse.y }} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Curved upper edge of the navigation bar (diagonal mirror of the header's light). */
 export function EclipseNavEdge() {
   const dip = 40;
-  const shape = navEdge(dip);
+  const g = navGeometry(dip);
+  const id = useId().replace(/:/g, '');
   return (
     <span className="ec-navedge" aria-hidden="true">
-      <PanelShape d={shape.panel} h={dip} />
-      <EclipseLightEdge d={shape.edge} h={dip} from="left" />
+      <PanelShape d={g.panel} h={dip} />
+      <EclipseLightEdge d={g.edge} h={dip} at={0.08} spread={0.16} floor={0.1} />
+      <svg className="ec-navedge__echo" viewBox={`0 0 400 ${dip}`} preserveAspectRatio="none" focusable="false">
+        <defs>
+          <Grad id={`ne${id}`} stops={[[0, 0.55], [0.15, 0.4], [0.3, 0]]} />
+        </defs>
+        <path d={g.echo} stroke={`url(#ne${id})`} vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span className="ec-l-glint ec-l-glint--nav" />
     </span>
   );
 }
@@ -188,7 +294,7 @@ export function EclipseSegmented<T extends string>({
   const idx = options.findIndex((o) => o.value === value);
   return (
     <div className="ec-seg" role="radiogroup" aria-label={label} style={{ ['--n' as string]: options.length, ['--i' as string]: Math.max(0, idx) }}>
-      {idx >= 0 && <span className="ec-seg__plate" aria-hidden="true" />}
+      {idx >= 0 && <span className="ec-seg__plate fx-glint fx-sparkle" aria-hidden="true" />}
       {options.map((o, i) => (
         <button
           key={o.value}
@@ -244,12 +350,12 @@ export function EclipseSendButton({
       <svg className="ec-send__art" viewBox="0 0 128 50" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id={`t${id}`} x1="56" y1="0" x2="126" y2="50" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#f3dcc0" />
-            <stop offset="0.25" stopColor="#fbecd8" />
-            <stop offset="0.48" stopColor="#dfb995" />
-            <stop offset="0.7" stopColor="#c89d78" />
-            <stop offset="0.88" stopColor="#e9cdb0" />
-            <stop offset="1" stopColor="#b48764" />
+            <stop offset="0" stopColor="#f0cfa6" />
+            <stop offset="0.22" stopColor="#fbe6c8" />
+            <stop offset="0.46" stopColor="#dcae80" />
+            <stop offset="0.68" stopColor="#c28e63" />
+            <stop offset="0.86" stopColor="#e3bb8f" />
+            <stop offset="1" stopColor="#9c6a44" />
           </linearGradient>
           <linearGradient id={`h${id}`} x1="0" y1="0" x2="0" y2="50" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
@@ -257,10 +363,15 @@ export function EclipseSendButton({
             <stop offset="0.65" stopColor="#000" stopOpacity="0" />
             <stop offset="1" stopColor="#3a2010" stopOpacity="0.4" />
           </linearGradient>
-          <pattern id={`p${id}`} width="2" height="1.8" patternUnits="userSpaceOnUse" patternTransform="rotate(-34)">
-            <rect width="2" height="0.45" fill="#fff" opacity="0.16" />
-            <rect y="0.95" width="2" height="0.35" fill="#5a3a1e" opacity="0.1" />
+          <pattern id={`p${id}`} width="3" height="1.1" patternUnits="userSpaceOnUse" patternTransform="rotate(-36)">
+            <rect width="3" height="0.3" fill="#fff" opacity="0.2" />
+            <rect y="0.55" width="3" height="0.22" fill="#4a2c14" opacity="0.13" />
           </pattern>
+          <radialGradient id={`s${id}`}>
+            <stop offset="0" stopColor="#fff" />
+            <stop offset="0.3" stopColor="#fffaf0" stopOpacity="0.75" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={`g${id}`} x1="-40" y1="0" x2="84" y2="0" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#e98d4f" stopOpacity="0" />
             <stop offset="0.45" stopColor="#f09a5c" stopOpacity="0.55" />
@@ -287,9 +398,19 @@ export function EclipseSendButton({
           <path className="ec-send__body" d={SEND_PATH} fill={`url(#t${id})`} />
           <rect className="ec-send__brush" width="128" height="50" fill={`url(#p${id})`} />
           <path d={SEND_PATH} fill={`url(#h${id})`} />
+          {/* inner bevel: the metal's thickness reads as a darker band inside the outline */}
+          <path className="ec-send__bevel" d={SEND_PATH} fill="none" />
           <rect className="ec-send__sweep" x="0" y="-10" width="30" height="70" fill={`url(#w${id})`} />
         </g>
+        {/* refraction: a warm copper line just inside the bright rim */}
+        <path className="ec-send__refract" d={RIM_PATH} fill="none" transform="translate(0.7 1.1)" />
         <path className="ec-send__rim" d={RIM_PATH} fill="none" />
+        {/* specular glints on the crest and the nose */}
+        <g className="ec-send__spec">
+          <ellipse cx="76" cy="3.2" rx="7" ry="1.3" fill={`url(#s${id})`} />
+          <ellipse cx="112" cy="4.6" rx="5" ry="1.6" fill={`url(#s${id})`} transform="rotate(18 112 4.6)" />
+          <ellipse cx="60.5" cy="31" rx="0.9" ry="4.5" fill={`url(#s${id})`} transform="rotate(14 60.5 31)" opacity="0.7" />
+        </g>
       </svg>
       <span className="ec-send__icon">{icon ?? PLANE}</span>
     </button>

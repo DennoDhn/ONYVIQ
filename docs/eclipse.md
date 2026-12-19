@@ -1,4 +1,4 @@
-# ONYVIQ ECLIPSE – Designsystem (v0.3.0)
+# ONYVIQ ECLIPSE – Designsystem (v0.3.0, erweitert in v0.4.0: [ECLIPSE ULTRA](eclipse-ultra.md))
 
 Grundlage ist das verbindliche ECLIPSE-Mockup (mobiler Global Chat). Es wurde
 nicht als Bild eingebunden. Jede Form ist als echte, bedienbare Oberfläche

@@ -1,22 +1,56 @@
 import { useId } from 'react';
 
 /**
- * ONYVIQ ECLIPSE mark: a faceted bolt of champagne metal. The light falls from the upper
- * right, so the right facets are lit and the left ones lie in shadow – an eclipse in one
- * stroke. A small spark has left the upper tip. Original geometry, pure vector.
+ * ONYVIQ ECLIPSE mark – the split diamond.
+ *
+ * Two chevrons of cut champagne titanium interlock into a diamond with an open
+ * core. Each chevron runs out into a needle: the left one rises above the top,
+ * the right one falls below the base. Every limb is ground into two facets
+ * (outer and inner) so light breaks along a centre ridge. The light comes from
+ * the upper left: the rising needle and the falling needle's outer facet catch it,
+ * the upper-right limb and the lower-left limb lie in shade.
+ *
+ * Geometry reconstructed from the ECLIPSE reference, drawn on a 64 × 64 grid.
  */
-export const BOLT_PATH = 'M41 3 L14.5 35.5 L29.5 35.5 L21.5 61 L49.5 26.5 L34.5 26.5 Z';
-/** Shadow facets (left halves of both limbs). */
-export const SHADE_PATH = 'M41 3 L14.5 35.5 L25 35.5 L36.6 18.8 Z M29.5 35.5 L21.5 61 L33 35.5 Z';
-/** Highlight bevel along the lit edges. */
-export const BEVEL_PATH = 'M41 3 L34.5 26.5 L49.5 26.5';
-export const SPARK_PATH = 'M53 6 L54.4 9.6 L58 11 L54.4 12.4 L53 16 L51.6 12.4 L48 11 L51.6 9.6 Z';
-/** Kept for icon rendering scripts that still import the old names. */
-export const RING_PATH = BOLT_PATH;
+export const MARK = {
+  /** Upper-right limb (behind the rising needle). */
+  urOut: 'M32.69 10.24 L48.91 29.79 L44.48 29.79 L30.93 13.44 Z',
+  urIn: 'M30.93 13.44 L44.48 29.79 L40.05 29.79 L29.16 16.65 Z',
+  /** Lower-left limb (tucked under the falling needle). */
+  llOut: 'M15.09 29.38 L30.66 48.15 L32.10 45.32 L18.71 29.18 Z',
+  llIn: 'M18.71 29.18 L32.10 45.32 L33.55 42.49 L22.34 28.98 Z',
+  /** Rising needle (upper-left limb). */
+  ulOut: 'M37.23 2.00 L15.09 29.38 L18.71 29.18 Z',
+  ulIn: 'M37.23 2.00 L18.71 29.18 L22.34 28.98 Z',
+  /** Falling needle (lower-right limb). */
+  lrOut: 'M48.91 29.79 L23.54 62.00 L44.48 29.79 Z',
+  lrIn: 'M44.48 29.79 L23.54 62.00 L40.05 29.79 Z',
+  /** Outer silhouette, used for the contact shadow, bloom and the drawn outline. */
+  outline: 'M37.23 2.00 L15.09 29.38 L30.66 48.15 L23.54 62.00 L48.91 29.79 L32.69 10.24 Z',
+  /** Lit edges: the rising needle's outer flank and the falling needle's outer flank. */
+  litEdges: 'M37.23 2.00 L15.09 29.38 M48.91 29.79 L23.54 62.00',
+  /** Centre ridges of all four limbs. */
+  ridges: 'M37.23 2 L16.9 29.28 M30.93 13.44 L44.48 29.79 M16.9 29.28 L31.38 46.74 M44.48 29.79 L23.54 62',
+} as const;
+
+/** Kept for scripts that still import the old names. */
+export const RING_PATH = MARK.outline;
+
+type Tone = { a: string; b: string };
+const FACETS: Record<Exclude<keyof typeof MARK, 'outline' | 'litEdges' | 'ridges'>, Tone & { from: [number, number]; to: [number, number] }> = {
+  urOut: { a: '#a06c43', b: '#f3cfa4', from: [32, 10], to: [49, 30] },
+  urIn: { a: '#4e321e', b: '#8a5c37', from: [30, 14], to: [44, 30] },
+  llOut: { a: '#e8b987', b: '#8d5f39', from: [15, 29], to: [31, 48] },
+  llIn: { a: '#7d5532', b: '#3b2614', from: [19, 29], to: [33, 45] },
+  ulOut: { a: '#ffffff', b: '#e0a873', from: [37, 2], to: [15, 29] },
+  ulIn: { a: '#f4d6b0', b: '#9a6337', from: [37, 2], to: [22, 29] },
+  lrOut: { a: '#ffe7c6', b: '#ffffff', from: [49, 30], to: [26, 58] },
+  lrIn: { a: '#8c5c35', b: '#f1cfa6', from: [44, 30], to: [25, 60] },
+};
+const ORDER = ['urOut', 'urIn', 'llOut', 'llIn', 'ulOut', 'ulIn', 'lrOut', 'lrIn'] as const;
 
 export function LogoMark({ size = 32, title, mono = false, animated = false }: { size?: number; title?: string; mono?: boolean; animated?: boolean }) {
   const id = useId().replace(/:/g, '');
-  const metal = mono ? 'currentColor' : `url(#m${id})`;
   return (
     <svg
       className={`logo-mark ${animated ? 'logo-mark--animated' : ''}`}
@@ -29,21 +63,61 @@ export function LogoMark({ size = 32, title, mono = false, animated = false }: {
     >
       {!mono && (
         <defs>
-          <linearGradient id={`m${id}`} x1="52" y1="4" x2="14" y2="60" gradientUnits="userSpaceOnUse">
-            <stop offset="0" style={{ stopColor: 'var(--logo-a, #fbf1dc)' }} />
-            <stop offset="0.35" style={{ stopColor: 'var(--logo-b, #dcc398)' }} />
-            <stop offset="0.7" style={{ stopColor: 'var(--logo-c, #8a6e45)' }} />
-            <stop offset="1" style={{ stopColor: 'var(--logo-b, #dcc398)' }} />
-          </linearGradient>
+          {ORDER.map((k) => {
+            const f = FACETS[k];
+            return (
+              <linearGradient key={k} id={`${k}${id}`} x1={f.from[0]} y1={f.from[1]} x2={f.to[0]} y2={f.to[1]} gradientUnits="userSpaceOnUse">
+                <stop offset="0" stopColor={f.a} />
+                <stop offset="1" stopColor={f.b} />
+              </linearGradient>
+            );
+          })}
+          <filter id={`bl${id}`} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.4" />
+          </filter>
+          <filter id={`sh${id}`} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="1.3" />
+          </filter>
+          <radialGradient id={`gl${id}`}>
+            <stop offset="0" stopColor="#fff" />
+            <stop offset="0.35" stopColor="#fff3dc" stopOpacity="0.7" />
+            <stop offset="1" stopColor="#ffd9a8" stopOpacity="0" />
+          </radialGradient>
         </defs>
       )}
+      {!mono && (
+        <g className="logo-mark__aura" aria-hidden="true">
+          {/* contact shadow: the metal sits on the titanium, slightly lower right */}
+          <g transform="translate(1.4 1.8)" fill="#000" opacity="0.55" filter={`url(#sh${id})`}>
+            {ORDER.map((k) => (
+              <path key={k} d={MARK[k]} />
+            ))}
+          </g>
+          {/* warm diffuse bloom around the cut metal; the open core stays dark */}
+          <g fill="#e9a464" opacity="0.4" filter={`url(#bl${id})`}>
+            {ORDER.map((k) => (
+              <path key={k} d={MARK[k]} />
+            ))}
+          </g>
+        </g>
+      )}
       <g className="logo-mark__core">
-        <path d={BOLT_PATH} fill={metal} />
-        <path d={SHADE_PATH} fill="#000" opacity={mono ? 0.28 : 0.42} />
+        {ORDER.map((k) => (
+          <path key={k} d={MARK[k]} fill={mono ? 'currentColor' : `url(#${k}${id})`} opacity={mono ? (k.endsWith('In') ? 0.72 : 1) : 1} />
+        ))}
       </g>
-      <path className="logo-mark__ring" d={BOLT_PATH} pathLength={100} fill="none" stroke={mono ? 'currentColor' : 'var(--logo-d, #fff4dc)'} strokeOpacity={mono ? 0.6 : 0.55} strokeWidth="0.9" strokeLinejoin="miter" />
-      <path d={BEVEL_PATH} fill="none" stroke="#fff" strokeOpacity={mono ? 0.3 : 0.7} strokeWidth="1.1" strokeLinejoin="miter" />
-      <path className="logo-mark__spark" d={SPARK_PATH} fill={metal} />
+      <path className="logo-mark__ring" d={MARK.outline} pathLength={100} fill="none" stroke={mono ? 'currentColor' : '#fff2dc'} strokeOpacity={mono ? 0.5 : 0.28} strokeWidth="0.5" strokeLinejoin="miter" />
+      {!mono && (
+        <>
+          <path d={MARK.ridges} fill="none" stroke="#fff8ec" strokeOpacity="0.22" strokeWidth="0.3" />
+          <path d={MARK.litEdges} fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="0.55" strokeLinecap="round" />
+          {/* diamond glints on the left vertex and the falling needle */}
+          <g className="logo-mark__spark">
+            <ellipse cx="16.4" cy="29.3" rx="1.9" ry="0.8" fill={`url(#gl${id})`} />
+            <ellipse cx="35.5" cy="44" rx="1.2" ry="3.4" transform="rotate(38 35.5 44)" fill={`url(#gl${id})`} opacity="0.85" />
+          </g>
+        </>
+      )}
     </svg>
   );
 }

@@ -6,7 +6,8 @@ import { platform, useInstall } from './pwa';
 import { permit, useApp, useMe, usePersona } from '../state/store';
 import { ui, useUi } from '../state/ui';
 import { Brand } from '../design/Logo';
-import { EclipseNavEdge } from '../design/eclipse/Eclipse';
+import { EclipseMaterial, EclipseNavEdge } from '../design/eclipse/Eclipse';
+import { installFx } from '../design/eclipse/fx';
 import { Avatar, Button } from '../design/components/primitives';
 import { Sheet } from '../design/components/Sheet';
 import { Toasts } from '../design/components/Toasts';
@@ -19,6 +20,10 @@ import { GlobalOverlays } from '../modules/identity/Overlays';
 import { DemoStudio } from '../modules/demo/DemoStudio';
 import { Welcome } from '../modules/onboarding/Welcome';
 
+function useSignatureFx() {
+  useEffect(() => installFx(), []);
+}
+
 function useApplyPreferences() {
   const prefs = useApp((s) => s.prefs);
   useEffect(() => {
@@ -29,11 +34,12 @@ function useApplyPreferences() {
     if (switching && !calm && doc.startViewTransition) doc.startViewTransition(() => (root.dataset.theme = prefs.theme));
     else root.dataset.theme = prefs.theme;
     root.dataset.motion = prefs.motion;
+    root.dataset.fx = prefs.fx;
     root.dataset.density = prefs.density;
     root.style.setProperty('--font-scale', String(prefs.fontScale));
     const bg = getComputedStyle(root).getPropertyValue('--surface-1').trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#090B0E');
-  }, [prefs.theme, prefs.motion, prefs.density, prefs.fontScale]);
+  }, [prefs.theme, prefs.motion, prefs.fx, prefs.density, prefs.fontScale]);
 }
 
 function usePrivateBadge() {
@@ -60,6 +66,7 @@ const NAV = [
 
 export function App() {
   useApplyPreferences();
+  useSignatureFx();
   const route = useRoute();
   const persona = usePersona();
   const ready = useApp((s) => s.ready);
@@ -170,6 +177,7 @@ function Shell() {
         </main>
       </div>
       <nav className="tabbar" aria-label="Hauptnavigation" style={{ ['--i' as string]: navIndex }}>
+        <EclipseMaterial kind="titanium" angle={-20} />
         <EclipseNavEdge />
         <span className="tabbar__glow" aria-hidden="true" />
         {NAV.map((n) => {

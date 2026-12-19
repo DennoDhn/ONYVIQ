@@ -264,12 +264,15 @@ export type Density = 'classic' | 'compact' | 'comfort';
 export type ThemeId = 'obsidian-gold' | 'midnight-sapphire' | 'royal-emerald' | 'crimson-noir' | 'arctic-platinum' | 'amethyst';
 export type MotionPref = 'system' | 'reduced' | 'full';
 export type EnterBehaviour = 'auto' | 'send' | 'newline';
+/** ECLIPSE effect level: eco = minimal light, signature = balanced, ultra = full material light. */
+export type FxLevel = 'eco' | 'signature' | 'ultra';
 
 export interface UserPreferences {
   theme: ThemeId;
   density: Density;
   fontScale: number;
   motion: MotionPref;
+  fx: FxLevel;
   sound: boolean;
   haptics: boolean;
   enter: EnterBehaviour;
