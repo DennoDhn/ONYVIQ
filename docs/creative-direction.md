@@ -53,3 +53,17 @@ Ein durchgängiges Formprinzip: die **Facette**, also die abgeschrägte Ecke ein
 3. **Gold ist selten.** Champagner-Gold markiert die Marke, eigene Aktionen und Elite/Legacy und sonst nichts.
 4. **Funktion vor Kosmetik.** Offizielle Rollen sind gravierte, rechteckige Plaketten in Versalien. Ranks sind farbige Facetten-Sigillen. Titel stehen in kursiver Serif. Diese drei Sprachen vermischen sich nie.
 5. **Bewegung bedeutet etwas.** Nichts blinkt dauerhaft. Jede Animation entfällt bei reduzierter Bewegung ohne Funktionsverlust.
+
+## 4. Umsetzung (v0.2.0-preview)
+
+| Bereich | Umsetzung |
+|---|---|
+| Marke | Oktogon-Ring, an der oberen rechten Facette geöffnet, mit Kern und austretendem Funken. Favicon und App-Icons auf einer Obsidian-Kachel mit gebürsteten Haarlinien. Auf dem Startbildschirm wird der Ring einmal gezeichnet, dann steigt der Kern auf und der Funke zündet. |
+| Material | Pro Theme gibt es `--atmosphere` (eine Lichtquelle), `--mat-satin` (Karten), `--mat-raised` (aktive Steuerungen), `--mat-chrome` (Glas nur für Header, Eingabe, Tab-Leiste, Sheets, Popover) und `--brushed` (Metall für Primäraktionen). |
+| Global Chat | Satin-Blasen. Die erste Blase einer Gruppe hat eine echte geschliffene Ecke (`corner-shape: bevel`, ansonsten eine 4-px-Ecke) mit einer Haarlinie im Rank-Ton. Elite-Nicks sind champagnerfarben, Legacy-Nicks in Folie. Titel stehen in kursiver Serif und werden unter 420 px ausgeblendet. Compact ist eine Ledger-Ansicht (Zeit, Autor, Text), Comfort nutzt 40-px-Avatare. Die eigene Nachricht hebt sich beim Senden einmal mit einem Lichtstreif an. Reaktionen sind gefaste Marken; die eigene springt auf, und der Zähler rollt. |
+| Identität | Sechs Rank-Sigillen (Hohl-Oktogon, Raute, doppelte Raute, drei Rauten, achtzackiger Stern, Mini-Marke), Rahmen-Materialien pro Rank und ein langsam drehender Legacy-Rahmen (nur im großen Profil-Avatar). Offizielle Funktionen haben eigene, neutral gravierte Plaketten (Moderation, Host, Redaktion, Presse, Support, Team). |
+| Themes | Sechs vollständige Welten mit eigenem Licht, Metall, Blasen, Geometrie (Radius und Fasung) und Statusfarben. Die Theme-Karten im Profil sind echte Miniaturen, weil jede Vorschau ihr eigenes `data-theme` trägt. Der Theme-Wechsel blendet per View Transition über. |
+| Navigation | Glas-Tab-Leiste; der aktive Tab wird durch eine gefaste Lichtkante markiert. In der Seitenleiste markiert eine Raute den aktiven Eintrag. Die Demo-Leiste ist eine 22-px-Gravur, „simuliert“ steht leise in der Kopfzeile. |
+| Bewegung | Easing `--ease-out`, `--ease-spring`, `--ease-sheet`. Bei reduzierter Bewegung (System oder Profil) werden Dauer und Verzögerung aller Animationen auf null gesetzt; die Funktion bleibt vollständig erhalten. |
+
+Neue Abhängigkeiten: keine.

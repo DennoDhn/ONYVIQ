@@ -11,7 +11,7 @@ import { navigate } from '../../app/router';
 import { BUILD, FLAGS } from '../../app/flags';
 import { useInstall } from '../../app/pwa';
 import { Sheet } from '../../design/components/Sheet';
-import { Avatar, Button, Chip, DemoTag, PRESENCE_LABEL, RankMark, Section, Segmented, TeamBadge, TitleTag, Toggle } from '../../design/components/primitives';
+import { Avatar, Button, Chip, DemoTag, PRESENCE_LABEL, RankMark, RankInsignia, Section, Segmented, TeamBadge, TitleTag, Toggle } from '../../design/components/primitives';
 import { INTEREST_LABEL, THEMES } from './labels';
 
 const PRESENCES: PresenceState[] = ['online', 'open', 'away', 'dnd', 'invisible'];
@@ -37,7 +37,7 @@ export function ProfileScreen() {
       <div className="page">
         <header className="identity">
           <div className="identity__halo" aria-hidden="true" />
-          <Avatar profile={me} size={92} presence={me.presence} />
+          <Avatar profile={me} size={92} presence={me.presence} live />
           <div className="identity__text">
             <h1 className="identity__nick">
               {me.nick}
@@ -88,9 +88,10 @@ export function ProfileScreen() {
           <div className="theme-grid" role="radiogroup" aria-label="Theme">
             {THEMES.map((t) => (
               <button key={t.id} role="radio" aria-checked={prefs.theme === t.id} className={`theme-card ${prefs.theme === t.id ? 'is-on' : ''}`} onClick={() => setPrefs({ theme: t.id })}>
-                <span className="theme-card__preview" style={{ background: t.swatch[0] }} aria-hidden="true">
-                  <span className="theme-card__bubble" style={{ background: t.swatch[1] }} />
-                  <span className="theme-card__bubble theme-card__bubble--own" style={{ background: t.swatch[2] }} />
+                <span className="theme-card__preview" data-theme={t.id} aria-hidden="true">
+                  <span className="theme-card__bubble" />
+                  <span className="theme-card__bubble theme-card__bubble--own" />
+                  <span className="theme-card__send" />
                 </span>
                 <span className="theme-card__name">{t.name}</span>
                 <span className="theme-card__note">{t.note}</span>
@@ -213,7 +214,7 @@ export function ProfileScreen() {
             <ol className="rank-ladder">
               {RANK_ORDER.map((r) => (
                 <li key={r} className={`rank-step ${me.rank === r ? 'is-current' : ''}`}>
-                  <RankMark rank={r} withLabel />
+                  <RankInsignia rank={r} />
                   <span className="rank-step__desc">{RANK_META[r].description}</span>
                 </li>
               ))}

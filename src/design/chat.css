@@ -967,8 +967,7 @@
 }
 .msg__who {
   display: inline-flex;
-  align-items: center;
-  align-self: center;
+  align-items: baseline;
   gap: 5px;
   max-width: 38vw;
   font-size: var(--fs-sm);
@@ -1524,4 +1523,13 @@
 }
 .subline__sim {
   color: var(--text-4);
+}
+/* In a one-to-one conversation the rank light would only repeat itself. */
+.chat--direct .msg {
+  --glint: transparent;
+}
+@media (max-width: 359px) {
+  .subline__sim {
+    display: none;
+  }
 }

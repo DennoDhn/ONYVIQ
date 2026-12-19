@@ -66,7 +66,7 @@ function ProfileSheet() {
     <Sheet open onClose={close} title={<span className="sr-only">Profil von {profile.nick}</span>} size="sm" className="profile-sheet">
       <div className="profile-card">
         <div className="profile-card__halo" aria-hidden="true" style={{ ['--hue' as string]: profile.hue }} />
-        <Avatar profile={profile} size={84} presence={profile.presence} />
+        <Avatar profile={profile} size={88} presence={profile.presence} live />
         <h2 className="profile-card__nick">{profile.nick}</h2>
         <div className="profile-card__badges">
           {profile.teamBadge && <TeamBadge kind={profile.teamBadge} />}

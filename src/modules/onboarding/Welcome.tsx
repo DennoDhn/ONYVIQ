@@ -24,7 +24,7 @@ export function Welcome() {
           <>
             <header className="welcome__brand">
               <div className="welcome__mark">
-                <LogoMark size={72} title="ONYVIQ" />
+                <LogoMark size={76} title="ONYVIQ" animated />
               </div>
               <h1 className="welcome__word">ONYVIQ</h1>
               <p className="welcome__claim display">Connect Beyond.</p>

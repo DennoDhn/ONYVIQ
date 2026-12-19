@@ -1,6 +1,6 @@
 # Testprotokoll
 
-Lokaler Lauf am 17.12.2026 in einer Linux-Umgebung (Node 22, Chromium über Playwright 1.63), ausgehend von einem sauberen `npm ci`.
+Lokaler Lauf am 19.12.2026 (nach dem Signature Redesign; erster Lauf am 17.12.2026) in einer Linux-Umgebung (Node 22, Chromium über Playwright 1.63), ausgehend von einem sauberen `npm ci`.
 
 | Schritt | Befehl | Exit-Code | Ergebnis |
 |---|---|---|---|
@@ -29,6 +29,12 @@ Lokaler Lauf am 17.12.2026 in einer Linux-Umgebung (Node 22, Chromium über Play
 Manuelle Sichtprüfung von Screenshots bei 320 × 640, 390 × 844, 768 × 1024 und 1440 × 900 (dunkle und helle Themes, alle Hauptbereiche, Sheets, Council, Demo Studio). Dabei gefundene und behobene Fehler u. a.: abgeschnittene Segment-Steuerungen, überlappende Lesemodus-Taste, wiederholte Namenszeilen in 1:1-Chats, verschobene Avatar-Initialen, zu geringer Kontrast von Metatexten, verlorene Sitzung nach Reload (Persistenz wurde durch Debounce nie geschrieben).
 
 Doku-Screenshots: `node scripts/screenshots.mjs` gegen `npm run preview`.
+
+## Redesign-QA (19.12.2026)
+
+- Vorher-Nachher-Aufnahmen mit `node scripts/audit.mjs <ordner>` bei 320, 375, 390, 412, 768 und 1440 px. Abgedeckt: alle sechs Themes, Classic, Compact und Comfort, Aktions-Sheet, Profil-Sheet, Filter, Erwähnung, Räume, Privat, 1:1-Chat, Profil, Council, Demo Studio und Jugendbereich. Ergebnis: keine Seitenfehler.
+- Farbkontrast (axe `color-contrast`) in allen sechs Themes auf Global, Räume, Privat und Profil: keine Befunde.
+- Dabei behoben: Rank-Haarlinie saß neben statt auf der geschliffenen Kante; abgeschnittene Lesemodus-Taste auf dem Desktop; „simuliert“ wurde bei 320 px abgeschnitten (dort wird es jetzt ausgeblendet, die Demo-Leiste bleibt); Autorenspalte in Compact war vertikal versetzt; verzögerte Einblendungen ignorierten reduzierte Bewegung; im 1:1-Chat wiederholte sich die Rank-Linie an jeder Blase.
 
 ## CI
 
