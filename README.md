@@ -1,25 +1,35 @@
 # ONYVIQ
 
-**Connect Beyond.** – Entwicklungsvorschau einer hochwertigen, mobilen Community-Plattform mit großem Global Chat, Räumen, privaten Nachrichten und einem Council-Arbeitsbereich.
+**Connect Beyond.** – Entwicklungsvorschau einer hochwertigen, mobilen Community-Plattform für Erwachsene: großer Global Chat, Räume, private Nachrichten und ein Council-Arbeitsbereich für berechtigte Rollen.
 
-> **Wichtig:** Dies ist eine **öffentliche Demo-Vorschau**. Alle Personen, Nachrichten, Fälle und Zahlen sind fiktiv und werden ausschließlich lokal im Browser simuliert. Es gibt kein Backend, keine echten Konten, keine echte Altersprüfung und keine echte Moderation. Name und Marke „ONYVIQ“ sind vorbehaltlich rechtlicher Prüfung.
+> **Wichtig:** Dies ist eine **öffentliche, ausdrücklich gekennzeichnete Demo**. Es gibt keine echten Nutzerkonten und keinen echten Nachrichtenaustausch. Alle Personen, Nachrichten, Bilder, Fälle und Zahlen sind fiktiv und werden ausschließlich lokal im Browser simuliert. Es gibt kein Backend, keine Altersverifikation und keine echte Moderation. Name und Marke „ONYVIQ“ sind vorbehaltlich rechtlicher Prüfung.
 
-| Mobil · Global | Mobil · Privat | Mobil · Council |
+| OBSIDIAN | SAPHIR | PLATIN |
 |---|---|---|
-| ![Global Chat mobil](docs/screenshots/mobile-global.png) | ![Private Nachrichten mobil](docs/screenshots/mobile-private.png) | ![Council mobil](docs/screenshots/mobile-council.png) |
+| ![Global Chat im Theme Obsidian](docs/screenshots/mobile-global.png) | ![Global Chat im Theme Saphir](docs/screenshots/mobile-saphir-global.png) | ![Global Chat im Theme Platin](docs/screenshots/mobile-platin-global.png) |
+
+| Privat mit Bildzustimmung | Profil | Council |
+|---|---|---|
+| ![Private Nachrichten mobil](docs/screenshots/mobile-private.png) | ![Profil mobil](docs/screenshots/mobile-profile.png) | ![Council mobil](docs/screenshots/mobile-council.png) |
 
 ![Global Chat Desktop](docs/screenshots/desktop-global.png)
 
-## Was die Vorschau zeigt
+## Was die Vorschau zeigt (v0.5.0)
 
-- **Global Chat** (Priorität): nur Text und Emojis, Antworten mit Zitat, Erwähnungen mit Autovervollständigung, eigene Nachrichten bearbeiten/löschen, fünf Reaktionen (Gefällt mir, Sympathisch, Lustig, Hilfreich, Respekt), Suche mit Sprung zur Nachricht, privat gespeicherte Nachrichten, Profilkarte (Kontaktanfrage, Stumm, Blockieren, Melden), Interessen- und Personenfilter mit Indikator und Reset, Ansichten Classic/Compact/Comfort, begrenzte Liste mit Nachladen, Follow-Modus mit „neue Nachrichten“-Hinweis, Lesemodus, Slow Mode, Burst-Limit, Spam-Prüfungen.
-- **Altersbereiche** 14–17 und 18+ strikt getrennt (eigene Chats, Räume, Fälle). Jugendbereich: keine privaten Kontakte, kein Flirt, keine Reputation.
-- **Privat**: Gespräche erst nach angenommener Anfrage; Bilder nur in privaten Erwachsenen-Chats, mit geschützter Vorschau und ausschließlich lokalen, fiktiven Demo-Illustrationen.
-- **Räume**: Lounges, Themenräume, Favoriten, Raumvorschläge, Community-Abende.
-- **Council** (nur für berechtigte Demo-Rollen): Meldungen mit Fallstatus, Audit (simuliert, nicht unveränderlich), Rechte-Matrix mit Richtlinien-Proben, Betriebsübersicht mit klar gekennzeichneten Beispielwerten.
-- **Demo Studio**: Personas wechseln, Szenarien (ruhig, 20, 500, 5.000 Personen), Lasttests 1/10/25/50 pro Sekunde und Burst 100/s – konfigurierte und gemessene Werte getrennt angezeigt; Offline- und Fehler-Simulation.
-- **Design „ECLIPSE ULTRA“** (v0.4.0, siehe [docs/eclipse-ultra.md](docs/eclipse-ultra.md) und [docs/eclipse.md](docs/eclipse.md)): rekonstruierte Marke (geteilter Diamant), Materialsystem (Obsidian-Glas, Titan gebürstet, Champagner-Titan, Satin-Platin), Lichtkanten aus einzeln steuerbaren Ebenen, Signature-Effekte mit drei Effektstufen (Eco, Signature, Ultra), Rang-Sigille mit eigenem Material; kurvige Titan-Rahmen mit Lichtkante für Kopf und Navigation, Champagner-Titan-Senden-Klinge, Schnellfilter mit Metallplatte, kompakte Chatzeilen mit Rank-Lichtleisten; eigenes Token-System, sechs Themes (Obsidian Gold, Midnight Sapphire, Royal Emerald, Crimson Noir, Arctic Platinum hell, Amethyst), Schriftgröße, reduzierte Bewegung, lokale Schriften.
-- **PWA**: Manifest, maskierbares Icon, Service Worker mit Update-Hinweis, Installationshilfe für iOS/Android/Desktop.
+- **Nur für Erwachsene (18+).** Simulierte Registrierung mit Vorname, Nachname, Nickname, Geburtsdatum, E-Mail, Passwort, Bestätigung der Volljährigkeit und Zustimmung zu den Nutzungsbedingungen. Registrierungen mit einem angegebenen Alter unter 18 Jahren werden abgelehnt. Das Alter wird nicht technisch geprüft, und die App stellt die Selbstauskunft nie als geprüft dar. Es wird nichts versendet; lokal bleiben nur Nickname, Interessen und der Zeitpunkt der Bestätigung.
+- **Global Chat** (Startansicht): nur Text und Emojis, Antworten mit Zitat, Erwähnungen, eigene Nachrichten bearbeiten und löschen, fünf Reaktionen, Suche mit Sprung, privat gespeicherte Nachrichten, Profilkarte (Kontaktanfrage, Stumm, Blockieren, Melden), Filter, Ansichten Classic/Compact/Comfort, begrenzte Liste mit Nachladen, Folgen mit „neue Nachrichten“-Hinweis, Slow Mode, Spam-Prüfungen.
+- **Privat:** Gespräche erst nach angenommener Kontaktanfrage. Text, Emojis, Bilder, Antworten, Reaktionen, Archiv, Favoriten, Blockieren, Melden. Bilder nur nach Zustimmung der empfangenden Person und zuerst verdeckt (nur fiktive, lokale Demo-Bilder). Bilder und Kontaktanfragen lassen sich im Profil vollständig abschalten.
+- **Räume:** Lounges, Themenräume, Favoriten, Rauminfo und Regeln, Community-Abende.
+- **Profil:** Identitätskarte mit „Öffentlich“ und „Nie öffentlich“, Status, Interessen, Darstellung, Privatsphäre, Hinweise, Ranks (Member, Regular, Insider, Ambassador, Elite, Legacy, mit deutschen Erklärungen; Ranks verleihen keine Rechte).
+- **Council** (nur für berechtigte Demo-Rollen): Meldungen mit Fallstatus (u. a. „Mutmaßlich minderjährig“), Audit (simuliert, nicht unveränderlich), Rechte-Matrix, Betrieb mit gekennzeichneten Beispielwerten. Besondere Rollen wirken nur nach gesonderter Rollenprüfung.
+- **ONYVIQ Signal:** vorbereitet und per Feature-Flag ausgeblendet. Fiktive Einträge können nie als echte Meldung erscheinen; die Seite ist für Suchmaschinen gesperrt (`noindex`).
+- **Design:** drei Themes **OBSIDIAN** (Haupttheme, Champagner-Titan), **SAPHIR** (Saphirglas, Platin) und **PLATIN** (Satinweiß, Aluminium); Effektstufen **Ruhig** (ohne Animation) und **Lebendig** (Mikroanimationen); reduzierte Bewegung, Schriftgröße, lokale Schriften. Wortmarke ONYVIQ mit offenem, facettiertem Diamanten. 16 synthetische Porträts nur für gekennzeichnete fiktive Personas, sonst Monogramme.
+- **Demo Studio:** Personas wechseln, Szenarien (ruhig, 20, 500, 5.000 Personen), Lasttests bis 50/s und Burst 100/s, konfigurierte und gemessene Werte getrennt, Offline- und Fehler-Simulation.
+- **PWA:** Manifest, Service Worker mit Update-Hinweis, Offline-Neustart, Installationshilfe.
+
+Navigation: **Global · Räume · Privat · Profil** (mit freigeschaltetem Signal: Global · Signal · Räume · Privat · Profil).
+
+Alle Änderungen dieser Version, Messwerte und offene Punkte: [docs/v0.5.md](docs/v0.5.md) · [CHANGELOG.md](CHANGELOG.md).
 
 ## Entwicklung
 
@@ -42,14 +52,14 @@ Weitere Skripte: `npm run icons` (PNG-Icons aus der Marke rendern), `node script
 
 Live-Vorschau: **https://dennodhn.github.io/ONYVIQ/**
 
-GitHub Actions (`.github/workflows/deploy.yml`) installiert per `npm ci`, führt Lint, Typecheck, Unit-Tests, Build und E2E-Tests aus. Nur wenn alles grün ist, wird `dist/` als normaler Commit auf den Branch `gh-pages` gelegt, den GitHub Pages ausliefert. Rechte: Prüf-Job `contents: read`, Deploy-Job `contents: write`. Es werden keine Secrets benötigt.
+GitHub Actions (`.github/workflows/deploy.yml`) installiert per `npm ci` und führt Lint, Typecheck, Unit-Tests, Build und E2E-Tests aus. Nur wenn alles grün ist, wird `dist/` als normaler Commit auf den Branch `gh-pages` gelegt, den GitHub Pages ausliefert. Rechte: Prüf-Job `contents: read`, Deploy-Job `contents: write`. Es werden keine Secrets benötigt.
 
-Die App nutzt Hash-Routing und relative Pfade (`base: './'`), funktioniert daher unter jedem Pages-Unterpfad und bei Reload/Deep-Links.
+Die App nutzt Hash-Routing und relative Pfade (`base: './'`). Sie funktioniert daher unter jedem Pages-Unterpfad und bei Reload oder Deep-Links.
 
 ## Dokumentation
 
+- [v0.5.0: Entscheidungen, Umsetzung, Prüfung](docs/v0.5.md)
 - [Architektur](docs/architecture.md)
-- [Design-DNA](docs/design-dna.md)
 - [Rechte-Matrix](docs/permission-matrix.md)
 - [Demo-Modus](docs/demo-mode.md)
 - [Testprotokoll](docs/test-protocol.md)
@@ -58,3 +68,4 @@ Die App nutzt Hash-Routing und relative Pfade (`base: './'`), funktioniert daher
 - [Bekannte Grenzen](docs/known-limitations.md)
 - [Roadmap](docs/roadmap.md)
 - [Asset-Lizenzen](assets/LICENSES.md)
+- Designgeschichte (intern): [Design-DNA](docs/design-dna.md), [ECLIPSE](docs/eclipse.md), [ECLIPSE ULTRA](docs/eclipse-ultra.md)

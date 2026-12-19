@@ -1,5 +1,7 @@
 # Creative Direction – ONYVIQ Signature Redesign
 
+> **Historisches Dokument** (Designgeschichte bis v0.4.0). Seit v0.5.0 gelten drei Themes (OBSIDIAN, SAPHIR, PLATIN), die Effektstufen Ruhig und Lebendig und die Wortmarke ONYVIQ ohne Unterzeile; ECLIPSE ist nur noch der interne Name der Designsprache. Siehe [v0.5.md](v0.5.md).
+
 ## 1. Bestandsaufnahme (Vorschau v0.1.0)
 
 Grundlage: 34 Screenshots aller Bereiche bei 320, 375, 390, 412, 768 und 1440 px, alle sechs Themes, alle Chatansichten, Rollen-Personas (`scripts/audit.mjs`).

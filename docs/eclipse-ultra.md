@@ -1,5 +1,7 @@
 # ONYVIQ ECLIPSE ULTRA – Visual Fidelity & Luxury Upgrade (v0.4.0)
 
+> **Historisches Dokument** (Designgeschichte bis v0.4.0). Seit v0.5.0 gelten drei Themes (OBSIDIAN, SAPHIR, PLATIN), die Effektstufen Ruhig und Lebendig und die Wortmarke ONYVIQ ohne Unterzeile; ECLIPSE ist nur noch der interne Name der Designsprache. Siehe [v0.5.md](v0.5.md).
+
 ECLIPSE ULTRA baut auf [ECLIPSE (v0.3.0)](eclipse.md) auf. Es ist ein reines visuelles
 Qualitäts-Upgrade. Es gibt eine einzige neue Einstellung: die Effektstufe (Eco, Signature, Ultra).
 Der Stand v0.3.0 ist auf dem Branch `backup/v0.3.0-preview` gesichert.

@@ -1,5 +1,7 @@
 # ONYVIQ ECLIPSE – Designsystem (v0.3.0, erweitert in v0.4.0: [ECLIPSE ULTRA](eclipse-ultra.md))
 
+> **Historisches Dokument** (Designgeschichte bis v0.4.0). Seit v0.5.0 gelten drei Themes (OBSIDIAN, SAPHIR, PLATIN), die Effektstufen Ruhig und Lebendig und die Wortmarke ONYVIQ ohne Unterzeile; ECLIPSE ist nur noch der interne Name der Designsprache. Siehe [v0.5.md](v0.5.md).
+
 Grundlage ist das verbindliche ECLIPSE-Mockup (mobiler Global Chat). Es wurde
 nicht als Bild eingebunden. Jede Form ist als echte, bedienbare Oberfläche
 nachgebaut: SVG-Pfade mit Bézier-Kurven, Clip-Pfade, Verläufe, Muster und

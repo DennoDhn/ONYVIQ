@@ -1,5 +1,7 @@
 # Design-DNA
 
+> **Historisches Dokument** (Designgeschichte bis v0.4.0). Seit v0.5.0 gelten drei Themes (OBSIDIAN, SAPHIR, PLATIN), die Effektstufen Ruhig und Lebendig und die Wortmarke ONYVIQ ohne Unterzeile; ECLIPSE ist nur noch der interne Name der Designsprache. Siehe [v0.5.md](v0.5.md).
+
 **Haltung:** ruhig, hochwertig, dunkel, präzise. Luxus entsteht durch Zurückhaltung, Material und Typografie – nicht durch Neon, Glassmorphismus oder Effekte.
 
 ## Farben (Obsidian Gold, Standard)

@@ -5,13 +5,15 @@ Quelle: `src/domain/permissions.ts` (diese Tabelle wurde aus dem Code erzeugt). 
 ## Grundsätze
 
 1. **Default Deny** – erlaubt ist nur, was eine Rolle ausdrücklich gewährt.
-2. **Reihenfolge der Prüfung:** Account gesperrt → anderer Altersbereich → nur eigene Inhalte (`*.own`) → Rollen.
-3. **Altersbereiche** 14–17 und 18+ werden nie überschritten – auch nicht von Moderation oder Administration.
-4. **Privilegierte Rollen** (alles außer `member`) wirken nur für geprüfte Erwachsene. Jugend-Accounts erhalten nie privilegierte Rechte.
+2. **Reihenfolge der Prüfung:** Account gesperrt → Konto eingeschränkt → nur eigene Inhalte (`*.own`) → Rollen (Rollenprüfung, Probezeit, Scope).
+3. **Eingeschränkte Konten** (z. B. während einer Prüfung wegen mutmaßlicher Minderjährigkeit) dürfen nur noch melden. Lesen ist keine Berechtigung.
+4. **Besondere Rollen** (alles außer `member`) wirken nur nach einer **gesonderten Rollenprüfung** (`roleChecked`), getrennt von der Registrierung. Sie wird nie aus Rang, Titel oder Aktivität abgeleitet.
 5. **Scope:** Rollen können auf einen Raum, eine Region, einen Fall oder eine Location begrenzt sein (z. B. Host nur für den eigenen Raum).
 6. **Probezeit** entzieht folgenreiche Rechte: `user.suspend`, `role.assign`, `room.close`, `article.publish`, `flags.manage`.
-7. **Keine Eigenzuweisung** von Rollen. Rang, Titel und Kosmetik verleihen **keine** Rechte.
-8. In der Vorschau ist alles eine UI-Simulation. In Produktion muss der Server jede Anfrage selbst prüfen.
+7. **Keine Eigenzuweisung** von Rollen; besondere Rollen nur an Personen mit bestandener Rollenprüfung. Jede Vergabe trägt Vergebende und Zeitpunkt (`grantedBy`, `grantedAt`). Es gibt keine automatischen Administrationsrechte.
+8. **Kosmetischer Status, Reputation und Berechtigungen sind getrennt.** Rang, Titel und Kosmetik verleihen **keine** Rechte.
+9. Es gibt keine Altersbereiche mehr: ONYVIQ ist nur für Erwachsene (18+, Selbstauskunft).
+10. In der Vorschau ist alles eine UI-Simulation. In Produktion muss der Server jede Anfrage selbst prüfen.
 
 ## Rollen × Berechtigungen
 

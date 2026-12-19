@@ -23,7 +23,7 @@ async function session({ width, height, persona, mobile = width < 900, theme, de
     await page.waitForTimeout(300);
     if (theme || density) {
       await page.goto(`${base}#/profile`);
-      if (theme) await page.getByRole('radio', { name: new RegExp(theme) }).first().click();
+      if (theme) await page.getByRole('radio', { name: new RegExp(`^${theme}`) }).first().click();
       if (density) await page.getByRole('radio', { name: density, exact: true }).first().click();
       await page.goto(`${base}#/global`);
     }
@@ -90,7 +90,7 @@ for (const d of ['Compact', 'Comfort']) {
 }
 
 // Themes
-const themes = ['Obsidian Gold', 'Midnight Sapphire', 'Royal Emerald', 'Crimson Noir', 'Arctic Platinum', 'Amethyst'];
+const themes = ['Obsidian', 'Saphir', 'Platin'];
 for (const t of quick ? themes.slice(0, 1) : themes) {
   const slug = t.toLowerCase().replace(/\s+/g, '-');
   await session({ width: 390, height: 800, persona: 'Amaro', theme: t }, `theme-${slug}`, async (_p, shot) => shot('global'));
@@ -104,10 +104,10 @@ await session({ width: 390, height: 800, persona: 'Selin' }, 'p390-mod', async (
   await page.waitForTimeout(350);
   await shot('case');
 });
-await session({ width: 390, height: 800, persona: 'Jonte' }, 'p390-youth', async (page, shot) => {
-  await shot('global');
-  await go(page, 'private');
-  await shot('private');
+await session({ width: 390, height: 800 }, 'p390-register', async (page, shot) => {
+  await page.getByRole('button', { name: /Registrierung ausprobieren/ }).first().click();
+  await page.waitForTimeout(400);
+  await shot('register');
 });
 
 // Tablet & desktop
