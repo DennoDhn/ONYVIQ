@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { useMemo } from 'react';
 import type {
-  AgeBand,
   AuditEvent,
   CaseStatus,
   Conversation,
@@ -24,8 +23,10 @@ import { decide, rolesOf, type Actor, type Permission } from '../domain/permissi
 import { excerpt, extractMentionNicks, normalizeInput } from '../domain/text';
 import { nextCase, nextRequest } from '../domain/stateMachines';
 import { uid } from '../domain/random';
-import { PERSONAS, ROOMS, globalRoomId, personaProfile, type Persona } from '../adapters/demo/seed';
+import { GLOBAL_ROOM_ID, PERSONAS, ROOMS, personaProfile, type Persona } from '../adapters/demo/seed';
 import { clearState, loadState, saveState } from '../adapters/demo/storage';
+import { migratePersisted } from '../adapters/demo/migrate';
+import { validateRegistration, type RegistrationErrors, type RegistrationInput } from '../domain/registration';
 
 /* ------------------------------------------------------------------ types */
 
@@ -76,10 +77,15 @@ export interface Proposal {
   at: number;
 }
 
+/**
+ * A self-registered demo identity. Only the nickname, interests and the time of the 18+
+ * self-declaration are kept. Names, e-mail, password and birth date are checked in memory
+ * during the simulated registration and then discarded (never stored, never sent).
+ */
 export interface CustomPersona {
   nick: string;
-  band: AgeBand;
   interests: Interest[];
+  adultConfirmedAt: number;
 }
 
 interface MeOverrides {
@@ -91,12 +97,24 @@ interface MeOverrides {
   nick?: string;
 }
 
+/**
+ * Lebendig is the default on capable devices. Ruhig is suggested where the device signals
+ * limited resources (data saver, little memory). Reduced motion overrides both anyway.
+ */
+function defaultFx(): UserPreferences['fx'] {
+  if (typeof navigator === 'undefined') return 'vivid';
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  if (nav.connection?.saveData) return 'calm';
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory < 4) return 'calm';
+  return 'vivid';
+}
+
 export const DEFAULT_PREFS: UserPreferences = {
-  theme: 'obsidian-gold',
+  theme: 'obsidian',
   density: 'classic',
   fontScale: 1,
   motion: 'system',
-  fx: 'signature',
+  fx: defaultFx(),
   sound: false,
   haptics: false,
   enter: 'auto',
@@ -104,6 +122,7 @@ export const DEFAULT_PREFS: UserPreferences = {
   readReceipts: true,
   showPresence: true,
   allowRequests: 'everyone',
+  receiveImages: true,
   notifyMentions: true,
   notifyPrivate: true,
   notifyRequests: true,
@@ -120,10 +139,11 @@ interface Persisted {
   blocked: Id[];
   muted: Id[];
   reminders: Id[];
-  convFlags: Record<Id, Pick<Conversation, 'favorite' | 'archived' | 'muted'>>;
-  rejectImages: boolean;
+  convFlags: Record<Id, ConvFlags>;
   seenIntro: boolean;
 }
+
+export type ConvFlags = Pick<Conversation, 'favorite' | 'archived' | 'muted' | 'imagesAllowed'>;
 
 export interface AppState {
   ready: boolean;
@@ -140,7 +160,6 @@ export interface AppState {
   muted: Id[];
   reminders: Id[];
   convFlags: Persisted['convFlags'];
-  rejectImages: boolean;
   seenIntro: boolean;
   sendLog: Record<Id, number[]>;
   recentOwn: Record<Id, string[]>;
@@ -160,6 +179,8 @@ export const engineHooks = {
   onPersonaStart: () => {},
   onRequestSent: (_conversationId: Id) => {},
   onRequestAccepted: (_conversationId: Id) => {},
+  onImagesAllowed: (_conversationId: Id) => {},
+  onImageConsentAsked: (_conversationId: Id) => {},
   ensureChannel: (_channelId: Id) => {},
 };
 
@@ -172,11 +193,11 @@ export function allPersonas(custom: CustomPersona | null): Persona[] {
     {
       id: 'p-custom',
       nick: custom.nick,
-      band: custom.band,
-      label: custom.band === 'adult' ? 'Eigene Demo-Identität · 18+' : 'Eigene Demo-Identität · 14–17',
-      summary: 'Über die simulierte Registrierung angelegt.',
+      label: 'Eigene Demo-Identität',
+      summary: 'Über die simulierte Registrierung angelegt (18+ per Selbstauskunft, nicht überprüft).',
       grants: [],
-      rank: custom.band === 'adult' ? 'member' : undefined,
+      roleChecked: false,
+      rank: 'member',
       interests: custom.interests,
       hue: 46,
       bio: '',
@@ -188,7 +209,7 @@ export function emptyChannel(): ChannelState {
   return { ids: [], byId: {}, seq: 1, minSeq: 1, historyLeft: 0, loadingOlder: false, typing: [] };
 }
 
-const persisted = loadState<Persisted>();
+const persisted = loadState<Persisted>(migratePersisted);
 const MAX_HELD = 5000;
 
 const initialDemo: DemoState = {
@@ -216,7 +237,6 @@ export const useApp = create<AppState>(() => ({
   muted: persisted?.muted ?? [],
   reminders: persisted?.reminders ?? [],
   convFlags: persisted?.convFlags ?? {},
-  rejectImages: persisted?.rejectImages ?? false,
   seenIntro: persisted?.seenIntro ?? false,
   sendLog: {},
   recentOwn: {},
@@ -246,7 +266,6 @@ useApp.subscribe((s, prev) => {
     s.reminders === prev.reminders &&
     s.convFlags === prev.convFlags &&
     s.custom === prev.custom &&
-    s.rejectImages === prev.rejectImages &&
     s.seenIntro === prev.seenIntro
   )
     return;
@@ -269,7 +288,6 @@ function persistNow() {
     muted: st.muted,
     reminders: st.reminders,
     convFlags: st.convFlags,
-    rejectImages: st.rejectImages,
     seenIntro: st.seenIntro,
   });
 }
@@ -321,15 +339,12 @@ export function usePersona(): Persona | null {
 export function actorOf(s: AppState = get()): Actor | null {
   const p = currentPersona(s);
   if (!p) return null;
-  return { id: p.id, band: p.band, verified: true, grants: p.grants };
+  return { id: p.id, roleChecked: p.roleChecked, grants: p.grants };
 }
 
-export function bandOf(s: AppState = get()): AgeBand {
-  return currentPersona(s)?.band ?? 'adult';
-}
-
-export function roomsFor(band: AgeBand): Room[] {
-  return ROOMS.filter((r) => r.policy.band === band);
+/** All rooms of the community (one adult community, no separate areas). */
+export function allRooms(): Room[] {
+  return ROOMS;
 }
 
 export function roomById(id: Id): Room | undefined {
@@ -340,7 +355,7 @@ export function permit(permission: Permission, resource: { scope?: { kind: 'glob
   const s = get();
   const actor = actorOf(s);
   if (!actor) return { allowed: false, reason: 'Nicht angemeldet' };
-  return decide(actor, permission, { band: actor.band, ...resource });
+  return decide(actor, permission, resource);
 }
 
 /* ------------------------------------------------------------------- toasts */
@@ -378,9 +393,17 @@ export function startPersona(personaId: string) {
   engineHooks.onPersonaStart();
 }
 
-export function registerCustom(custom: CustomPersona) {
-  set({ custom });
+/**
+ * Simulated registration. Validates in memory (18+, required fields) and keeps only the
+ * nickname, interests and the time of the self-declaration. Nothing is sent anywhere.
+ */
+export function registerCustom(input: RegistrationInput, interests: Interest[]): { ok: true } | { ok: false; errors: RegistrationErrors } {
+  const taken = PERSONAS.map((p) => p.nick);
+  const errors = validateRegistration(input, taken);
+  if (Object.keys(errors).length) return { ok: false, errors };
+  set({ custom: { nick: input.nick.trim(), interests, adultConfirmedAt: Date.now() } });
   startPersona('p-custom');
+  return { ok: true };
 }
 
 export function signOut() {
@@ -402,7 +425,6 @@ export function resetDemo() {
     muted: [],
     reminders: [],
     convFlags: {},
-    rejectImages: false,
     seenIntro: false,
     sendLog: {},
     recentOwn: {},
@@ -417,6 +439,18 @@ export function resetDemo() {
 
 export function setPrefs(patch: Partial<UserPreferences>) {
   set((s) => ({ prefs: { ...s.prefs, ...patch } }));
+  const s = get();
+  const me = currentPersona(s);
+  // Turning contact requests fully off silently withdraws open incoming requests.
+  if (patch.allowRequests === 'nobody' && me) {
+    for (const c of Object.values(s.conversations)) {
+      if (c.state === 'pending' && c.requestedBy !== me.id) patchConversation(c.id, { state: 'declined' });
+    }
+  }
+  // Turning images off also withdraws pending image offers.
+  if (patch.receiveImages === false) {
+    for (const c of Object.values(s.conversations)) if (c.imageOffer) patchConversation(c.id, { imageOffer: false });
+  }
 }
 
 export function setMe(patch: MeOverrides) {
@@ -524,10 +558,9 @@ export interface SendOptions {
 function resolveMentions(text: string): Id[] {
   const nicks = extractMentionNicks(text).map((n) => n.toLowerCase());
   if (!nicks.length) return [];
-  const band = bandOf();
   const out: Id[] = [];
   for (const p of Object.values(get().profiles)) {
-    if (p.band === band && nicks.includes(p.nick.toLowerCase())) out.push(p.id);
+    if (nicks.includes(p.nick.toLowerCase())) out.push(p.id);
   }
   return out;
 }
@@ -611,7 +644,7 @@ export function editMessage(channelId: Id, id: Id, text: string) {
   const m = get().channels[channelId]?.byId[id];
   const actor = actorOf();
   if (!m || !actor) return;
-  const d = decide(actor, 'message.edit.own', { band: actor.band, ownerId: m.authorId });
+  const d = decide(actor, 'message.edit.own', { ownerId: m.authorId });
   if (!d.allowed) return toast(d.reason, 'danger');
   updateMessage(channelId, id, { text: normalizeInput(text), editedAt: Date.now(), mentions: resolveMentions(text) });
 }
@@ -620,7 +653,7 @@ export function deleteMessage(channelId: Id, id: Id) {
   const m = get().channels[channelId]?.byId[id];
   const actor = actorOf();
   if (!m || !actor) return;
-  const d = decide(actor, 'message.delete.own', { band: actor.band, ownerId: m.authorId });
+  const d = decide(actor, 'message.delete.own', { ownerId: m.authorId });
   if (!d.allowed) return toast(d.reason, 'danger');
   updateMessage(channelId, id, { deleted: 'author', text: '', reactions: {}, image: undefined });
 }
@@ -683,13 +716,13 @@ export function report(input: { category: ReportCategory; subjectId: Id; message
   const actor = actorOf(s);
   if (!actor) return;
   const m = input.channelId && input.messageId ? s.channels[input.channelId]?.byId[input.messageId] : undefined;
-  const priority = input.category === 'sexual' ? 'critical' : input.category === 'harassment' || input.category === 'fraud' ? 'high' : 'normal';
+  const priority =
+    input.category === 'sexual' ? 'critical' : input.category === 'harassment' || input.category === 'fraud' || input.category === 'minor' || input.category === 'unwanted-images' ? 'high' : 'normal';
   const c: ModerationCase = {
     id: uid('case'),
     category: input.category,
     priority,
     status: priority === 'critical' ? 'escalated' : 'open',
-    band: actor.band,
     reporterId: actor.id,
     subjectId: input.subjectId,
     messageId: input.messageId,
@@ -744,6 +777,7 @@ export const ACTION_LABEL: Record<ModerationActionKind, string> = {
   'remove-message': 'Nachricht entfernen',
   timeout: 'Schreibpause (24 h)',
   'room-ban': 'Raumsperre',
+  restrict: 'Account einschränken bis zur Klärung',
   suspend: 'Account sperren',
 };
 
@@ -752,7 +786,7 @@ export function resolveCase(id: Id, action: ModerationActionKind, reason: string
   if (!c) return;
   const next = nextCase(c.status, 'resolve');
   if (!next) return toast('Fall kann in diesem Status nicht abgeschlossen werden.', 'danger');
-  const perm: Permission = action === 'suspend' ? 'user.suspend' : action === 'remove-message' ? 'message.remove' : action === 'warn' ? 'user.warn' : action === 'timeout' ? 'user.timeout' : 'report.resolve';
+  const perm: Permission = action === 'suspend' ? 'user.suspend' : action === 'remove-message' ? 'message.remove' : action === 'warn' ? 'user.warn' : action === 'timeout' || action === 'restrict' ? 'user.timeout' : 'report.resolve';
   const ok = guarded(perm, id, `case.resolve.${action}`, () => {
     patchCase(id, { status: 'resolved', action, reason }, `Abgeschlossen: ${ACTION_LABEL[action]}`);
     if (action === 'remove-message' && c.channelId && c.messageId) {
@@ -778,7 +812,7 @@ export function slowModeFor(roomId: Id, s: AppState = get()): number {
   const override = s.roomSlowMode[roomId];
   if (override !== undefined) return override;
   const base = roomById(roomId)?.policy.slowModeSeconds ?? 0;
-  if (roomId === globalRoomId(bandOf(s))) return Math.max(base, SCENARIOS[s.demo.scenario].slowMode);
+  if (roomId === GLOBAL_ROOM_ID) return Math.max(base, SCENARIOS[s.demo.scenario].slowMode);
   return base;
 }
 
@@ -815,8 +849,8 @@ export function patchConversation(id: Id, patch: Partial<Conversation>) {
     const c = s.conversations[id];
     if (!c) return {};
     const next = { ...c, ...patch };
-    const flags = (['favorite', 'archived', 'muted'] as const).some((k) => k in patch)
-      ? { ...s.convFlags, [`${c.peerId}`]: { favorite: next.favorite, archived: next.archived, muted: next.muted } }
+    const flags = (['favorite', 'archived', 'muted', 'imagesAllowed'] as const).some((k) => k in patch)
+      ? { ...s.convFlags, [`${c.peerId}`]: { favorite: next.favorite, archived: next.archived, muted: next.muted, imagesAllowed: next.imagesAllowed } }
       : s.convFlags;
     return { conversations: { ...s.conversations, [id]: next }, convFlags: flags };
   });
@@ -827,10 +861,6 @@ export function requestContact(peerId: Id, note?: string): Id | null {
   const me = currentPersona(s);
   const peer = s.profiles[peerId];
   if (!me || !peer) return null;
-  if (me.band !== 'adult' || peer.band !== me.band) {
-    toast('Private Nachrichten sind in diesem Bereich nicht verfügbar.', 'danger');
-    return null;
-  }
   if (s.blocked.includes(peerId)) {
     toast('Du hast diese Person blockiert.', 'danger');
     return null;
@@ -847,6 +877,8 @@ export function requestContact(peerId: Id, note?: string): Id | null {
     favorite: false,
     archived: false,
     muted: false,
+    imagesAllowed: false,
+    peerAllowsImages: false,
     unread: 0,
     peerTyping: false,
     createdAt: Date.now(),
@@ -877,4 +909,36 @@ export function respondRequest(id: Id, decision: 'accept' | 'decline' | 'block')
 export function markConversationRead(id: Id) {
   const c = get().conversations[id];
   if (c && c.unread) patchConversation(id, { unread: 0 });
+}
+
+/* ------------------------------------------------------------ image consent */
+
+/**
+ * Images in private conversations need the recipient's separate consent per person.
+ * Received images are always shown covered first. In the demo, all images are fictional
+ * files shipped with the app; nothing is uploaded.
+ */
+export function respondImageOffer(id: Id, allow: boolean) {
+  const c = get().conversations[id];
+  if (!c) return;
+  patchConversation(id, { imageOffer: false, imagesAllowed: allow });
+  if (allow) {
+    toast('Bilder von dieser Person erlaubt. Sie werden zuerst verdeckt angezeigt.', 'positive');
+    engineHooks.onImagesAllowed(id);
+  } else toast('Abgelehnt. Diese Person kann dir keine Bilder senden.');
+}
+
+export function setImagesAllowed(id: Id, allow: boolean) {
+  const c = get().conversations[id];
+  if (!c) return;
+  patchConversation(id, { imagesAllowed: allow, imageOffer: false });
+  toast(allow ? 'Bilder von dieser Person erlaubt' : 'Bilder von dieser Person nicht mehr erlaubt', allow ? 'positive' : 'neutral');
+}
+
+export function askImageConsent(id: Id) {
+  const c = get().conversations[id];
+  if (!c || c.state !== 'accepted' || c.peerAllowsImages || c.imageConsentAsked) return;
+  patchConversation(id, { imageConsentAsked: true });
+  toast('Anfrage gesendet: Die Person entscheidet, ob sie Bilder von dir möchte.', 'positive');
+  engineHooks.onImageConsentAsked(id);
 }

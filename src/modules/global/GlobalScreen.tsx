@@ -1,18 +1,17 @@
 import { useEffect, useMemo } from 'react';
 import { BookOpen, CalendarDays, FlaskConical, Gauge, Shield } from 'lucide-react';
-import { SCENARIOS, bandOf, permit, roomById, slowModeFor, useApp } from '../../state/store';
+import { SCENARIOS, permit, roomById, slowModeFor, useApp } from '../../state/store';
 import { navigate } from '../../app/router';
 import { ui } from '../../state/ui';
 import { engine } from '../../adapters/demo/engine';
-import { EVENTS, eventStart, globalRoomId } from '../../adapters/demo/seed';
+import { EVENTS, GLOBAL_ROOM_ID, eventStart } from '../../adapters/demo/seed';
 import { FLAGS } from '../../app/flags';
 import { Avatar, IconButton, PresenceLabel, RankMark } from '../../design/components/primitives';
 import { ChatView } from './ChatView';
 import { RoomEmblem, Subline } from './parts';
 
 export function GlobalScreen() {
-  const band = useApp(bandOf);
-  const gid = globalRoomId(band);
+  const gid = GLOBAL_ROOM_ID;
   const room = roomById(gid)!;
   const scenario = useApp((s) => s.demo.scenario);
   const slow = useApp((s) => slowModeFor(gid, s));
@@ -33,15 +32,15 @@ export function GlobalScreen() {
       <ChatView
         channelId={gid}
         kind="room"
-        title={band === 'youth' ? 'Global · 14–17' : 'Global'}
+        title="Global"
         hero={{
-          title: band === 'youth' ? 'Global Chat · 14–17' : 'Global Chat',
+          title: 'Global Chat',
           subline: <Subline channelId={gid} presence={SCENARIOS[scenario].presence + 1} lead="Demo" simulated={false} />,
         }}
         menu={menu}
         subtitle={<Subline channelId={gid} presence={SCENARIOS[scenario].presence + 1} />}
         emblem={<RoomEmblem room={room} size={38} />}
-        placeholder={band === 'youth' ? 'Nachricht schreiben … (moderiert)' : 'Nachricht schreiben …'}
+        placeholder="Nachricht schreiben …"
         maxLength={room.policy.maxLength}
         slowModeSeconds={slow}
         actions={
@@ -63,7 +62,6 @@ function ContextPanel({ channelId }: { channelId: string }) {
   const channel = useApp((s) => s.channels[channelId]);
   const profiles = useApp((s) => s.profiles);
   const blocked = useApp((s) => s.blocked);
-  const band = useApp(bandOf);
   const reminders = useApp((s) => s.reminders);
   const active = useMemo(() => {
     if (!channel) return [];
@@ -74,11 +72,11 @@ function ContextPanel({ channelId }: { channelId: string }) {
       if (!id || seen.has(id) || id === 'system' || blocked.includes(id)) continue;
       seen.add(id);
       const p = profiles[id];
-      if (p && p.band === band && p.presence !== 'invisible') out.push(p);
+      if (p && p.presence !== 'invisible') out.push(p);
     }
     return out;
-  }, [channel, profiles, blocked, band]);
-  const events = EVENTS.filter((e) => e.band === band).slice(0, 3);
+  }, [channel, profiles, blocked]);
+  const events = EVENTS.slice(0, 3);
 
   return (
     <aside className="context" aria-label="Kontext">

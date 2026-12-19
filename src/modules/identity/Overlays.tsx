@@ -5,7 +5,6 @@ import { REPORT_CATEGORIES } from '../../domain/types';
 import { RANK_META } from '../../domain/reputation';
 import {
   SCENARIOS,
-  bandOf,
   report,
   requestContact,
   roomById,
@@ -17,7 +16,7 @@ import {
 } from '../../state/store';
 import { ui, useUi } from '../../state/ui';
 import { navigate } from '../../app/router';
-import { EVENTS, eventStart, globalRoomId } from '../../adapters/demo/seed';
+import { EVENTS, GLOBAL_ROOM_ID, eventStart } from '../../adapters/demo/seed';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, DemoTag, PresenceLabel, RankMark, TeamBadge, TitleTag } from '../../design/components/primitives';
 import { INTEREST_LABEL } from './labels';
@@ -52,16 +51,14 @@ function ProfileSheet() {
     setAsking(false);
     setNote('');
   };
-  // Age-band isolation: profiles of another band are never shown.
-  if (!profile || !persona || profile.band !== persona.band) {
+  if (!profile || !persona) {
     return (
       <Sheet open onClose={close} title="Profil nicht verfügbar" size="sm">
-        <p className="hint">Dieses Profil ist in deinem Bereich nicht sichtbar.</p>
+        <p className="hint">Dieses Profil ist nicht sichtbar.</p>
       </Sheet>
     );
   }
   const self = profile.id === persona.id;
-  const adult = persona.band === 'adult';
   return (
     <Sheet open onClose={close} title={<span className="sr-only">Profil von {profile.nick}</span>} size="sm" className="profile-sheet">
       <div className="profile-card">
@@ -85,12 +82,12 @@ function ProfileSheet() {
           </div>
         )}
         {profile.rank && <p className="profile-card__rank-note">{RANK_META[profile.rank].description}</p>}
-        <DemoTag>Fiktives Demo-Profil</DemoTag>
+        <DemoTag>{profile.portrait ? 'Fiktive Demo-Person · KI-generiertes Bild' : 'Fiktives Demo-Profil'}</DemoTag>
       </div>
 
       {!self && (
         <div className="profile-actions">
-          {adult && !blocked && (
+          {!blocked && (
             <>
               {conv ? (
                 <Button
@@ -135,7 +132,6 @@ function ProfileSheet() {
               )}
             </>
           )}
-          {!adult && <p className="hint">Private Nachrichten sind im Jugendbereich deaktiviert.</p>}
           <div className="profile-actions__row">
             <Button variant="ghost" icon={<VolumeX size={16} />} onClick={() => toggleMute(profile.id)}>
               {muted ? 'Stumm aufheben' : 'Stummschalten'}
@@ -278,7 +274,6 @@ function LinkDialog() {
 
 function RulesSheet() {
   const open = useUi((s) => s.rules);
-  const band = useApp(bandOf);
   return (
     <Sheet open={open} onClose={() => ui.setRules(false)} title="Community-Regeln" subtitle="Kurz, klar und für alle gleich.">
       <ol className="rules">
@@ -300,11 +295,12 @@ function RulesSheet() {
         <li>
           <strong>Melden hilft.</strong> Melden und Blockieren gehen immer – auch gleichzeitig.
         </li>
-        {band === 'youth' && (
-          <li>
-            <strong>Für 14- bis 17-Jährige:</strong> Triff dich nicht mit Unbekannten und gib keine Kontaktdaten weiter. Wenn dir etwas komisch vorkommt, melde es und sprich mit einer Vertrauensperson.
-          </li>
-        )}
+        <li>
+          <strong>Nur für Erwachsene.</strong> ONYVIQ ist ausschließlich ab 18 Jahren. Wenn du vermutest, dass jemand minderjährig ist, melde es. Das Team prüft den Hinweis.
+        </li>
+        <li>
+          <strong>Bilder nur mit Zustimmung.</strong> Privat kann ein Bild erst gesendet werden, wenn die andere Person zugestimmt hat. Es wird zuerst verdeckt angezeigt.
+        </li>
       </ol>
       <p className="hint">Demo-Fassung. Verbindliche Regeln, Impressum und Datenschutzerklärung folgen vor einem echten Betrieb.</p>
     </Sheet>
@@ -317,13 +313,12 @@ const timeFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'long', hour: '2-dig
 
 function PulseSheet() {
   const open = useUi((s) => s.pulse);
-  const band = useApp(bandOf);
   const favorites = useApp((s) => s.favoritesRooms);
   const scenario = useApp((s) => s.demo.scenario);
   const reminders = useApp((s) => s.reminders);
-  const gid = globalRoomId(band);
-  const favRooms = favorites.map((id) => roomById(id)).filter((r) => r && r.policy.band === band && r.status === 'active');
-  const events = EVENTS.filter((e) => e.band === band);
+  const gid = GLOBAL_ROOM_ID;
+  const favRooms = favorites.map((id) => roomById(id)).filter((r) => r && r.status === 'active');
+  const events = EVENTS;
   return (
     <Sheet open={open} onClose={() => ui.setPulse(false)} title="Pulse" subtitle="Kompakter Überblick. Alle Werte sind simuliert.">
       <h3 className="field-label">Aktivität</h3>

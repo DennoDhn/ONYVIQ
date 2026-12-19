@@ -1,4 +1,4 @@
-import type { AgeBand, Id, PermissionGrant, Role, Scope } from './types';
+import type { Id, PermissionGrant, Role, Scope } from './types';
 
 /**
  * Action/resource permissions. Default deny.
@@ -94,23 +94,30 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 /** Permissions withheld from a grant on probation. */
 const PROBATION_DENY: Permission[] = ['user.suspend', 'role.assign', 'room.close', 'article.publish', 'flags.manage'];
 
-/** Roles that require an adult, verified account. Youth accounts never hold privileged roles. */
+/**
+ * Roles beyond member. They require a separate role check (identity and suitability of
+ * moderators, editors, journalists, event organisers, venue operators), distinct from sign-up.
+ */
 export const PRIVILEGED_ROLES: Role[] = Object.keys(ROLE_PERMISSIONS).filter((r) => r !== 'member') as Role[];
 
 export interface Actor {
   id: Id;
-  band: AgeBand;
-  verified: boolean;
+  /** Separate role check passed. Never derived from rank, title or activity. */
+  roleChecked: boolean;
   grants: PermissionGrant[];
   suspended?: boolean;
+  /** Restricted while a moderation case (e.g. suspected minor) is open: read-only. */
+  restricted?: boolean;
 }
 
 export interface Resource {
-  band: AgeBand;
   /** Scope of the object (room id, case id ...). */
   scope?: Scope;
   ownerId?: Id;
 }
+
+/** Permissions a restricted account keeps (reading is not a permission). */
+const RESTRICTED_ALLOW: Permission[] = ['report.create'];
 
 export interface Decision {
   allowed: boolean;
@@ -127,11 +134,11 @@ function scopeCovers(grant: Scope, target: Scope | undefined): boolean {
 
 /**
  * Decide whether an actor may perform a permission on a resource.
- * Order: suspension → age band isolation → ownership rules → grants (scope, probation, privilege rules).
+ * Order: suspension → restriction → ownership rules → grants (scope, probation, role check).
  */
-export function decide(actor: Actor, permission: Permission, resource: Resource): Decision {
+export function decide(actor: Actor, permission: Permission, resource: Resource = {}): Decision {
   if (actor.suspended) return { allowed: false, reason: 'Account gesperrt' };
-  if (actor.band !== resource.band) return { allowed: false, reason: 'Anderer Altersbereich' };
+  if (actor.restricted && !RESTRICTED_ALLOW.includes(permission)) return { allowed: false, reason: 'Konto vorübergehend eingeschränkt (Prüfung läuft)' };
 
   const ownOnly = permission.endsWith('.own');
   if (ownOnly && resource.ownerId !== actor.id) return { allowed: false, reason: 'Nur eigene Inhalte' };
@@ -140,10 +147,8 @@ export function decide(actor: Actor, permission: Permission, resource: Resource)
   const grants = [memberGrant, ...actor.grants];
 
   for (const grant of grants) {
-    if (grant.role !== 'member') {
-      // Privileged roles only for verified adults.
-      if (actor.band !== 'adult' || !actor.verified) continue;
-    }
+    // Special roles only after the separate role check.
+    if (grant.role !== 'member' && !actor.roleChecked) continue;
     const perms = ROLE_PERMISSIONS[grant.role];
     if (!perms.includes(permission)) continue;
     if (grant.probation && PROBATION_DENY.includes(permission)) continue;
@@ -153,15 +158,18 @@ export function decide(actor: Actor, permission: Permission, resource: Resource)
   return { allowed: false, reason: 'Keine Berechtigung' };
 }
 
-export function can(actor: Actor, permission: Permission, resource: Resource): boolean {
+export function can(actor: Actor, permission: Permission, resource: Resource = {}): boolean {
   return decide(actor, permission, resource).allowed;
 }
 
-/** A role can never be assigned by the same person who receives it, nor by someone lacking role.assign. */
-export function canAssignRole(assigner: Actor, targetId: Id, role: Role, targetBand: AgeBand): Decision {
+/**
+ * A role can never be assigned by the same person who receives it, nor by someone lacking role.assign.
+ * Special roles additionally require the target's separate role check.
+ */
+export function canAssignRole(assigner: Actor, targetId: Id, role: Role, targetRoleChecked: boolean): Decision {
   if (assigner.id === targetId) return { allowed: false, reason: 'Keine Eigenzuweisung' };
-  if (role !== 'member' && targetBand !== 'adult') return { allowed: false, reason: 'Privilegierte Rollen nur für geprüfte Erwachsene' };
-  return decide(assigner, 'role.assign', { band: targetBand, scope: { kind: 'global' } });
+  if (role !== 'member' && !targetRoleChecked) return { allowed: false, reason: 'Besondere Rollen erst nach gesonderter Rollenprüfung' };
+  return decide(assigner, 'role.assign', { scope: { kind: 'global' } });
 }
 
 export function rolesOf(actor: Actor): Role[] {

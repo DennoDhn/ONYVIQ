@@ -1,4 +1,5 @@
-import { forwardRef, memo, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, memo, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { portraitFor } from '../eclipse/onyviq/portraits';
 import type { PresenceState, PublicProfile, Rank, TitleId } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 
@@ -64,7 +65,7 @@ export function initials(nick: string): string {
   return [...clean].slice(0, 2).join('').toUpperCase() || '·';
 }
 
-type AvatarProfile = Pick<PublicProfile, 'nick' | 'hue'> & Partial<Pick<PublicProfile, 'cosmetics' | 'rank'>>;
+type AvatarProfile = Pick<PublicProfile, 'nick' | 'hue'> & Partial<Pick<PublicProfile, 'cosmetics' | 'rank' | 'portrait'>>;
 
 /**
  * Facet avatar: an octagonal cut stone. The frame is the rank's material (cosmetic only);
@@ -89,15 +90,38 @@ export const Avatar = memo(function Avatar({
   const rank = plain ? undefined : profile?.rank;
   const frame = plain ? 'none' : rank ? `rank-${rank}` : (profile?.cosmetics?.frame ?? 'none');
   const ring = size >= 56 ? 3 : size >= 36 ? 2 : 1.5;
+  // Portrait (fictional demo persona only): replaces the inner face, never the ring or dot.
+  // A failed file falls back to the monogram; the failure is remembered per portrait id.
+  const [failed, setFailed] = useState<string | null>(null);
+  const portraitId = profile?.portrait;
+  const pic = portraitId && failed !== portraitId ? portraitFor(portraitId, size) : undefined;
+  const face = size - ring * 2;
   return (
     <span
-      className={`avatar avatar--${frame} ${live ? 'avatar--live' : ''}`}
+      className={`avatar avatar--${frame} ${live ? 'avatar--live' : ''} ${pic ? 'avatar--portrait' : ''}`}
+      data-tone={Math.floor(hue / 45) % 8}
       style={{ width: size, height: size, ['--hue' as string]: hue, ['--ring' as string]: `${ring}px`, fontSize: Math.round(size * 0.34) }}
       aria-hidden="true"
     >
       <span className="avatar__frame">
         <span className="avatar__face">
-          <span className="avatar__mono">{initials(nick)}</span>
+          {pic ? (
+            <img
+              className="ov-portrait"
+              src={pic.src}
+              srcSet={pic.srcSet}
+              sizes={`${face}px`}
+              width={face}
+              height={face}
+              alt=""
+              decoding="async"
+              loading="lazy"
+              draggable={false}
+              onError={() => setFailed(portraitId!)}
+            />
+          ) : (
+            <span className="avatar__mono">{initials(nick)}</span>
+          )}
         </span>
       </span>
       {rank === 'legacy' && size >= 28 && <span className="avatar__spark" />}
@@ -236,10 +260,10 @@ const TEAM_GLYPH: Record<TeamKind, ReactNode> = {
   team: <path d="M10 4.2v3.6L7.8 10H4.2L2 7.8V4.2L4.2 2h3.6M5 5h2v2H5z" fill="none" stroke="currentColor" strokeWidth="1.5" />,
 };
 
-/** Official role plate: engraved, neutral, uppercase. Derived from verified grants, never user-selectable. */
+/** Official role plate: engraved, neutral, uppercase. Derived from role grants after the separate role check, never user-selectable. */
 export function TeamBadge({ kind }: { kind: TeamKind }) {
   return (
-    <span className={`team-badge team-badge--${kind}`} title={`Verifizierte Funktion: ${TEAM_LABEL[kind]}`}>
+    <span className={`team-badge team-badge--${kind}`} title={`Offizielle Funktion (gesondert geprüft): ${TEAM_LABEL[kind]}`}>
       <svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true">
         {TEAM_GLYPH[kind]}
       </svg>

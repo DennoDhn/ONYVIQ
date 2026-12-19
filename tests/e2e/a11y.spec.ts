@@ -21,13 +21,23 @@ for (const path of ['global', 'rooms', 'private', 'profile']) {
   });
 }
 
-test('light theme (Arctic Platinum) passes contrast on global', async ({ page }) => {
-  await startAs(page, 'Amaro');
-  await page.goto('./#/profile');
-  await page.getByRole('radio', { name: /Arctic Platinum/ }).or(page.getByRole('button', { name: /Arctic Platinum/ })).first().click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'arctic-platinum');
-  await page.goto('./#/global');
-  await page.waitForTimeout(500);
+for (const theme of ['Saphir', 'Platin']) {
+  test(`theme ${theme} passes contrast on global and private`, async ({ page }) => {
+    await startAs(page, 'Amaro');
+    await page.goto('./#/profile');
+    await page.getByRole('radio', { name: new RegExp(`^${theme}`) }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+    for (const path of ['global', 'private/conv-7']) {
+      await page.goto(`./#/${path}`);
+      await page.waitForTimeout(500);
+      expect(await seriousViolations(page)).toEqual([]);
+    }
+  });
+}
+
+test('registration form has no serious axe violations', async ({ page }) => {
+  await page.goto('./#/welcome');
+  await page.getByRole('button', { name: /Registrierung ausprobieren/ }).click();
   expect(await seriousViolations(page)).toEqual([]);
 });
 

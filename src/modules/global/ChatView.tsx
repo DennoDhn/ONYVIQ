@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, Filter, MoreHorizontal, Search } from 'lucide-react';
 import type { Id, Interest, Message, MessageImage } from '../../domain/types';
-import { ADULT_INTERESTS, YOUTH_INTERESTS } from '../../domain/types';
+import { INTERESTS } from '../../domain/types';
 import { LIMITS } from '../../domain/text';
 import {
-  bandOf,
+  SCENARIOS,
   deleteMessage,
   editMessage,
   retryMessage,
@@ -20,7 +20,7 @@ import { ui } from '../../state/ui';
 import { engine } from '../../adapters/demo/engine';
 import { IconButton } from '../../design/components/primitives';
 import { Sheet } from '../../design/components/Sheet';
-import { LogoMark } from '../../design/Logo';
+import { LitLogoMark } from '../../design/Logo';
 import { EclipseHeader, EclipseSegmented, EclipseWordmark } from '../../design/eclipse/Eclipse';
 import { MessageList, type MessageListHandle } from './MessageList';
 import { Composer } from './Composer';
@@ -37,6 +37,9 @@ interface Props {
   subtitle: ReactNode;
   emblem: ReactNode;
   onBack?: () => void;
+  /** Makes the compact header's title a button (e.g. room info, peer profile). */
+  onTitle?: () => void;
+  titleLabel?: string;
   actions?: ReactNode;
   maxLength?: number;
   slowModeSeconds?: number;
@@ -61,10 +64,12 @@ export function ChatView(p: Props) {
   const blockedList = useApp((s) => s.blocked);
   const mutedList = useApp((s) => s.muted);
   const prefs = useApp((s) => s.prefs);
+  // The explicit "Anhalten" control only appears when the stream is genuinely fast; scrolling
+  // up always pauses on its own, and at calm rates the control would only cover text.
+  const fast = useApp((s) => Date.now() < s.demo.burstUntil || (s.demo.rateOverride ?? SCENARIOS[s.demo.scenario].rate) >= 1);
   const saved = useApp((s) => s.saved);
   const offline = useApp((s) => s.demo.offline);
   const me = useMe();
-  const band = useApp(bandOf);
   const [filter, setFilterState] = useState<ChatFilter>(() => filters.get(p.channelId) ?? EMPTY_FILTER);
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -120,10 +125,10 @@ export function ChatView(p: Props) {
       if (seen.has(id) || id === meId || id === 'system' || blocked.has(id)) continue;
       seen.add(id);
       const prof = profiles[id];
-      if (prof && prof.band === band) out.push(prof);
+      if (prof) out.push(prof);
     }
     return out;
-  }, [all, profiles, meId, blocked, band]);
+  }, [all, profiles, meId, blocked]);
 
   const onRendered = useCallback((n: number) => engine.reportRendered(n), []);
 
@@ -144,7 +149,7 @@ export function ChatView(p: Props) {
           if (a.userId !== 'system') ui.openProfile(a.userId);
           break;
         case 'mention': {
-          const target = Object.values(useApp.getState().profiles).find((x) => x.nick.toLowerCase() === a.nick.toLowerCase() && x.band === bandOf());
+          const target = Object.values(useApp.getState().profiles).find((x) => x.nick.toLowerCase() === a.nick.toLowerCase());
           if (target) ui.openProfile(target.id);
           break;
         }
@@ -169,19 +174,12 @@ export function ChatView(p: Props) {
   };
 
   const fc = filterCount(filter);
-  const interests: Interest[] = band === 'adult' ? ADULT_INTERESTS : YOUTH_INTERESTS;
-  const quickOptions: { value: Quick; label: string }[] =
-    band === 'adult'
-      ? [
-          { value: 'all', label: 'Alle' },
-          { value: 'friends', label: 'Freunde' },
-          { value: 'flirt', label: 'Flirt' },
-        ]
-      : [
-          { value: 'all', label: 'Alle' },
-          { value: 'talk', label: 'Reden' },
-          { value: 'friends', label: 'Freunde' },
-        ];
+  const interests: Interest[] = INTERESTS;
+  const quickOptions: { value: Quick; label: string }[] = [
+    { value: 'all', label: 'Alle' },
+    { value: 'friends', label: 'Freunde' },
+    { value: 'flirt', label: 'Flirt' },
+  ];
   const onlyInterests = !filter.personal && filter.people.length === 0;
   const quick: Quick | null = !onlyInterests ? null : filter.interests.length === 0 ? 'all' : filter.interests.length === 1 && quickOptions.some((o) => o.value === filter.interests[0]) ? filter.interests[0]! : null;
   // The quick filter alone needs no extra bar: the plate already says what is shown.
@@ -197,7 +195,7 @@ export function ChatView(p: Props) {
           top={
             <>
               <span className="ec-brand fx-sparkle">
-                <LogoMark size={64} />
+                <LitLogoMark size={64} display={44} />
                 <EclipseWordmark />
               </span>
               <div className="chat-head__actions">
@@ -219,13 +217,21 @@ export function ChatView(p: Props) {
         </EclipseHeader>
       ) : (
         <EclipseHeader
-          className="chat-head"
+          className={`chat-head chat-head--${p.kind}`}
           top={
             <>
               {p.onBack && <IconButton label="Zurück" icon={<ChevronLeft size={22} />} onClick={p.onBack} className="chat-head__back" />}
               <div className="chat-head__emblem">{p.emblem}</div>
               <div className="chat-head__titles">
-                <h1 className="chat-head__title truncate">{p.title}</h1>
+                <h1 className="chat-head__title">
+                  {p.onTitle ? (
+                    <button className="chat-head__title-btn" onClick={p.onTitle} aria-label={p.titleLabel}>
+                      {p.title}
+                    </button>
+                  ) : (
+                    <span className="chat-head__title-text">{p.title}</span>
+                  )}
+                </h1>
                 <div className="chat-head__sub">{p.subtitle}</div>
               </div>
               <div className="chat-head__actions">
@@ -272,12 +278,12 @@ export function ChatView(p: Props) {
         onLoadOlder={() => engine.loadOlder(p.channelId)}
         onAction={onAction}
         reduceCosmetics={prefs.reduceOthersCosmetics}
-        allowLinks={band === 'adult'}
+        allowLinks
         animate={prefs.motion !== 'reduced'}
         emptyLabel={p.emptyLabel ?? (fc ? 'Keine Nachrichten passen zu deinem Filter.' : 'Noch keine Nachrichten. Schreib die erste!')}
         onRendered={onRendered}
         handleRef={listRef}
-        readingControl={p.kind === 'room'}
+        readingControl={p.kind === 'room' && fast}
       />
 
       {p.footer ?? (

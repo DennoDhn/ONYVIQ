@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { FlaskConical, Globe2, Layers, MessageCircle, Shield, UserRound } from 'lucide-react';
+import { FlaskConical, Globe2, Layers, MessageCircle, Radio, Shield, UserRound } from 'lucide-react';
 import { navigate, useRoute } from './router';
 import { FLAGS } from './flags';
 import { platform, useInstall } from './pwa';
@@ -8,7 +8,7 @@ import { ui, useUi } from '../state/ui';
 import { Brand } from '../design/Logo';
 import { EclipseMaterial, EclipseNavEdge } from '../design/eclipse/Eclipse';
 import { installFx } from '../design/eclipse/fx';
-import { Avatar, Button } from '../design/components/primitives';
+import { Avatar, Button, EmptyState } from '../design/components/primitives';
 import { Sheet } from '../design/components/Sheet';
 import { Toasts } from '../design/components/Toasts';
 import { GlobalScreen } from '../modules/global/GlobalScreen';
@@ -35,6 +35,7 @@ function useApplyPreferences() {
     else root.dataset.theme = prefs.theme;
     root.dataset.motion = prefs.motion;
     root.dataset.fx = prefs.fx;
+    root.dataset.ovMetal = prefs.theme === 'obsidian' ? 'champagne' : 'platinum';
     root.dataset.density = prefs.density;
     root.style.setProperty('--font-scale', String(prefs.fontScale));
     const bg = getComputedStyle(root).getPropertyValue('--surface-1').trim();
@@ -57,12 +58,15 @@ function usePrivateBadge() {
   }, [conversations, meId, blocked]);
 }
 
-const NAV = [
-  { id: 'global', label: 'Global', icon: Globe2, path: '/global' },
-  { id: 'rooms', label: 'Räume', icon: Layers, path: '/rooms' },
-  { id: 'private', label: 'Privat', icon: MessageCircle, path: '/private' },
-  { id: 'profile', label: 'Profil', icon: UserRound, path: '/profile' },
+/** Main navigation: Global · Signal · Räume · Privat · Profil. Signal stays hidden until its flag is on. */
+const NAV_ALL = [
+  { id: 'global', label: 'Global', icon: Globe2, path: '/global', on: true },
+  { id: 'signal', label: 'Signal', icon: Radio, path: '/signal', on: FLAGS.signal },
+  { id: 'rooms', label: 'Räume', icon: Layers, path: '/rooms', on: FLAGS.rooms },
+  { id: 'private', label: 'Privat', icon: MessageCircle, path: '/private', on: FLAGS.private },
+  { id: 'profile', label: 'Profil', icon: UserRound, path: '/profile', on: true },
 ] as const;
+const NAV = NAV_ALL.filter((n) => n.on);
 
 export function App() {
   useApplyPreferences();
@@ -113,11 +117,23 @@ function Shell() {
     case 'council':
       screen = <CouncilScreen tab={detail} />;
       break;
+    case 'signal':
+      // Prepared slot only: no feed in v0.5. With the flag off the route shows Global.
+      screen = FLAGS.signal ? (
+        <div className="screen screen--page">
+          <div className="page">
+            <EmptyState title="ONYVIQ Signal">In Vorbereitung. Beispiele werden ausdrücklich als fiktiv gekennzeichnet und nicht indexiert.</EmptyState>
+          </div>
+        </div>
+      ) : (
+        <GlobalScreen />
+      );
+      break;
     default:
       screen = <GlobalScreen />;
   }
   const nested = (section === 'rooms' || section === 'private') && !!detail;
-  const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section);
+  const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section) && !(section === 'signal' && FLAGS.signal);
   const navIndex = Math.max(
     0,
     NAV.findIndex((n) => section === n.id || (n.id === 'profile' && section === 'council')),
@@ -176,7 +192,7 @@ function Shell() {
           {screen}
         </main>
       </div>
-      <nav className="tabbar" aria-label="Hauptnavigation" style={{ ['--i' as string]: navIndex }}>
+      <nav className="tabbar" aria-label="Hauptnavigation" style={{ ['--i' as string]: navIndex, ['--nav-n' as string]: NAV.length }}>
         <EclipseMaterial kind="titanium" angle={-20} />
         <EclipseNavEdge />
         <span className="tabbar__glow" aria-hidden="true" />

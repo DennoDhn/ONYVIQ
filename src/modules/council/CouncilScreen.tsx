@@ -4,10 +4,10 @@ import type { AuditEvent, ModerationActionKind, ModerationCase, Role } from '../
 import { REPORT_CATEGORIES } from '../../domain/types';
 import { CASE_STATUS_LABEL } from '../../domain/stateMachines';
 import { PERMISSION_LABEL, ROLE_PERMISSIONS, decide, type Permission } from '../../domain/permissions';
-import { ACTION_LABEL, SCENARIOS, actorOf, audit, bandOf, caseTransition, permit, resolveCase, setRoomSlowMode, slowModeFor, useApp, usePersona } from '../../state/store';
+import { ACTION_LABEL, SCENARIOS, actorOf, audit, caseTransition, permit, resolveCase, setRoomSlowMode, slowModeFor, useApp, usePersona } from '../../state/store';
 import { navigate } from '../../app/router';
 import { FLAGS } from '../../app/flags';
-import { globalRoomId } from '../../adapters/demo/seed';
+import { GLOBAL_ROOM_ID } from '../../adapters/demo/seed';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, DemoTag, EmptyState, Segmented } from '../../design/components/primitives';
 
@@ -67,10 +67,9 @@ const PRIORITY_LABEL = { low: 'Niedrig', normal: 'Normal', high: 'Hoch', critica
 
 function Cases() {
   const cases = useApp((s) => s.cases);
-  const band = useApp(bandOf);
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<'open' | 'all'>('open');
-  const list = cases.filter((c) => c.band === band && (filter === 'all' || c.status !== 'resolved'));
+  const list = cases.filter((c) => filter === 'all' || c.status !== 'resolved');
   const current = cases.find((c) => c.id === open) ?? null;
   return (
     <>
@@ -320,7 +319,8 @@ function Rights() {
     { label: 'Raum „Der Stammtisch“ bearbeiten (eigener Scope)', run: () => permit('room.update.own', { scope: { kind: 'room', id: 'r-stammtisch' }, ownerId: actor?.id }) },
     { label: 'Fremden Raum „Motor Lounge“ bearbeiten', run: () => permit('room.update', { scope: { kind: 'room', id: 'r-motor' } }) },
     { label: 'Account sperren', run: () => permit('user.suspend', { scope: { kind: 'case', id: 'probe' } }) },
-    { label: 'Zugriff auf Jugendbereich-Fall (anderer Altersbereich)', run: () => (actor ? decide(actor, 'report.read', { band: actor.band === 'adult' ? 'youth' : 'adult', scope: { kind: 'case' } }) : { allowed: false, reason: '—' }) },
+    { label: 'Besondere Rolle ohne gesonderte Rollenprüfung nutzen', run: () => (actor ? decide({ ...actor, roleChecked: false }, 'report.read', { scope: { kind: 'case' } }) : { allowed: false, reason: '—' }) },
+    { label: 'Eingeschränktes Konto: Nachricht senden', run: () => (actor ? decide({ ...actor, restricted: true }, 'message.send') : { allowed: false, reason: '—' }) },
   ];
   return (
     <>
@@ -385,8 +385,7 @@ function Rights() {
 /* --------------------------------------------------------------------- ops */
 
 function Ops() {
-  const band = useApp(bandOf);
-  const gid = globalRoomId(band);
+  const gid = GLOBAL_ROOM_ID;
   const slow = useApp((s) => slowModeFor(gid, s));
   const demo = useApp((s) => s.demo);
   const cases = useApp((s) => s.cases);

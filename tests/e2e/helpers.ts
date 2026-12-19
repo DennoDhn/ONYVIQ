@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-export type PersonaName = 'Amaro' | 'Selin.Nord' | 'Edda' | 'Jonte';
+export type PersonaName = 'Amaro' | 'Selin.Nord' | 'Edda';
 
 /** Fresh start: clears demo storage, opens the welcome screen and starts as a demo persona. */
 export async function startAs(page: Page, persona: PersonaName) {

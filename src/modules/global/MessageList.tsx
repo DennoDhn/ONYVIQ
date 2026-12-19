@@ -217,7 +217,9 @@ export function MessageList(p: Props) {
       if (nextEnd - startIdx > MAX_RENDER) setStartId(list[nextEnd - MAX_RENDER]!.id);
     }
     if (sc.scrollTop < 240) {
-      if (follow) freeze();
+      // A short conversation can be at its bottom and near its top at once: only a reader
+      // who actually left the bottom freezes the live window (else new arrivals vanish).
+      if (follow && dist > LEAVE_EPS) freeze();
       if (startIdx > 0) {
         const nextStart = Math.max(0, startIdx - STEP);
         setStartId(list[nextStart]!.id);
@@ -316,6 +318,7 @@ export function MessageList(p: Props) {
         mentionsMe={!own && (m.mentions.includes(p.meId) || m.replyTo?.authorId === p.meId)}
         replyAuthorNick={replyAuthorNick}
         replyState={replyState}
+        replyInline={replyState === 'ok' && prev?.id === m.replyTo?.messageId}
         highlighted={highlight === m.id}
         animate={animateBatch && freshCount <= 3 && !seen.current.has(m.id)}
         reduceCosmetics={p.reduceCosmetics}

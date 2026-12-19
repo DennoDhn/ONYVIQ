@@ -44,11 +44,19 @@ export default defineConfig({
       },
       workbox: {
         cacheId: 'onyviq-shell',
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        // Small chat portraits (96 px, ~2.4 KB each) are precached so avatars survive an offline
+        // reload; larger portrait sizes are cached on first view only (no preloading of big files).
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}', 'assets/p[0-9][0-9]-96-*.webp'],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         // No runtime caching of API responses: there is no API in the demo.
-        runtimeCaching: [],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/p\d\d-(192|300)-[\w-]+\.webp$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'onyviq-portraits', expiration: { maxEntries: 40 } },
+          },
+        ],
       },
     }),
   ],

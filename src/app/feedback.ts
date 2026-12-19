@@ -1,5 +1,5 @@
-import { bandOf, useApp } from '../state/store';
-import { globalRoomId } from '../adapters/demo/seed';
+import { useApp } from '../state/store';
+import { GLOBAL_ROOM_ID } from '../adapters/demo/seed';
 
 /**
  * Optional, quiet feedback for mentions: a short original chime (synthesised, no asset)
@@ -37,7 +37,7 @@ export function initFeedback() {
   let lastChannel = '';
   useApp.subscribe((s) => {
     if (!s.personaId) return;
-    const gid = globalRoomId(bandOf(s));
+    const gid = GLOBAL_ROOM_ID;
     const ch = s.channels[gid];
     if (!ch) return;
     if (gid !== lastChannel) {

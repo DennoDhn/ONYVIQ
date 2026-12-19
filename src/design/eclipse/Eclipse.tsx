@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { fxLevel, reducedMotion } from './fx';
 
 /*
  * ECLIPSE geometry & lighting system (v0.4 "Ultra").
@@ -12,7 +13,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
  * Every curve lives in a space 400 units wide and as tall as the element in real pixels,
  * so curves stretch horizontally only and strokes keep hairline widths
  * (non-scaling-stroke). Each optical layer is its own element with its own class, so it
- * can be tuned or switched per effect level (data-fx = eco | signature | ultra):
+ * can be tuned per effect level (data-fx = calm | vivid; materials stay identical, only motion differs):
  *
  *   ec-l-band     back material – darker titanium between sweep and panel edge
  *   ec-l-brush    fine brushing that follows the curve inside the band
@@ -67,17 +68,62 @@ export function navGeometry(dip: number) {
 
 export function useHeight<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const [h, setH] = useState(0);
+  const [size, setSize] = useState({ h: 0, w: 0 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const update = () => setH(Math.round(el.getBoundingClientRect().height));
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      const next = { h: Math.round(r.height), w: Math.round(r.width) };
+      setSize((cur) => (cur.h === next.h && cur.w === next.w ? cur : next));
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return [ref, h] as const;
+  return [ref, size.h, size.w] as const;
+}
+
+/**
+ * Angle (degrees, screen space) of the header edge's tangent at the eclipse point. The edge
+ * lives in a 400-unit wide space that is stretched horizontally only, so the on-screen slope
+ * depends on the real width. Samples the cubic segment that carries the eclipse point.
+ */
+export function eclipseTangent(width: number, drop: number): number {
+  const k = drop / 104;
+  // segment: (214, 5) → (262, 13) → (306, 28) → (348, 48) in (x units, y in drop units)
+  const P = [
+    [214, 5],
+    [262, 13],
+    [306, 28],
+    [348, 48],
+  ] as const;
+  const at = (t: number, i: 0 | 1) => {
+    const u = 1 - t;
+    return u * u * u * P[0][i] + 3 * u * u * t * P[1][i] + 3 * u * t * t * P[2][i] + t * t * t * P[3][i];
+  };
+  // find t where x ≈ 236 (eclipse point), then take the derivative there
+  let t = 0;
+  for (let i = 0; i < 40 && at(t, 0) < 236; i++) t += 0.005;
+  const d = (i: 0 | 1) => (at(Math.min(1, t + 0.01), i) - at(Math.max(0, t - 0.01), i)) / 0.02;
+  const dx = d(0) * (width / 400);
+  const dy = d(1) * k;
+  return (Math.atan2(dy, dx) * 180) / Math.PI;
+}
+
+/** Lebendig: one short glitter at the header, only the first time a session opens the chat. */
+let dustShown = false;
+function useFirstOpenDust(): boolean {
+  const [on] = useState(() => {
+    if (dustShown || typeof document === 'undefined') return false;
+    const root = document.documentElement;
+    const reduced = root.dataset.motion === 'reduced' || (root.dataset.motion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (root.dataset.fx !== 'vivid' || reduced) return false;
+    dustShown = true;
+    return true;
+  });
+  return on;
 }
 
 function Grad({ id, stops, color = 'var(--ec-light)' }: { id: string; stops: [number, number][]; color?: string }) {
@@ -198,13 +244,17 @@ function HeaderBack({ g, h }: { g: ReturnType<typeof headerGeometry>; h: number 
  * obsidian panel that carries title, subline and the filter.
  */
 export function EclipseHeader({ top, children, className = '' }: { top: ReactNode; children?: ReactNode; className?: string }) {
-  const [ref, h] = useHeight<HTMLElement>();
+  const [ref, h, w] = useHeight<HTMLElement>();
   const [rowRef, rowH] = useHeight<HTMLDivElement>();
   const hero = !!children;
   const t = hero ? Math.max(30, rowH - 4) : Math.max(24, rowH - 6);
-  const drop = hero ? 104 : Math.max(18, h - t - 2);
+  // the hero edge falls 104 px; a compact hero (small phones) keeps ≥42 px under the edge for its content
+  const drop = hero ? Math.max(56, Math.min(104, h - t - 42)) : Math.max(18, h - t - 2);
   const g = headerGeometry(h, t, drop);
   const at = g.eclipse.x / 400;
+  const angle = w ? eclipseTangent(w, drop) : 8;
+  const dust = useFirstOpenDust() && hero;
+  const [dustOn, setDustOn] = useState(dust);
   return (
     <header ref={ref} className={`ec-head ${hero ? 'ec-head--hero' : ''} ${className}`}>
       <EclipseMaterial kind="titanium" angle={-14} />
@@ -213,7 +263,21 @@ export function EclipseHeader({ top, children, className = '' }: { top: ReactNod
           <HeaderBack g={g} h={h} />
           <PanelShape d={g.panel} h={h} />
           <EclipseLightEdge d={g.edge} h={h} at={at} spread={0.2} floor={0.12} clip={g.panel} wave={hero} />
-          <span className="ec-l-glint" aria-hidden="true" style={{ left: `${at * 100}%`, top: g.eclipse.y }} />
+          <span className="ec-l-glint ec-l-glint--core" aria-hidden="true" style={{ left: `${at * 100}%`, top: g.eclipse.y }} />
+          {/* horizon light at the eclipse point, along the edge's tangent (replaces the hot core) */}
+          <span
+            aria-hidden="true"
+            className={`ov-light ov-horizon ${hero ? 'ov-horizon--drift' : ''}`}
+            style={{ left: `${at * 100}%`, top: g.eclipse.y, width: hero ? 'clamp(112px, 42%, 210px)' : 'clamp(96px, 34%, 170px)', ['--ov-angle' as string]: `${angle.toFixed(1)}deg` }}
+          />
+          {dustOn && (
+            <span
+              aria-hidden="true"
+              className="ov-light ov-dust is-lit"
+              style={{ left: `${at * 100}%`, top: g.eclipse.y - 4, ['--ov-angle' as string]: `${angle.toFixed(1)}deg` }}
+              onAnimationEnd={() => setDustOn(false)}
+            />
+          )}
         </>
       )}
       <div className="ec-head__row" ref={rowRef}>
@@ -264,17 +328,11 @@ export function EclipseNavEdge() {
   );
 }
 
-/** ECLIPSE wordmark: wide-tracked ONYVIQ with the ECLIPSE edition line beneath. */
+/** Public wordmark: wide-tracked ONYVIQ. ECLIPSE is the internal design language only. */
 export function EclipseWordmark() {
   return (
     <span className="ec-word">
-      <span className="sr-only">ONYVIQ Eclipse</span>
-      <span className="ec-word__main" aria-hidden="true">
-        ONYVIQ
-      </span>
-      <span className="ec-word__sub" aria-hidden="true">
-        ECLIPSE
-      </span>
+      <span className="ec-word__main">ONYVIQ</span>
     </span>
   );
 }
@@ -334,6 +392,7 @@ export function EclipseSendButton({
   disabled,
   ready,
   sending,
+  sentCount = 0,
   onClick,
   icon,
 }: {
@@ -341,31 +400,43 @@ export function EclipseSendButton({
   disabled: boolean;
   ready: boolean;
   sending: boolean;
+  /** Increments after every accepted send: restarts the one-shot edge flash (Lebendig only). */
+  sentCount?: number;
   onClick: () => void;
   icon?: ReactNode;
 }) {
   const id = useId().replace(/:/g, '');
+  const [flash, setFlash] = useState(0);
+  useEffect(() => {
+    if (!sentCount) return;
+    // Only where the flash actually animates: nothing ever waits for an animationend that cannot come.
+    if (fxLevel() !== 'vivid' || reducedMotion()) return;
+    setFlash(sentCount);
+  }, [sentCount]);
   return (
     <button type="button" className={`ec-send ${ready ? 'is-ready' : ''} ${sending ? 'is-sending' : ''}`} aria-label={label} disabled={disabled} onClick={onClick}>
+      {/* static light edge on the blade's upper metal rim, plus the one-shot flash after a send */}
+      <span className="ov-light ov-edge ec-send__edge" aria-hidden="true" />
+      {flash > 0 && <span key={flash} className="ov-light ov-edge ov-flash is-lit ec-send__edge" aria-hidden="true" onAnimationEnd={() => setFlash(0)} />}
       <svg className="ec-send__art" viewBox="0 0 128 50" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id={`t${id}`} x1="56" y1="0" x2="126" y2="50" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#f0cfa6" />
-            <stop offset="0.22" stopColor="#fbe6c8" />
-            <stop offset="0.46" stopColor="#dcae80" />
-            <stop offset="0.68" stopColor="#c28e63" />
-            <stop offset="0.86" stopColor="#e3bb8f" />
-            <stop offset="1" stopColor="#9c6a44" />
+            <stop offset="0" style={{ stopColor: 'var(--send-t0)' }} />
+            <stop offset="0.22" style={{ stopColor: 'var(--send-t1)' }} />
+            <stop offset="0.46" style={{ stopColor: 'var(--send-t2)' }} />
+            <stop offset="0.68" style={{ stopColor: 'var(--send-t3)' }} />
+            <stop offset="0.86" style={{ stopColor: 'var(--send-t4)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--send-t5)' }} />
           </linearGradient>
           <linearGradient id={`h${id}`} x1="0" y1="0" x2="0" y2="50" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
             <stop offset="0.28" stopColor="#fff" stopOpacity="0.06" />
             <stop offset="0.65" stopColor="#000" stopOpacity="0" />
-            <stop offset="1" stopColor="#3a2010" stopOpacity="0.4" />
+            <stop offset="1" style={{ stopColor: 'var(--send-shade)', stopOpacity: 0.4 }} />
           </linearGradient>
           <pattern id={`p${id}`} width="3" height="1.1" patternUnits="userSpaceOnUse" patternTransform="rotate(-36)">
             <rect width="3" height="0.3" fill="#fff" opacity="0.2" />
-            <rect y="0.55" width="3" height="0.22" fill="#4a2c14" opacity="0.13" />
+            <rect y="0.55" width="3" height="0.22" style={{ fill: 'var(--send-shade)' }} opacity="0.13" />
           </pattern>
           <radialGradient id={`s${id}`}>
             <stop offset="0" stopColor="#fff" />
@@ -373,11 +444,11 @@ export function EclipseSendButton({
             <stop offset="1" stopColor="#fff" stopOpacity="0" />
           </radialGradient>
           <linearGradient id={`g${id}`} x1="-40" y1="0" x2="84" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#e98d4f" stopOpacity="0" />
-            <stop offset="0.45" stopColor="#f09a5c" stopOpacity="0.55" />
-            <stop offset="0.72" stopColor="#ffc28a" stopOpacity="1" />
-            <stop offset="0.92" stopColor="#ffe2bf" stopOpacity="0.6" />
-            <stop offset="1" stopColor="#fff1dc" stopOpacity="0.15" />
+            <stop offset="0" style={{ stopColor: 'var(--send-g0)', stopOpacity: 0 }} />
+            <stop offset="0.45" style={{ stopColor: 'var(--send-g1)', stopOpacity: 0.55 }} />
+            <stop offset="0.72" style={{ stopColor: 'var(--send-g2)', stopOpacity: 1 }} />
+            <stop offset="0.92" style={{ stopColor: 'var(--send-g3)', stopOpacity: 0.6 }} />
+            <stop offset="1" style={{ stopColor: 'var(--send-g4)', stopOpacity: 0.15 }} />
           </linearGradient>
           <linearGradient id={`w${id}`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" stopColor="#fff" stopOpacity="0" />

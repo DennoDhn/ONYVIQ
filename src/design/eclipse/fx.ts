@@ -6,17 +6,17 @@
  *   confirm  Precision Feedback: a crisp light ring for confirmed actions
  *
  * Effects are CSS animations on a class that is added and removed again; nothing loops.
- * Intensity follows the effect level (data-fx on <html>): eco plays none of them, signature
- * plays them softly, ultra fully. Reduced motion turns them into instant state changes.
+ * Effect level (data-fx on <html>): Lebendig (vivid) plays all of them; Ruhig (calm) keeps the
+ * materials and light but plays only the short confirmation. Reduced motion turns every
+ * effect into an instant state change.
  */
 export type FxKind = 'sweep' | 'pulse' | 'confirm';
 
-function level(): 'eco' | 'signature' | 'ultra' {
-  const v = document.documentElement.dataset.fx;
-  return v === 'eco' || v === 'ultra' ? v : 'signature';
+export function fxLevel(): 'calm' | 'vivid' {
+  return document.documentElement.dataset.fx === 'calm' ? 'calm' : 'vivid';
 }
 
-function calm(): boolean {
+export function reducedMotion(): boolean {
   const m = document.documentElement.dataset.motion;
   if (m === 'reduced') return true;
   if (m === 'full') return false;
@@ -25,7 +25,8 @@ function calm(): boolean {
 
 /** Plays a one-shot effect on an element. Safe to call repeatedly; restarts the effect. */
 export function playFx(el: Element | null | undefined, kind: FxKind) {
-  if (!el || level() === 'eco' || calm()) return;
+  if (!el || reducedMotion()) return;
+  if (fxLevel() === 'calm' && kind !== 'confirm') return;
   const cls = `fx-${kind}`;
   el.classList.remove(cls);
   // restart the animation on the next frame

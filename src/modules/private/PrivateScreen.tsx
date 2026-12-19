@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Archive, ArchiveRestore, BellOff, Flag, Inbox, Lock, MessageCircle, MoreHorizontal, ShieldBan, Star } from 'lucide-react';
+import { Archive, ArchiveRestore, BellOff, EyeOff, Flag, ImageOff, ImagePlus, Inbox, MessageCircle, MoreHorizontal, ShieldBan, Star } from 'lucide-react';
 import type { Conversation, Id } from '../../domain/types';
 import {
-  bandOf,
+  askImageConsent,
   dmChannel,
   markConversationRead,
   patchConversation,
+  respondImageOffer,
   respondRequest,
+  setImagesAllowed,
   toast,
   useApp,
 } from '../../state/store';
@@ -21,16 +23,6 @@ import { EclipseHeader, EclipseSegmented } from '../../design/eclipse/Eclipse';
 type Tab = 'all' | 'requests' | 'archive';
 
 export function PrivateScreen({ conversationId }: { conversationId?: string }) {
-  const band = useApp(bandOf);
-  if (band === 'youth') {
-    return (
-      <div className="screen screen--center">
-        <EmptyState icon={<Lock size={22} />} title="Private Nachrichten sind hier nicht verfügbar">
-          Im Bereich für 14- bis 17-Jährige gibt es zu deinem Schutz vorerst nur moderierte, öffentliche Räume. Wenn dich jemand drängt, woanders privat zu schreiben: bitte melden.
-        </EmptyState>
-      </div>
-    );
-  }
   return (
     <div className={`screen screen--split ${conversationId ? 'has-detail' : ''}`}>
       <InboxList activeId={conversationId} />
@@ -141,6 +133,7 @@ function ConversationView({ id }: { id: Id }) {
   const peer = useApp((s) => (c ? s.profiles[c.peerId] : undefined));
   const meId = useApp((s) => s.personaId);
   const blocked = useApp((s) => (c ? s.blocked.includes(c.peerId) : false));
+  const receiveImages = useApp((s) => s.prefs.receiveImages);
   const [menu, setMenu] = useState(false);
   useEffect(() => {
     if (c?.unread) markConversationRead(id);
@@ -185,21 +178,40 @@ function ConversationView({ id }: { id: Id }) {
     </div>
   ) : undefined;
 
+  const imageOffer =
+    c.state === 'accepted' && c.imageOffer && receiveImages && !blocked ? (
+      <div className="consent" role="region" aria-label="Bildanfrage">
+        <span className="consent__icon" aria-hidden="true">
+          <EyeOff size={18} />
+        </span>
+        <p className="consent__text">
+          <strong>{peer.nick} möchte dir ein Bild senden.</strong> Bilder brauchen deine Zustimmung und werden zuerst verdeckt angezeigt.
+        </p>
+        <div className="consent__actions">
+          <Button size="sm" variant="ghost" onClick={() => respondImageOffer(c.id, false)}>
+            Ablehnen
+          </Button>
+          <Button size="sm" variant="primary" onClick={() => respondImageOffer(c.id, true)}>
+            Erlauben
+          </Button>
+        </div>
+      </div>
+    ) : undefined;
+
   return (
     <>
       <ChatView
         channelId={dmChannel(c.id)}
         kind="direct"
-        title={
-          <button className="chat-head__title-btn" onClick={() => ui.openProfile(peer.id)}>
-            {peer.nick}
-          </button>
-        }
+        title={peer.nick}
+        onTitle={() => ui.openProfile(peer.id)}
+        titleLabel={`Profil von ${peer.nick} öffnen`}
         subtitle={<span className="subline">{c.peerTyping ? <span className="subline__typing">schreibt …</span> : <span className="subline__presence">{PRESENCE_LABEL[peer.presence]}</span>}</span>}
         emblem={<Avatar profile={peer} size={38} presence={peer.presence} />}
         onBack={() => navigate('/private')}
         placeholder={`Nachricht an ${peer.nick}`}
-        allowImages={FLAGS.privateImages}
+        allowImages={FLAGS.privateImages && c.peerAllowsImages}
+        banner={imageOffer}
         footer={footer}
         emptyLabel={incoming ? 'Nachrichtenanfrage' : 'Schreib die erste Nachricht.'}
         actions={<IconButton label="Gesprächsoptionen" icon={<MoreHorizontal size={20} />} onClick={() => setMenu(true)} />}
@@ -229,6 +241,34 @@ function ConversationView({ id }: { id: Id }) {
               {c.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />} {c.archived ? 'Aus Archiv holen' : 'Archivieren'}
             </button>
           </li>
+          {c.state === 'accepted' && FLAGS.privateImages && (
+            <>
+              <li>
+                <button
+                  className="menu__item"
+                  disabled={!receiveImages}
+                  onClick={() => (setImagesAllowed(c.id, !c.imagesAllowed), setMenu(false))}
+                >
+                  <ImageOff size={18} />
+                  <span>
+                    {c.imagesAllowed ? `Keine Bilder mehr von ${peer.nick}` : `Bilder von ${peer.nick} erlauben`}
+                    {!receiveImages && <span className="menu__sub">Bildempfang ist in deinem Profil ausgeschaltet</span>}
+                  </span>
+                </button>
+              </li>
+              {!c.peerAllowsImages && (
+                <li>
+                  <button className="menu__item" disabled={c.imageConsentAsked} onClick={() => (askImageConsent(c.id), setMenu(false))}>
+                    <ImagePlus size={18} />
+                    <span>
+                      {c.imageConsentAsked ? 'Bild-Zustimmung angefragt' : 'Fragen, ob ich Bilder senden darf'}
+                      <span className="menu__sub">Senden ist erst nach Zustimmung möglich</span>
+                    </span>
+                  </button>
+                </li>
+              )}
+            </>
+          )}
           <li>
             <button className="menu__item menu__item--danger" onClick={() => (setMenu(false), ui.openReport({ subjectId: peer.id }))}>
               <Flag size={18} /> Melden

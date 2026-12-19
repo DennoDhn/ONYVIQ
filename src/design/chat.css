@@ -49,11 +49,19 @@
   letter-spacing: 0;
   line-height: 1.05;
 }
-.chat-head__title-btn {
+.chat-head__title {
+  min-width: 0;
+}
+.chat-head__title-btn,
+.chat-head__title-text {
+  display: block;
   font: inherit;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  color: inherit;
 }
 @media (hover: hover) {
   .chat-head__title-btn:hover {
@@ -143,13 +151,13 @@
     var(--surface-4);
   color: var(--accent);
 }
-[data-theme='arctic-platinum'] .emblem {
+[data-theme='platin'] .emblem {
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.7) 0 27%, transparent 27.5%),
     linear-gradient(150deg, hsl(var(--hue) 45% 93%), hsl(var(--hue) 30% 82%));
   color: hsl(var(--hue) 45% 28%);
 }
-[data-theme='arctic-platinum'] .emblem--global {
+[data-theme='platin'] .emblem--global {
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.7) 0 27%, transparent 27.5%),
     var(--surface-4);
@@ -475,9 +483,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
-  line-height: 1.2;
-  padding-left: 2px;
+  display: inline-block;
+  line-height: 16px;
 }
 @media (max-width: 419px) {
   .msg--classic .msg__meta .title-tag {
@@ -661,49 +668,88 @@
   color: var(--text-2);
 }
 
-/* Quote: an inset plate with the quoted author's name in accent. */
+/* Quote: one quiet line – arrow, author, excerpt. It never grows past a single row, so a
+   reply costs the stream about 24px instead of a two-line card. "Antwort auf" stays for
+   screen readers only. */
 .quote {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  width: 100%;
-  margin: 2px 0 6px;
-  padding: 4px 10px 5px;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 1px 0 5px;
+  padding: 3px 10px 3px 8px;
   border-left: 2px solid var(--accent-line);
-  border-radius: 2px 7px 7px 2px;
+  border-radius: 2px 8px 8px 2px;
   background: rgba(0, 0, 0, 0.16);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
   text-align: left;
-  font-size: var(--fs-sm);
+  font-size: calc(13px * var(--font-scale));
   line-height: 1.35;
   transition: background-color var(--dur-short);
 }
-[data-theme='arctic-platinum'] .quote {
+[data-theme='platin'] .quote {
   background: rgba(20, 30, 50, 0.05);
-  box-shadow: none;
 }
 @media (hover: hover) {
   .quote:hover {
     background: var(--line-2);
   }
 }
+.quote__icon {
+  flex: none;
+  color: var(--text-3);
+}
 .quote__nick {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: var(--fw-semibold);
-  color: var(--accent);
-  font-size: var(--fs-xs);
+  color: var(--text-1);
 }
 .quote__text {
-  color: var(--text-2);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+/* Reply to the message directly above: a small inline marker at the start of the text
+   ("↩ Kompass  Bratkartoffeln …") instead of a quote row. */
+.msg__replyto {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 50%;
+  height: 20px;
+  margin-right: 6px;
+  padding: 0 7px 0 5px;
+  border-radius: 10px;
+  vertical-align: 1px;
+  background: color-mix(in srgb, var(--text-1) 8%, transparent);
+  color: var(--text-2);
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+}
+.msg__replyto-nick {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (hover: hover) {
+  .msg__replyto:hover {
+    color: var(--text-1);
+    background: color-mix(in srgb, var(--text-1) 13%, transparent);
+  }
 }
 .quote--muted .quote__text,
 .quote--muted .quote__nick {
-  color: var(--text-4);
-  font-style: italic;
+  color: var(--text-3);
+  font-weight: 400;
 }
 
 .msg__image {
@@ -993,13 +1039,8 @@
   display: none;
 }
 .msg--compact .quote {
-  margin: 2px 0 3px;
-  padding: 2px 8px;
-  flex-direction: row;
-  gap: 6px;
-}
-.msg--compact .quote__text {
-  -webkit-line-clamp: 1;
+  margin: 1px 0 3px;
+  padding: 2px 8px 2px 6px;
 }
 .msg--compact.msg--mention .msg__line {
   background: var(--bubble-mention);
@@ -1130,6 +1171,9 @@
 }
 .composer__input::placeholder {
   color: var(--text-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .composer__side {
   display: flex;
@@ -1386,7 +1430,7 @@
   overflow: hidden;
   white-space: pre-wrap;
 }
-[data-theme='arctic-platinum'] .actions-sheet__preview {
+[data-theme='platin'] .actions-sheet__preview {
   background: rgba(20, 30, 50, 0.04);
 }
 .react-row {
@@ -1502,7 +1546,7 @@
   border-radius: 3px;
   padding: 0 2px;
 }
-[data-theme='arctic-platinum'] .result mark {
+[data-theme='platin'] .result mark {
   color: var(--accent-hi);
 }
 

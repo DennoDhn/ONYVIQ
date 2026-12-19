@@ -1,0 +1,137 @@
+/* ==========================================================================
+   ONYVIQ asset layer: synthetic portraits and light graphics (asset pack, adapted).
+   Light graphics are decorative, aria-hidden, absolutely positioned inside a positioned
+   host, never focusable and never on top of messages.
+     ov-horizon  header light at the eclipse point (replaces the old hot core)
+     ov-facet    reflection on the lit ridge of the logo
+     ov-edge     light edge over the send blade (ov-flash: once after a successful send)
+     ov-dust     one short glitter at the header (first open of a session)
+   Metal: data-ov-metal on <html> (champagne for OBSIDIAN, platinum for SAPHIR and PLATIN).
+   Levels: Ruhig keeps the static reflections; Lebendig adds the one-shot flashes and a slow
+   light drift. Reduced motion keeps only static reflections.
+   ========================================================================== */
+.ov-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.ov-light {
+  position: absolute;
+  display: block;
+  left: var(--ov-x, 50%);
+  top: var(--ov-y, 50%);
+  width: var(--ov-w, 160px);
+  aspect-ratio: 4;
+  pointer-events: none;
+  user-select: none;
+  transform: translate(-50%, -50%) rotate(var(--ov-angle, 0deg));
+  background: center / contain no-repeat;
+  opacity: calc(0.76 * var(--fx-i, 1));
+}
+:root[data-fx='calm'] .ov-light {
+  /* Ruhig: same light, standing still (--fx-i is lowered for one-shot effects only) */
+  opacity: 0.76;
+}
+.ov-horizon {
+  background-image: url('./fx/champagne-horizon.svg');
+}
+.ov-edge {
+  background-image: url('./fx/champagne-edge.svg');
+  --ov-w: 94px;
+}
+.ov-facet {
+  background-image: url('./fx/champagne-facet.svg');
+  aspect-ratio: 1;
+  --ov-w: 22px;
+}
+.ov-dust {
+  background-image: url('./fx/champagne-dust.svg');
+  --ov-w: 136px;
+}
+[data-ov-metal='platinum'] .ov-horizon {
+  background-image: url('./fx/platinum-horizon.svg');
+}
+[data-ov-metal='platinum'] .ov-facet {
+  background-image: url('./fx/platinum-facet.svg');
+}
+[data-ov-metal='platinum'] .ov-edge {
+  background-image: url('./fx/platinum-edge.svg');
+}
+[data-ov-metal='platinum'] .ov-dust {
+  background-image: url('./fx/platinum-dust.svg');
+}
+
+/* PLATIN: platinum graphics darkened for a light ground; glitter becomes a satin shimmer. */
+[data-theme='platin'] .ov-light {
+  filter: saturate(0) brightness(0.62) contrast(1.15);
+  mix-blend-mode: multiply;
+}
+:root[data-theme='platin'] .ov-horizon,
+:root[data-theme='platin'] .ov-facet {
+  opacity: 0.5;
+}
+[data-theme='platin'] .ov-dust {
+  background-image: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.4) 45%, transparent 72%);
+  filter: blur(0.6px);
+  mix-blend-mode: soft-light;
+  aspect-ratio: 3;
+}
+
+/* One-shot layers rest invisible. */
+.ov-light.ov-flash,
+.ov-light.ov-dust {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-fx='vivid']:not([data-motion='reduced']) .ov-flash.is-lit,
+  :root[data-fx='vivid']:not([data-motion='reduced']) .ov-dust.is-lit {
+    animation: ov-gleam 640ms ease-in-out 1 both;
+  }
+  /* Lebendig: the header light drifts very slowly (one permanent layer, 0.1 Hz, transform only). */
+  :root[data-fx='vivid']:not([data-motion='reduced']) .ov-horizon--drift {
+    animation: ov-drift 10s ease-in-out infinite;
+  }
+  /* Lebendig: the logo facet gleams once when the app starts. */
+  :root[data-fx='vivid']:not([data-motion='reduced']) .ov-facet.is-lit {
+    animation: ov-facet-in 1200ms ease-out 400ms 1 both;
+  }
+}
+@keyframes ov-gleam {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  32% {
+    opacity: var(--fx-i, 1);
+  }
+}
+@keyframes ov-drift {
+  0%,
+  100% {
+    translate: -5px 0;
+    scale: 1;
+  }
+  50% {
+    translate: 6px -0.5px;
+    scale: 1.06 1;
+  }
+}
+@keyframes ov-facet-in {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  45% {
+    opacity: 1;
+    scale: 1.25;
+  }
+  100% {
+    opacity: 0.76;
+    scale: 1;
+  }
+}

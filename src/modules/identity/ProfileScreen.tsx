@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, Check, Download, FlaskConical, LogOut, Pencil, RotateCcw, ShieldBan, Trash2 } from 'lucide-react';
 import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceState, TitleId } from '../../domain/types';
-import { ADULT_INTERESTS, YOUTH_INTERESTS } from '../../domain/types';
+import { INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 import { RANK_ORDER } from '../../domain/types';
 import { validateNick } from '../../domain/text';
@@ -12,9 +12,23 @@ import { BUILD, FLAGS } from '../../app/flags';
 import { useInstall } from '../../app/pwa';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, Chip, DemoTag, PRESENCE_LABEL, RankMark, RankInsignia, Section, Segmented, TeamBadge, TitleTag, Toggle } from '../../design/components/primitives';
-import { INTEREST_LABEL, THEMES } from './labels';
+import { FX_LEVELS, INTEREST_LABEL, THEMES } from './labels';
 
 const PRESENCES: PresenceState[] = ['online', 'open', 'away', 'dnd', 'invisible'];
+const JUMPS: [string, string][] = [
+  ['sec-status', 'Status'],
+  ['sec-interests', 'Interessen'],
+  ['sec-appearance', 'Darstellung'],
+  ['sec-privacy', 'Privatsphäre'],
+  ['sec-notify', 'Hinweise'],
+  ['sec-reputation', 'Ranks'],
+  ['sec-app', 'App'],
+];
+
+function jumpTo(id: string) {
+  const reduced = document.documentElement.dataset.motion === 'reduced' || (document.documentElement.dataset.motion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  document.getElementById(id)?.closest('section')?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+}
 
 export function ProfileScreen() {
   const me = useMe();
@@ -23,12 +37,10 @@ export function ProfileScreen() {
   const saved = useApp((s) => s.saved);
   const blocked = useApp((s) => s.blocked);
   const profiles = useApp((s) => s.profiles);
-  const rejectImages = useApp((s) => s.rejectImages);
   const [editNick, setEditNick] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   if (!me || !persona) return null;
-  const adult = persona.band === 'adult';
-  const interests: Interest[] = adult ? ADULT_INTERESTS : YOUTH_INTERESTS;
+  const interests: Interest[] = INTERESTS;
   const titles = (Object.keys(TITLE_META) as TitleId[]).filter((t) => !TITLE_META[t].restricted);
   const unlocked: TitleId[] = persona.title ? [persona.title, 'early-member', 'pioneer'] : ['early-member'];
 
@@ -37,24 +49,57 @@ export function ProfileScreen() {
       <div className="page">
         <header className="identity">
           <div className="identity__halo" aria-hidden="true" />
-          <Avatar profile={me} size={92} presence={me.presence} live />
-          <div className="identity__text">
-            <h1 className="identity__nick">
-              {me.nick}
-              <button className="identity__edit" aria-label="Nickname ändern" onClick={() => setEditNick(true)}>
-                <Pencil size={15} />
-              </button>
-            </h1>
-            <div className="identity__badges">
-              {me.teamBadge && <TeamBadge kind={me.teamBadge} />}
-              {adult && me.rank && <RankMark rank={me.rank} withLabel />}
-              {me.title && <TitleTag title={me.title} />}
+          <div className="identity__top">
+            <Avatar profile={me} size={92} presence={me.presence} live />
+            <div className="identity__text">
+              <h1 className="identity__nick">
+                <span className="identity__nick-text">{me.nick}</span>
+                <button className="identity__edit" aria-label="Nickname ändern" onClick={() => setEditNick(true)}>
+                  <Pencil size={15} />
+                </button>
+              </h1>
+              <div className="identity__badges">
+                {me.teamBadge && <TeamBadge kind={me.teamBadge} />}
+                {me.rank && <RankMark rank={me.rank} withLabel />}
+                {me.title && <TitleTag title={me.title} />}
+              </div>
+              <p className="identity__meta">
+                {persona.label} <DemoTag>{me.portrait ? 'Fiktive Person · KI-generiertes Bild' : 'Demo-Identität'}</DemoTag>
+              </p>
             </div>
-            <p className="identity__meta">
-              {persona.label} <DemoTag>Demo-Persona</DemoTag>
-            </p>
+          </div>
+          {me.rank && (
+            <div className="identity__rank">
+              <RankInsignia rank={me.rank} />
+              <p className="identity__rank-desc">
+                {RANK_META[me.rank].description}
+                <span> Ranks würdigen Beteiligung und verleihen keine Rechte.</span>
+              </p>
+            </div>
+          )}
+          <div className="identity__public">
+            <dl className="identity__public-list">
+              <dt>Öffentlich</dt>
+              <dd>
+                Nickname, Bild, Status, Rank, Titel{me.interestsVisible ? ', Interessen' : ''}
+                {me.bio ? ', Über mich' : ''}
+              </dd>
+              <dt className="is-private">Nie öffentlich</dt>
+              <dd>Name, Geburtsdatum, E&#8209;Mail</dd>
+            </dl>
+            <Button size="sm" variant="ghost" onClick={() => ui.openProfile(me.id)}>
+              So sehen dich andere
+            </Button>
           </div>
         </header>
+
+        <nav className="profile-jump" aria-label="Profilbereiche">
+          {JUMPS.filter(([id]) => id !== 'sec-reputation' || FLAGS.reputation).map(([id, label]) => (
+            <button key={id} className="profile-jump__item" onClick={() => jumpTo(id)}>
+              {label}
+            </button>
+          ))}
+        </nav>
 
         <Section title="Status" id="sec-status">
           <div className="presence-picker" role="radiogroup" aria-label="Anwesenheit">
@@ -141,13 +186,9 @@ export function ProfileScreen() {
               label="Effektstufe"
               value={prefs.fx}
               onChange={(fx) => setPrefs({ fx })}
-              options={[
-                { value: 'eco', label: 'Eco' },
-                { value: 'signature', label: 'Signature' },
-                { value: 'ultra', label: 'Ultra' },
-              ]}
+              options={FX_LEVELS.map((f) => ({ value: f.id, label: f.name }))}
             />
-            <p className="hint">Eco spart Akku und Leistung, Ultra zeigt alle Licht- und Materialeffekte. Reduzierte Bewegung gilt in jeder Stufe.</p>
+            <p className="hint">Ruhig: volle Material- und Lichttiefe, ohne Bewegung. Lebendig: zusätzlich Mikroanimationen, Lichtbewegung und Reaktionen. Reduzierte Bewegung gilt in jeder Stufe.</p>
           </div>
           <Toggle id="pref-cosmetics" checked={prefs.reduceOthersCosmetics} onChange={(v) => setPrefs({ reduceOthersCosmetics: v })} label="Kosmetik anderer reduzieren" description="Profilrahmen und Namensakzente anderer werden schlicht dargestellt." />
         </Section>
@@ -174,24 +215,31 @@ export function ProfileScreen() {
         <Section title="Privatsphäre" id="sec-privacy">
           <Toggle id="pref-presence" checked={prefs.showPresence} onChange={(v) => setPrefs({ showPresence: v })} label="Online-Status zeigen" />
           <Toggle id="pref-receipts" checked={prefs.readReceipts} onChange={(v) => setPrefs({ readReceipts: v })} label="Lesebestätigungen" description="Wenn aus, siehst du auch keine Lesebestätigungen anderer." />
-          {adult && (
-            <>
-              <div className="setting-block">
-                <span className="field-label">Nachrichtenanfragen von</span>
-                <Segmented
-                  label="Nachrichtenanfragen"
-                  value={prefs.allowRequests}
-                  onChange={(allowRequests) => setPrefs({ allowRequests })}
-                  options={[
-                    { value: 'everyone', label: 'Allen' },
-                    { value: 'shared-interest', label: 'Gleiche Interessen' },
-                    { value: 'nobody', label: 'Niemandem' },
-                  ]}
-                />
-              </div>
-              <Toggle id="pref-images" checked={rejectImages} onChange={(v) => useApp.setState({ rejectImages: v })} label="Bilder in Privatnachrichten ablehnen" description="Bilder werden immer erst nach Tippen angezeigt." />
-            </>
-          )}
+          <div className="setting-block">
+            <span className="field-label">Kontaktanfragen von</span>
+            <Segmented
+              label="Kontaktanfragen"
+              value={prefs.allowRequests}
+              onChange={(allowRequests) => setPrefs({ allowRequests })}
+              options={[
+                { value: 'everyone', label: 'Allen' },
+                { value: 'shared-interest', label: 'Gleiche Interessen' },
+                { value: 'nobody', label: 'Niemandem' },
+              ]}
+            />
+            <p className="hint">
+              {prefs.allowRequests === 'nobody'
+                ? 'Niemand kann dir eine Kontaktanfrage senden. Offene Anfragen werden zurückgezogen; bestehende Gespräche bleiben.'
+                : 'Private Gespräche beginnen immer mit einer Anfrage, die du annehmen, ablehnen oder blockieren kannst.'}
+            </p>
+          </div>
+          <Toggle
+            id="pref-images"
+            checked={prefs.receiveImages}
+            onChange={(v) => setPrefs({ receiveImages: v })}
+            label="Bilder in Privatnachrichten empfangen"
+            description="Aus: Niemand kann dir Bilder senden. An: Jede Person braucht trotzdem deine gesonderte Zustimmung, und Bilder erscheinen zuerst verdeckt."
+          />
           <div className="setting-block">
             <span className="field-label">
               Blockiert <span className="num muted">{blocked.length}</span>
@@ -217,12 +265,12 @@ export function ProfileScreen() {
         <Section title="Benachrichtigungen" id="sec-notify">
           <p className="hint">In der Demo gibt es keine echten Push-Nachrichten. Diese Einstellungen werden lokal gespeichert.</p>
           <Toggle id="pref-n-mentions" checked={prefs.notifyMentions} onChange={(v) => setPrefs({ notifyMentions: v })} label="Erwähnungen und Antworten" />
-          {adult && <Toggle id="pref-n-private" checked={prefs.notifyPrivate} onChange={(v) => setPrefs({ notifyPrivate: v })} label="Private Nachrichten" />}
-          {adult && <Toggle id="pref-n-requests" checked={prefs.notifyRequests} onChange={(v) => setPrefs({ notifyRequests: v })} label="Nachrichtenanfragen" />}
+          {<Toggle id="pref-n-private" checked={prefs.notifyPrivate} onChange={(v) => setPrefs({ notifyPrivate: v })} label="Private Nachrichten" />}
+          {<Toggle id="pref-n-requests" checked={prefs.notifyRequests} onChange={(v) => setPrefs({ notifyRequests: v })} label="Nachrichtenanfragen" />}
           <Toggle id="pref-quiet" checked={prefs.quietHours} onChange={(v) => setPrefs({ quietHours: v })} label="Ruhemodus 22–7 Uhr" />
         </Section>
 
-        {adult && FLAGS.reputation && (
+        {FLAGS.reputation && (
           <Section title="Anerkennung" id="sec-reputation">
             <p className="hint">Ranks würdigen konstruktive, hilfreiche Beteiligung über längere Zeit – nicht Nachrichtenmengen. Sie verleihen keine Rechte und es gibt keine Bestenlisten.</p>
             <ol className="rank-ladder">
