@@ -10,6 +10,9 @@ import { MessageRow, type RowAction } from './MessageRow';
  *   ≤ MAX_RENDER rows while reading history. DOM size is independent of chat volume.
  * - While following, new messages scroll into view. Once the reader scrolls up, the window freezes:
  *   nothing below is appended, the viewport never moves, and a pill counts what is new.
+ * - The reader's own scrolling (touch drag, wheel, keys, scrollbar) wins over following: while it
+ *   lasts, arrivals keep the reader's position instead of snapping to the bottom, so scrolling up
+ *   works even at high message rates.
  * - Every structural change (prepend, trim, density switch, resize) restores the first visible row
  *   to its previous offset, so the reading position survives.
  */
@@ -71,6 +74,9 @@ export function MessageList(p: Props) {
   const wantOlder = useRef(false);
   const seen = useRef(new Set<Id>());
   const pendingCenter = useRef<Id | null>(null);
+  const userUntil = useRef(0);
+  const touchY = useRef<number | null>(null);
+  const barDrag = useRef(false);
   const isTouch = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches, []);
 
   const indexOf = useCallback(
@@ -146,7 +152,7 @@ export function MessageList(p: Props) {
         return;
       }
     }
-    if (follow) {
+    if (follow && !barDrag.current && performance.now() >= userUntil.current) {
       sc.scrollTop = sc.scrollHeight;
       return;
     }
@@ -217,7 +223,9 @@ export function MessageList(p: Props) {
       if (nextEnd - startIdx > MAX_RENDER) setStartId(list[nextEnd - MAX_RENDER]!.id);
     }
     if (sc.scrollTop < 240) {
-      if (follow) freeze();
+      // A short conversation can be at its bottom and near its top at once: only a reader
+      // who actually left the bottom freezes the live window (else new arrivals vanish).
+      if (follow && dist > LEAVE_EPS) freeze();
       if (startIdx > 0) {
         const nextStart = Math.max(0, startIdx - STEP);
         setStartId(list[nextStart]!.id);
@@ -228,6 +236,35 @@ export function MessageList(p: Props) {
         p.onLoadOlder();
       }
     }
+  };
+
+  // The reader's own scroll input holds the viewport for a moment (renewed while it continues).
+  const hold = (ms: number) => {
+    userUntil.current = Math.max(userUntil.current, performance.now() + ms);
+  };
+  const onTouchStart = (e: React.TouchEvent) => {
+    touchY.current = e.touches[0]?.clientY ?? null;
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const y = e.touches[0]?.clientY;
+    if (touchY.current !== null && y !== undefined && Math.abs(y - touchY.current) > 6) hold(700);
+  };
+  const onTouchEnd = () => {
+    // Momentum scrolling continues after the finger lifts.
+    if (performance.now() < userUntil.current) hold(900);
+    touchY.current = null;
+  };
+  const onWheel = (e: React.WheelEvent) => {
+    if (e.deltaY < 0) hold(400);
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'PageUp' || e.key === 'ArrowUp' || e.key === 'Home') hold(500);
+  };
+  const onPointerDown = (e: React.PointerEvent) => {
+    // A press on the scroller itself (not on a row) is the scrollbar.
+    if (e.pointerType !== 'mouse' || e.target !== e.currentTarget) return;
+    barDrag.current = true;
+    window.addEventListener('pointerup', () => ((barDrag.current = false), hold(300)), { once: true });
   };
 
   const toLatest = useCallback(() => {
@@ -316,6 +353,7 @@ export function MessageList(p: Props) {
         mentionsMe={!own && (m.mentions.includes(p.meId) || m.replyTo?.authorId === p.meId)}
         replyAuthorNick={replyAuthorNick}
         replyState={replyState}
+        replyInline={replyState === 'ok' && prev?.id === m.replyTo?.messageId}
         highlighted={highlight === m.id}
         animate={animateBatch && freshCount <= 3 && !seen.current.has(m.id)}
         reduceCosmetics={p.reduceCosmetics}
@@ -329,7 +367,22 @@ export function MessageList(p: Props) {
 
   return (
     <div className="mlist">
-      <div className="mlist__scroller" ref={scroller} onScroll={onScroll} role="log" aria-live={follow ? 'polite' : 'off'} aria-relevant="additions" aria-label="Nachrichtenverlauf" tabIndex={-1}>
+      <div
+        className="mlist__scroller"
+        ref={scroller}
+        onScroll={onScroll}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onWheel={onWheel}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        role="log"
+        aria-live={follow ? 'polite' : 'off'}
+        aria-relevant="additions"
+        aria-label="Nachrichtenverlauf"
+        tabIndex={-1}
+      >
         {n === 0 && !p.loadingOlder ? (
           <div className="mlist__empty">{p.emptyLabel}</div>
         ) : (

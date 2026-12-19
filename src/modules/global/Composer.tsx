@@ -73,6 +73,7 @@ export function Composer(p: Props) {
   const recentOwn = useApp((s) => s.recentOwn[p.channelId]);
   const [blockedUntil, setBlockedUntil] = useState(0);
   const [sending, setSending] = useState(false);
+  const [sentCount, setSentCount] = useState(0);
   const sendTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(sendTimer.current), []);
   const wait = useCountdown(blockedUntil);
@@ -178,6 +179,7 @@ export function Composer(p: Props) {
     // Short confirmation on the send blade: one light sweep, the plane lifts off and returns.
     clearTimeout(sendTimer.current);
     setSending(true);
+    setSentCount((n) => n + 1);
     sendTimer.current = setTimeout(() => setSending(false), 620);
     setText('');
     setImage(null);
@@ -312,7 +314,7 @@ export function Composer(p: Props) {
           className="composer__input"
           rows={1}
           value={text}
-          placeholder={p.disabledReason ?? (narrow ? p.placeholder.replace('Nachricht schreiben …', 'Nachricht …') : p.placeholder)}
+          placeholder={p.disabledReason ?? (p.placeholder.length > (narrow === 'xs' ? 14 : narrow === 'sm' ? 24 : 99) ? 'Nachricht …' : p.placeholder)}
           disabled={!!p.disabledReason}
           onChange={(e) => {
             update(e.target.value);
@@ -347,6 +349,7 @@ export function Composer(p: Props) {
               disabled={!canSend}
               ready={canSend}
               sending={sending}
+              sentCount={sentCount}
               icon={p.editing ? <Check size={22} strokeWidth={2.4} aria-hidden="true" /> : undefined}
             />
           )}
@@ -399,16 +402,17 @@ function EmojiPanel({ onPick, onClose }: { onPick: (e: string) => void; onClose:
   );
 }
 
-/** True on very narrow phones (320–360 px), where the long placeholder would wrap. */
-function useNarrow() {
-  const query = '(max-width: 360px)';
-  const [narrow, setNarrow] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
+/** Phone width class: a long placeholder ("Nachricht in Technik & Digitales") would be cut
+ *  without an ellipsis in a textarea, so it is shortened instead. */
+function useNarrow(): 'xs' | 'sm' | null {
+  const read = (): 'xs' | 'sm' | null => (typeof matchMedia !== 'function' ? null : matchMedia('(max-width: 379px)').matches ? 'xs' : matchMedia('(max-width: 599px)').matches ? 'sm' : null);
+  const [narrow, setNarrow] = useState(read);
   useEffect(() => {
     if (typeof matchMedia !== 'function') return;
-    const mq = matchMedia(query);
-    const on = () => setNarrow(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
+    const queries = [matchMedia('(max-width: 379px)'), matchMedia('(max-width: 599px)')];
+    const on = () => setNarrow(read());
+    queries.forEach((q) => q.addEventListener('change', on));
+    return () => queries.forEach((q) => q.removeEventListener('change', on));
   }, []);
   return narrow;
 }

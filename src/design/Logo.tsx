@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 /**
  * ONYVIQ ECLIPSE mark – the split diamond.
@@ -67,8 +67,8 @@ export function LogoMark({ size = 32, title, mono = false, animated = false }: {
             const f = FACETS[k];
             return (
               <linearGradient key={k} id={`${k}${id}`} x1={f.from[0]} y1={f.from[1]} x2={f.to[0]} y2={f.to[1]} gradientUnits="userSpaceOnUse">
-                <stop offset="0" stopColor={f.a} />
-                <stop offset="1" stopColor={f.b} />
+                <stop offset="0" style={{ stopColor: `var(--lf-${k}-a, ${f.a})` }} />
+                <stop offset="1" style={{ stopColor: `var(--lf-${k}-b, ${f.b})` }} />
               </linearGradient>
             );
           })}
@@ -80,21 +80,21 @@ export function LogoMark({ size = 32, title, mono = false, animated = false }: {
           </filter>
           <radialGradient id={`gl${id}`}>
             <stop offset="0" stopColor="#fff" />
-            <stop offset="0.35" stopColor="#fff3dc" stopOpacity="0.7" />
-            <stop offset="1" stopColor="#ffd9a8" stopOpacity="0" />
+            <stop offset="0.35" style={{ stopColor: 'var(--lf-glint, #fff3dc)', stopOpacity: 0.7 }} />
+            <stop offset="1" style={{ stopColor: 'var(--lf-glint-edge, #ffd9a8)', stopOpacity: 0 }} />
           </radialGradient>
         </defs>
       )}
       {!mono && (
         <g className="logo-mark__aura" aria-hidden="true">
           {/* contact shadow: the metal sits on the titanium, slightly lower right */}
-          <g transform="translate(1.4 1.8)" fill="#000" opacity="0.55" filter={`url(#sh${id})`}>
+          <g transform="translate(1.4 1.8)" fill="#000" style={{ opacity: 'var(--lf-shadow, 0.55)' }} filter={`url(#sh${id})`}>
             {ORDER.map((k) => (
               <path key={k} d={MARK[k]} />
             ))}
           </g>
-          {/* warm diffuse bloom around the cut metal; the open core stays dark */}
-          <g fill="#e9a464" opacity="0.4" filter={`url(#bl${id})`}>
+          {/* diffuse bloom around the cut metal in the theme's light colour; the open core stays dark */}
+          <g style={{ fill: 'var(--lf-bloom, #e9a464)', opacity: 'var(--lf-bloom-o, 0.4)' }} filter={`url(#bl${id})`}>
             {ORDER.map((k) => (
               <path key={k} d={MARK[k]} />
             ))}
@@ -106,10 +106,10 @@ export function LogoMark({ size = 32, title, mono = false, animated = false }: {
           <path key={k} d={MARK[k]} fill={mono ? 'currentColor' : `url(#${k}${id})`} opacity={mono ? (k.endsWith('In') ? 0.72 : 1) : 1} />
         ))}
       </g>
-      <path className="logo-mark__ring" d={MARK.outline} pathLength={100} fill="none" stroke={mono ? 'currentColor' : '#fff2dc'} strokeOpacity={mono ? 0.5 : 0.28} strokeWidth="0.5" strokeLinejoin="miter" />
+      <path className="logo-mark__ring" d={MARK.outline} pathLength={100} fill="none" stroke={mono ? 'currentColor' : 'var(--lf-ring, #fff2dc)'} strokeOpacity={mono ? 0.5 : 0.28} strokeWidth="0.5" strokeLinejoin="miter" />
       {!mono && (
         <>
-          <path d={MARK.ridges} fill="none" stroke="#fff8ec" strokeOpacity="0.22" strokeWidth="0.3" />
+          <path d={MARK.ridges} fill="none" style={{ stroke: 'var(--lf-ring, #fff8ec)' }} strokeOpacity="0.22" strokeWidth="0.3" />
           <path d={MARK.litEdges} fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="0.55" strokeLinecap="round" />
           {/* diamond glints on the left vertex and the falling needle */}
           <g className="logo-mark__spark">
@@ -135,6 +135,34 @@ export function Brand({ size = 28, showWord = true }: { size?: number; showWord?
     <span className="brand">
       <LogoMark size={size} />
       {showWord && <Wordmark />}
+    </span>
+  );
+}
+
+/**
+ * Logo with the facet reflection from the asset pack: a small light on the upper lit ridge
+ * (the rising needle's outer flank), never over the open core. Omitted on small logos.
+ * In Lebendig the facet gleams once when the app starts.
+ */
+let facetGleamed = false;
+export function LitLogoMark({ size = 64, title, display, animated }: { size?: number; title?: string; display?: number; animated?: boolean }) {
+  // `display` is the rendered size when CSS draws the mark smaller than its box.
+  const shown = display ?? size;
+  const [gleam] = useState(() => {
+    if (facetGleamed) return false;
+    facetGleamed = true;
+    return true;
+  });
+  return (
+    <span className="logo-lit">
+      <LogoMark size={size} title={title} animated={animated} />
+      {shown >= 28 && (
+        <span
+          className={`ov-light ov-facet ${gleam ? 'is-lit' : ''}`}
+          aria-hidden="true"
+          style={{ left: '45%', top: '19%', ['--ov-w' as string]: `${Math.round(Math.min(24, Math.max(18, shown * 0.42)))}px`, ['--ov-angle' as string]: '-12deg' }}
+        />
+      )}
     </span>
   );
 }

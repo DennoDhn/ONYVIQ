@@ -5,7 +5,11 @@ Bevor irgendein Teil mit echten Menschen betrieben wird, müssen mindestens dies
 ## Recht und Marke
 - [ ] Markenrecherche und Anmeldung „ONYVIQ“, Domainklärung
 - [ ] Impressum, Datenschutzerklärung, Nutzungsbedingungen, Community-Regeln – juristisch geprüft
-- [ ] Jugendschutzkonzept (14–17) inkl. Altersverifikationsverfahren, juristisch geprüft
+- [ ] Jugendschutz für ein reines 18+-Angebot ohne technische Altersverifikation juristisch bewerten: Reicht die Selbstauskunft für Flirt und private Bilder? Pornografische Inhalte überall verboten und durchsetzbar (§ 4 Abs. 2 JMStV verlangt dafür eine geschlossene Benutzergruppe)
+- [ ] Pflichten bei tatsächlicher Nutzung durch Minderjährige prüfen (§ 24a JuSchG, Art. 28 DSA): Meldeweg „mutmaßlich minderjährig“, Prüfung, Einschränkung, Sperre
+- [ ] Datenminimierung der Registrierung entscheiden (Klarname, vollständiges Geburtsdatum), Datenschutz-Folgenabschätzung
+- [ ] Verfahren für die gesonderte Rollenprüfung besonderer Rollen (Identität, Eignung), datensparsam
+- [ ] Markenprüfung „ONYVIQ“ und „ONYVIQ Signal“ (Verwechslung mit dem gleichnamigen Messenger)
 - [ ] Verfahren nach DSA (Meldewege, Begründungen, Beschwerden), Ansprechpartner
 
 ## Sicherheit
@@ -23,4 +27,5 @@ Bevor irgendein Teil mit echten Menschen betrieben wird, müssen mindestens dies
 
 ## Qualität
 - [ ] Barrierefreiheitstest mit echten Hilfstechnologien
-- [ ] Usability-Tests mit Zielgruppen (inkl. Jugendlicher mit Einwilligung)
+- [ ] Usability-Tests mit erwachsenen Zielgruppen
+- [ ] Herkunft und Lizenz der Porträts bestätigt, sonst nur Monogramme

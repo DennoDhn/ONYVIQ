@@ -275,7 +275,7 @@
   z-index: var(--z-nav);
   flex: none;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--nav-n, 4), 1fr);
   height: calc(var(--nav-h) + var(--safe-bottom));
   padding: 0 max(6px, var(--safe-left)) var(--safe-bottom) max(6px, var(--safe-right));
   background: var(--mat-chrome);

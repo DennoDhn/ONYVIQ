@@ -1,26 +1,11 @@
-import type { AgeBand, Conversation, Id, Message, PublicProfile, ReactionKind } from '../../domain/types';
-import { createRng, hashString, uid } from '../../domain/random';
+import type { Conversation, Id, Message, PublicProfile, ReactionKind } from '../../domain/types';
+import { createRng, hashString, uid, type Rng } from '../../domain/random';
 import { excerpt } from '../../domain/text';
-import {
-  ADULT_LINES,
-  ADULT_REPLIES,
-  BOT_COUNT,
-  DM_REPLIES,
-  RESPONSES_TO_ME,
-  SEED,
-  SYSTEM_WELCOME,
-  YOUTH_LINES,
-  YOUTH_REPLIES,
-  YOUTH_RESPONSES_TO_ME,
-  botProfile,
-  globalRoomId,
-  personaProfile,
-} from './seed';
+import { BOT_COUNT, DM_REPLIES, DM_SCRIPTS, GLOBAL_ROOM_ID, RESPONSES_TO_ME, SEED, THREADS, botId, botProfile, personaProfile } from './seed';
 import {
   SCENARIOS,
   allPersonas,
   appendMessages,
-  bandOf,
   currentPersona,
   dmChannel,
   emptyChannel,
@@ -40,36 +25,35 @@ import {
 
 /**
  * Local demo simulation. Everything here is fictional and runs only in this browser tab.
- * - Bounded subscriptions: only the band's Global room and the currently open room receive live traffic.
+ * - Bounded subscriptions: only Global and the currently open room receive live traffic.
  * - Events are buffered and flushed in batches (one store update per channel per flush).
  * - Generation pauses while the tab is hidden or the demo is paused, so no background CPU is burnt.
+ * - Conversation threads come from a shuffle bag: no thread repeats before the pool is used up,
+ *   answers never appear without their question, and one person never answers themselves.
  */
 
 const REACTION_KINDS: ReactionKind[] = ['like', 'like', 'sympathy', 'funny', 'helpful', 'respect'];
 const FLUSH_MS = 100;
-const HISTORY_INITIAL = { global: 360, room: 80, dm: 14 } as const;
-const HISTORY_TOTAL = { global: 3200, room: 400, dm: 60 } as const;
+const HISTORY_INITIAL = { global: 360, room: 80 } as const;
+const HISTORY_TOTAL = { global: 3200, room: 400 } as const;
 const PAGE = 120;
+/** Rooms other than Global are smaller: a fixed circle of recurring writers per room. */
+const ROOM_WRITERS = 18;
 
 const rng = createRng(SEED);
 
-function writersFor(band: AgeBand): number {
-  if (band === 'youth') return BOT_COUNT.youth;
+function writersFor(): number {
   return Math.max(SCENARIOS[useApp.getState().demo.scenario].writers, 9);
 }
 
-function botId(band: AgeBand, index: number) {
-  return `b-${band}-${index}`;
-}
-
-function ensureBots(band: AgeBand, count: number) {
+function ensureBots(count: number) {
   const profiles = useApp.getState().profiles;
   const missing: PublicProfile[] = [];
   const seen = new Set(Object.values(profiles).map((p) => p.nick.toLowerCase()));
   for (let i = 0; i < count; i++) {
-    const id = botId(band, i);
+    const id = botId(i);
     if (profiles[id]) continue;
-    const p = botProfile(band, i);
+    const p = botProfile(i);
     if (seen.has(p.nick.toLowerCase())) p.nick = `${p.nick}${i}`;
     seen.add(p.nick.toLowerCase());
     missing.push(p);
@@ -77,43 +61,115 @@ function ensureBots(band: AgeBand, count: number) {
   if (missing.length) upsertProfiles(missing);
 }
 
-function lineFor(band: AgeBand, r = rng) {
-  return band === 'adult' ? r.pick(ADULT_LINES) : r.pick(YOUTH_LINES);
-}
-
 function makeMessage(channelId: Id, seq: number, authorId: Id, text: string, createdAt: number, extra: Partial<Message> = {}): Message {
   return { id: `${channelId}:${seq}`, channelId, kind: 'user', authorId, text, createdAt, mentions: [], reactions: {}, seq, ...extra };
 }
 
-/** Deterministic history page for a channel, newest first going backwards from `beforeSeq`/`beforeTime`. */
-function generateHistory(channelId: Id, band: AgeBand, count: number, beforeSeq: number, beforeTime: number, writers: number, gapRange: [number, number]): Message[] {
-  const r = createRng(hashString(channelId) ^ (beforeSeq * 2654435761));
-  const out: Message[] = [];
-  let t = beforeTime;
-  for (let i = 1; i <= count; i++) {
-    t -= r.int(gapRange[0], gapRange[1]) * 1000;
-    const seq = beforeSeq - i;
-    const author = botId(band, r.int(0, writers - 1));
-    out.push(makeMessage(channelId, seq, author, lineFor(band, r), t));
-  }
-  out.reverse();
-  // Replies and reactions inside the page.
-  for (let i = 3; i < out.length; i++) {
-    const m = out[i]!;
-    if (r.chance(0.16)) {
-      const target = out[i - r.int(1, 3)]!;
-      if (target.authorId !== m.authorId) {
-        const profiles = useApp.getState().profiles;
-        const nick = profiles[target.authorId]?.nick ?? '';
-        const tpl = band === 'adult' ? r.pick(ADULT_REPLIES) : r.pick(YOUTH_REPLIES);
-        out[i] = { ...m, text: tpl.replace('{nick}', nick), replyTo: { messageId: target.id, authorId: target.authorId, excerpt: excerpt(target.text) } };
-      }
+/* --------------------------------------------------------------- director */
+
+interface ActiveThread {
+  thread: number;
+  pos: number;
+  authors: Id[];
+  opener?: { id: Id; authorId: Id; text: string };
+}
+
+/**
+ * Plays conversation threads for one channel. Keeps at most two threads open at a time,
+ * interleaves them like a real chat and draws new threads from a shuffle bag.
+ */
+/** Thread index of every scripted line, to recognise threads already on screen. */
+const THREAD_OF_LINE = new Map<string, number>();
+THREADS.forEach((th, i) => th.forEach((l) => THREAD_OF_LINE.set(l.t, i)));
+/**
+ * A thread that just ran is not drawn again before this many others have run (≈70 % of the
+ * pool, so a conversation returns at the earliest after ~120 messages; the pool is finite).
+ */
+const RECENT_LOCK = Math.floor(THREADS.length * 0.7);
+
+class Director {
+  private bag: number[] = [];
+  private active: ActiveThread[] = [];
+  private recent: number[] = [];
+  /** @param avoid threads already visible nearby (e.g. older pages must not repeat them) */
+  constructor(
+    private r: Rng,
+    private avoid: ReadonlySet<number> = new Set(),
+  ) {}
+
+  private draw(): number {
+    const busy = new Set(this.active.map((a) => a.thread));
+    const recent = new Set(this.recent);
+    // Drop entries that became busy or recent since the bag was filled.
+    while (this.bag.length && (busy.has(this.bag[this.bag.length - 1]!) || recent.has(this.bag[this.bag.length - 1]!))) this.bag.pop();
+    if (!this.bag.length) {
+      const all = THREADS.map((_, i) => i).filter((i) => !busy.has(i));
+      const fresh = all.filter((i) => !recent.has(i) && !this.avoid.has(i));
+      const relaxed = all.filter((i) => !recent.has(i));
+      this.bag = this.r.shuffle(fresh.length ? fresh : relaxed.length ? relaxed : all);
     }
+    const t = this.bag.pop()!;
+    this.recent.push(t);
+    if (this.recent.length > RECENT_LOCK) this.recent.shift();
+    return t;
+  }
+
+  /** Next line: text, author and the opener to reply to (if the line is an answer). */
+  next(pickAuthor: (exclude: Id[]) => Id): { text: string; authorId: Id; replyTo?: ActiveThread['opener']; done: (msg: Message) => void } {
+    const open = this.active.length === 0 || (this.active.length < 2 && this.r.chance(0.32));
+    let a: ActiveThread;
+    if (open) {
+      a = { thread: this.draw(), pos: 0, authors: [] };
+      this.active.push(a);
+    } else {
+      a = this.active[this.r.int(0, this.active.length - 1)]!;
+    }
+    const line = THREADS[a.thread]![a.pos]!;
+    // The opener may come back later in the thread (e.g. to say thanks), nobody else twice.
+    const exclude = a.pos === 0 ? [] : a.authors.slice(a.pos >= 2 ? 1 : 0);
+    const backToOpener = a.pos >= 2 && !line.r && a.opener;
+    const authorId = backToOpener ? a.opener!.authorId : pickAuthor(exclude);
+    const replyTo = line.r ? a.opener : undefined;
+    const done = (msg: Message) => {
+      if (a.pos === 0) a.opener = { id: msg.id, authorId: msg.authorId, text: msg.text };
+      a.authors.push(authorId);
+      a.pos++;
+      if (a.pos >= THREADS[a.thread]!.length) this.active = this.active.filter((x) => x !== a);
+    };
+    return { text: line.t, authorId, replyTo, done };
+  }
+}
+
+function pickWith(r: Rng, writers: number, base = 0) {
+  return (exclude: Id[]) => {
+    for (let i = 0; i < 6; i++) {
+      const id = botId(base + r.int(0, writers - 1));
+      if (!exclude.includes(id)) return id;
+    }
+    return botId(base + r.int(0, writers - 1));
+  };
+}
+
+/** Deterministic history page, generated forward so threads read in order. */
+function generateHistory(channelId: Id, count: number, endSeq: number, endTime: number, writers: number, gapRange: [number, number], director?: Director): Message[] {
+  const r = createRng(hashString(channelId) ^ (endSeq * 2654435761));
+  const d = director ?? new Director(r);
+  const gaps = Array.from({ length: count }, () => r.int(gapRange[0], gapRange[1]) * 1000);
+  let t = endTime - gaps.reduce((x, y) => x + y, 0);
+  const out: Message[] = [];
+  const pick = pickWith(r, writers);
+  for (let i = 0; i < count; i++) {
+    t += gaps[i]!;
+    const seq = endSeq - count + i;
+    const step = d.next(pick);
+    const msg = makeMessage(channelId, seq, step.authorId, step.text, t, step.replyTo ? { replyTo: { messageId: step.replyTo.id, authorId: step.replyTo.authorId, excerpt: excerpt(step.replyTo.text) } } : {});
+    step.done(msg);
     if (r.chance(0.22)) {
       const kind = r.pick(REACTION_KINDS);
       const n = r.int(1, 6);
-      out[i] = { ...out[i]!, reactions: { [kind]: Array.from({ length: n }, (_, k) => botId(band, (i + k * 7) % writers)) } };
+      msg.reactions = { [kind]: Array.from({ length: n }, (_, k) => botId((i + k * 7) % writers)) };
     }
+    out.push(msg);
   }
   return out;
 }
@@ -130,6 +186,7 @@ class DemoEngine {
   private batchMs: number[] = [];
   private started = false;
   private issued = new Map<Id, number>();
+  private directors = new Map<Id, Director>();
   private rendered = 0;
 
   /** The message list reports how many rows it currently renders (bounded DOM check). */
@@ -145,11 +202,22 @@ class DemoEngine {
     return n;
   }
 
+  private director(channelId: Id): Director {
+    let d = this.directors.get(channelId);
+    if (!d) {
+      d = new Director(createRng(hashString(channelId) ^ SEED));
+      this.directors.set(channelId, d);
+    }
+    return d;
+  }
+
   init() {
     engineHooks.onPersonaStart = () => this.restart();
     engineHooks.onOwnMessage = (cid, m) => this.onOwnMessage(cid, m);
     engineHooks.onRequestSent = (id) => this.onRequestSent(id);
     engineHooks.onRequestAccepted = (id) => this.onRequestAccepted(id);
+    engineHooks.onImagesAllowed = (id) => this.onImagesAllowed(id);
+    engineHooks.onImageConsentAsked = (id) => this.onImageConsentAsked(id);
     engineHooks.ensureChannel = (id) => this.ensureChannel(id);
     document.addEventListener('visibilitychange', () => this.onVisibility());
     window.addEventListener('online', () => this.reconnect());
@@ -163,14 +231,13 @@ class DemoEngine {
     this.stop();
     const persona = currentPersona();
     if (!persona) return;
-    const band = persona.band;
-    ensureBots(band, Math.max(writersFor(band), band === 'adult' ? BOT_COUNT.adult : BOT_COUNT.youth));
-    upsertProfiles(allPersonas(useApp.getState().custom).filter((p) => p.band === band).map(personaProfile));
+    ensureBots(Math.max(writersFor(), BOT_COUNT));
+    upsertProfiles(allPersonas(useApp.getState().custom).map(personaProfile));
     const me = meProfile();
     if (me) upsertProfiles([me]);
-    this.ensureChannel(globalRoomId(band));
-    if (band === 'adult') this.seedConversations();
-    this.seedModeration(band);
+    this.ensureChannel(GLOBAL_ROOM_ID);
+    this.seedConversations();
+    this.seedModeration();
     this.started = true;
     this.flushTimer = setInterval(() => this.flush(), FLUSH_MS);
     this.ambientTimer = setInterval(() => this.ambient(), 1400);
@@ -187,6 +254,7 @@ class DemoEngine {
     this.timers = [];
     this.buffer.clear();
     this.issued.clear();
+    this.directors.clear();
     this.started = false;
   }
 
@@ -219,22 +287,17 @@ class DemoEngine {
   ensureChannel(channelId: Id) {
     const s = useApp.getState();
     if (s.channels[channelId]) return;
-    const band = bandOf(s);
-    const isGlobal = channelId === globalRoomId(band);
-    const isDm = channelId.startsWith('dm:');
-    if (isDm) {
+    if (channelId.startsWith('dm:')) {
       putChannel(channelId, emptyChannel());
       return;
     }
-    const writers = isGlobal ? Math.min(writersFor(band), 64) : 18;
+    const isGlobal = channelId === GLOBAL_ROOM_ID;
+    const writers = isGlobal ? Math.min(writersFor(), 64) : ROOM_WRITERS;
     const kind = isGlobal ? 'global' : 'room';
     const now = Date.now();
     const base = 1_000_000;
-    const hist = generateHistory(channelId, band, HISTORY_INITIAL[kind], base, now - 15_000, writers, isGlobal ? [8, 70] : [40, 600]);
-    const room = channelId;
-    if (isGlobal) {
-      hist.push({ ...makeMessage(room, base, 'system', SYSTEM_WELCOME[band], now - 10_000), kind: 'system' });
-    }
+    // The live director continues where the visible history ends: no thread repeats across the seam.
+    const hist = generateHistory(channelId, HISTORY_INITIAL[kind], base, now - 15_000, writers, isGlobal ? [8, 70] : [40, 600], this.director(channelId));
     putChannel(channelId, {
       ids: hist.map((m) => m.id),
       byId: Object.fromEntries(hist.map((m) => [m.id, m])),
@@ -252,20 +315,19 @@ class DemoEngine {
     const ch = s.channels[channelId];
     if (!ch || ch.loadingOlder || ch.historyLeft <= 0) return;
     patchChannel(channelId, { loadingOlder: true });
-    const band = bandOf(s);
-    const isDm = channelId.startsWith('dm:');
     const first = ch.ids.length ? ch.byId[ch.ids[0]!] : undefined;
     const beforeTime = first?.createdAt ?? Date.now();
     this.later(() => {
       const count = Math.min(PAGE, ch.historyLeft);
-      let page: Message[];
-      if (isDm) {
-        const conv = Object.values(useApp.getState().conversations).find((c) => dmChannel(c.id) === channelId);
-        page = conv ? this.dmHistory(channelId, conv, count, ch.minSeq, beforeTime) : [];
-      } else {
-        const isGlobal = channelId === globalRoomId(band);
-        page = generateHistory(channelId, band, count, ch.minSeq, beforeTime, isGlobal ? Math.min(writersFor(band), 64) : 18, isGlobal ? [8, 70] : [40, 600]);
+      const isGlobal = channelId === GLOBAL_ROOM_ID;
+      // Threads already held in this channel are not told again further back in time.
+      const held = new Set<number>();
+      for (const id of useApp.getState().channels[channelId]?.ids ?? []) {
+        const t = THREAD_OF_LINE.get(useApp.getState().channels[channelId]!.byId[id]?.text ?? '');
+        if (t !== undefined) held.add(t);
       }
+      const r = createRng(hashString(channelId) ^ (ch.minSeq * 2654435761));
+      const page = generateHistory(channelId, count, ch.minSeq, beforeTime - 30_000, isGlobal ? Math.min(writersFor(), 64) : ROOM_WRITERS, isGlobal ? [8, 70] : [40, 600], new Director(r, held));
       prependMessages(channelId, page, ch.historyLeft - count);
     }, 450 + rng.int(0, 300));
   }
@@ -303,27 +365,15 @@ class DemoEngine {
 
   private generateOne() {
     const s = useApp.getState();
-    const band = bandOf(s);
-    const gid = globalRoomId(band);
-    // 85% of traffic to Global, the rest to the focused room (if any).
-    const target = this.focusedRoom && this.focusedRoom !== gid && rng.chance(0.3) ? this.focusedRoom : gid;
-    const ch = s.channels[target];
-    if (!ch) return;
-    const writers = target === gid ? writersFor(band) : 18;
-    ensureBots(band, writers);
-    const authorId = botId(band, rng.int(0, writers - 1));
+    // ~70 % of traffic to Global, the rest to the focused room (if any).
+    const target = this.focusedRoom && this.focusedRoom !== GLOBAL_ROOM_ID && rng.chance(0.3) ? this.focusedRoom : GLOBAL_ROOM_ID;
+    if (!s.channels[target]) return;
+    const writers = target === GLOBAL_ROOM_ID ? writersFor() : ROOM_WRITERS;
+    ensureBots(writers);
+    const step = this.director(target).next(pickWith(rng, writers));
+    const msg = makeMessage(target, this.nextSeq(target), step.authorId, step.text, Date.now(), step.replyTo ? { replyTo: { messageId: step.replyTo.id, authorId: step.replyTo.authorId, excerpt: excerpt(step.replyTo.text) } } : {});
+    step.done(msg);
     const buffered = this.buffer.get(target) ?? [];
-    const seq = this.nextSeq(target);
-    let msg = makeMessage(target, seq, authorId, lineFor(band), Date.now());
-    // Occasional reply to a recent message.
-    if (rng.chance(0.18) && ch.ids.length > 5) {
-      const target2 = ch.byId[ch.ids[ch.ids.length - rng.int(1, 5)]!];
-      if (target2 && target2.kind === 'user' && target2.authorId !== authorId && !target2.deleted) {
-        const nick = s.profiles[target2.authorId]?.nick ?? '';
-        const tpl = band === 'adult' ? rng.pick(ADULT_REPLIES) : rng.pick(YOUTH_REPLIES);
-        msg = { ...msg, text: tpl.replace('{nick}', nick), replyTo: { messageId: target2.id, authorId: target2.authorId, excerpt: excerpt(target2.text) } };
-      }
-    }
     buffered.push(msg);
     this.buffer.set(target, buffered);
   }
@@ -361,21 +411,20 @@ class DemoEngine {
   private ambient() {
     const s = useApp.getState();
     if (!s.demo.running || document.hidden || !s.personaId) return;
-    const band = bandOf(s);
-    const gid = globalRoomId(band);
-    const ch = s.channels[gid];
+    const ch = s.channels[GLOBAL_ROOM_ID];
+    const writers = writersFor();
     if (ch && ch.ids.length && rng.chance(0.55)) {
       const m = ch.byId[ch.ids[ch.ids.length - rng.int(1, Math.min(12, ch.ids.length))]!];
-      if (m && m.kind === 'user' && !m.deleted) toggleReaction(gid, m.id, rng.pick(REACTION_KINDS), botId(band, rng.int(0, writersFor(band) - 1)));
+      if (m && m.kind === 'user' && !m.deleted) toggleReaction(GLOBAL_ROOM_ID, m.id, rng.pick(REACTION_KINDS), botId(rng.int(0, writers - 1)));
     }
     if (rng.chance(0.35)) {
       const n = rng.int(1, 3);
-      const typing = Array.from({ length: n }, () => botId(band, rng.int(0, writersFor(band) - 1)));
-      patchChannel(gid, { typing });
-      this.later(() => patchChannel(gid, { typing: [] }), rng.int(1800, 3400));
+      const typing = Array.from({ length: n }, () => botId(rng.int(0, writers - 1)));
+      patchChannel(GLOBAL_ROOM_ID, { typing });
+      this.later(() => patchChannel(GLOBAL_ROOM_ID, { typing: [] }), rng.int(1800, 3400));
     }
     if (rng.chance(0.2)) {
-      const id = botId(band, rng.int(0, Math.min(writersFor(band), 64) - 1));
+      const id = botId(rng.int(0, Math.min(writers, 64) - 1));
       const p = s.profiles[id];
       if (p) upsertProfiles([{ ...p, presence: rng.pick(['online', 'online', 'open', 'away', 'dnd'] as const) }]);
     }
@@ -387,19 +436,17 @@ class DemoEngine {
     const s = useApp.getState();
     const me = meProfile(s);
     if (!me) return;
-    const band = bandOf(s);
     if (channelId.startsWith('dm:')) return this.dmReply(channelId, m);
-    // Someone reacts, one or two people answer.
-    this.later(() => toggleReaction(channelId, m.id, rng.pick(REACTION_KINDS), botId(band, rng.int(0, 20))), rng.int(1200, 3500));
+    // Someone reacts, one person answers.
+    this.later(() => toggleReaction(channelId, m.id, rng.pick(REACTION_KINDS), botId(rng.int(0, 20))), rng.int(1200, 3500));
     if (!rng.chance(0.75)) return;
-    const responder = botId(band, rng.int(0, Math.min(writersFor(band), 40) - 1));
+    const responder = botId(rng.int(0, Math.min(writersFor(), 40) - 1));
     this.later(() => patchChannel(channelId, { typing: [responder] }), 900);
     this.later(() => {
       patchChannel(channelId, { typing: [] });
       const ch = useApp.getState().channels[channelId];
       if (!ch) return;
-      const tpl = band === 'adult' ? rng.pick(RESPONSES_TO_ME) : rng.pick(YOUTH_RESPONSES_TO_ME);
-      const text = tpl.replace('{me}', `@${me.nick}`);
+      const text = rng.pick(RESPONSES_TO_ME).replace('{me}', `@${me.nick}`);
       const reply = makeMessage(channelId, this.nextSeq(channelId), responder, text, Date.now(), {
         mentions: [me.id],
         replyTo: m.deleted ? undefined : { messageId: m.id, authorId: m.authorId, excerpt: excerpt(m.text) },
@@ -412,23 +459,18 @@ class DemoEngine {
 
   /* ---------------------------------------------------------- conversations */
 
-  private dmHistory(channelId: Id, conv: Conversation, count: number, beforeSeq: number, beforeTime: number): Message[] {
+  /** A scripted private conversation, played in order (peer first), ending at `endTime`. */
+  private dmHistory(channelId: Id, conv: Conversation, script: string[], endSeq: number, endTime: number): Message[] {
     const me = currentPersona();
     if (!me) return [];
-    const r = createRng(hashString(channelId) ^ beforeSeq);
-    const lines = [
-      'Hey, wie geht’s dir?', 'Ganz gut, danke! Und dir?', 'Bin gerade vom Spaziergang zurück.', 'Schön! Wo warst du unterwegs?', 'Unten am Fluss, war richtig windig.',
-      'Hast du die Empfehlung aus der Midnight Lounge schon gehört?', 'Ja, die Platte ist wirklich großartig.', 'Wollen wir am Dienstag beim Stammtisch vorbeischauen?', 'Gern, ich bin dabei.',
-      'Danke nochmal für den Tipp gestern 🙏', 'Gerne doch!', 'Ich lese gerade ein spannendes Buch über Leuchttürme.', 'Klingt nach dir 😄',
-    ];
-    const out: Message[] = [];
-    let t = beforeTime;
-    for (let i = 1; i <= count; i++) {
-      t -= r.int(60, 3600) * 1000;
-      const mine = r.chance(0.45);
-      out.push(makeMessage(channelId, beforeSeq - i, mine ? me.id : conv.peerId, r.pick(lines), t, { delivery: mine ? 'read' : undefined }));
-    }
-    return out.reverse();
+    const r = createRng(hashString(channelId));
+    const gaps = script.map(() => r.int(40, 1500) * 1000);
+    let t = endTime - gaps.reduce((a, b) => a + b, 0);
+    return script.map((text, i) => {
+      t += gaps[i]!;
+      const mine = i % 2 === 1;
+      return makeMessage(channelId, endSeq - script.length + i, mine ? me.id : conv.peerId, text, t, { delivery: mine ? 'read' : undefined });
+    });
   }
 
   private seedConversations() {
@@ -436,16 +478,16 @@ class DemoEngine {
     const me = currentPersona(s);
     if (!me) return;
     const now = Date.now();
-    const specs: { peer: number; state: Conversation['state']; requestedBy: 'me' | 'peer'; unread: number; note?: string; image?: boolean; minutesAgo: number }[] = [
-      { peer: 2, state: 'accepted', requestedBy: 'peer', unread: 2, minutesAgo: 4 },
-      { peer: 7, state: 'accepted', requestedBy: 'me', unread: 0, image: true, minutesAgo: 55 },
-      { peer: 11, state: 'accepted', requestedBy: 'peer', unread: 0, minutesAgo: 60 * 20 },
+    const specs: { peer: number; state: Conversation['state']; requestedBy: 'me' | 'peer'; unread: number; note?: string; script?: number; imageOffer?: boolean; imagesAllowed?: boolean; minutesAgo: number }[] = [
+      { peer: 2, state: 'accepted', requestedBy: 'peer', unread: 2, script: 0, minutesAgo: 4 },
+      { peer: 7, state: 'accepted', requestedBy: 'me', unread: 0, script: 1, imageOffer: true, minutesAgo: 55 },
+      { peer: 11, state: 'accepted', requestedBy: 'peer', unread: 0, script: 2, minutesAgo: 60 * 20 },
       { peer: 15, state: 'pending', requestedBy: 'peer', unread: 0, note: 'Hi! Ich mochte deinen Beitrag über alte Platten. Lust zu schreiben?', minutesAgo: 12 },
       { peer: 23, state: 'pending', requestedBy: 'peer', unread: 0, note: 'Hallo, ich bin neu in Bremen-Nord und suche Tipps 🙂', minutesAgo: 90 },
     ];
     const conversations: Record<Id, Conversation> = {};
     for (const spec of specs) {
-      const peerId = botId('adult', spec.peer);
+      const peerId = botId(spec.peer);
       if (s.blocked.includes(peerId)) continue;
       const id = `conv-${spec.peer}`;
       const flags = s.convFlags[peerId];
@@ -458,6 +500,9 @@ class DemoEngine {
         favorite: flags?.favorite ?? spec.peer === 2,
         archived: flags?.archived ?? false,
         muted: flags?.muted ?? false,
+        imagesAllowed: flags?.imagesAllowed ?? false,
+        peerAllowsImages: spec.peer === 7,
+        imageOffer: spec.imageOffer && !(flags?.imagesAllowed ?? false) && s.prefs.receiveImages ? true : undefined,
         unread: spec.unread,
         peerTyping: false,
         createdAt: now - spec.minutesAgo * 60_000 - 86_400_000,
@@ -467,17 +512,9 @@ class DemoEngine {
       const cid = dmChannel(id);
       const base = 10_000;
       let msgs: Message[] = [];
-      if (spec.state === 'accepted') {
-        msgs = this.dmHistory(cid, conv, HISTORY_INITIAL.dm, base, conv.lastActivity);
-        const last = msgs[msgs.length - 1];
-        if (last) last.createdAt = conv.lastActivity;
-        if (spec.image) {
-          msgs.push(
-            makeMessage(cid, base, conv.peerId, 'Sonnenuntergang von gestern Abend 🌅', conv.lastActivity + 1000, {
-              image: { src: 'demo/weser-sunset.svg', alt: 'Illustration: Sonnenuntergang über einem Fluss (fiktives Demo-Bild)', width: 1200, height: 800 },
-            }),
-          );
-        }
+      if (spec.state === 'accepted' && spec.script !== undefined) {
+        msgs = this.dmHistory(cid, conv, DM_SCRIPTS[spec.script]!, base, conv.lastActivity);
+        if (spec.imageOffer && conv.imagesAllowed) msgs.push(this.demoImageFrom(cid, base, conv, conv.lastActivity + 1000));
         if (spec.unread) {
           msgs.push(makeMessage(cid, base + 1, conv.peerId, 'Bist du heute Abend im Global Chat?', now - 5 * 60_000));
           msgs.push(makeMessage(cid, base + 2, conv.peerId, 'Ich hätte noch eine Frage zu der Platte 😊', now - 4 * 60_000));
@@ -488,12 +525,18 @@ class DemoEngine {
         byId: Object.fromEntries(msgs.map((m) => [m.id, m])),
         seq: base + 3,
         minSeq: msgs[0]?.seq ?? base,
-        historyLeft: spec.state === 'accepted' ? HISTORY_TOTAL.dm - HISTORY_INITIAL.dm : 0,
+        historyLeft: 0,
         loadingOlder: false,
         typing: [],
       });
     }
     useApp.setState({ conversations });
+  }
+
+  private demoImageFrom(cid: Id, seq: number, conv: Conversation, at: number): Message {
+    return makeMessage(cid, seq, conv.peerId, 'Sonnenuntergang von gestern Abend 🌅', at, {
+      image: { src: 'demo/weser-sunset.svg', alt: 'Illustration: Sonnenuntergang über einem Fluss (fiktives Demo-Bild)', width: 1200, height: 800 },
+    });
   }
 
   private dmReply(channelId: Id, m: Message) {
@@ -515,7 +558,8 @@ class DemoEngine {
       });
       const ch = useApp.getState().channels[channelId];
       if (!ch) return;
-      appendMessages(channelId, [makeMessage(channelId, this.nextSeq(channelId), conv.peerId, rng.pick(DM_REPLIES), Date.now())]);
+      const text = m.image ? 'Schönes Bild, danke fürs Teilen!' : rng.pick(DM_REPLIES);
+      appendMessages(channelId, [makeMessage(channelId, this.nextSeq(channelId), conv.peerId, text, Date.now())]);
     }, rng.int(3600, 5600));
   }
 
@@ -542,20 +586,49 @@ class DemoEngine {
     }
   }
 
+  /** The viewer allowed images from this person: the waiting demo image is delivered (covered). */
+  private onImagesAllowed(conversationId: Id) {
+    const c = useApp.getState().conversations[conversationId];
+    if (!c) return;
+    const cid = dmChannel(conversationId);
+    this.later(() => {
+      const cur = useApp.getState().conversations[conversationId];
+      if (!cur?.imagesAllowed || !useApp.getState().prefs.receiveImages) return;
+      appendMessages(cid, [this.demoImageFrom(cid, this.nextSeq(cid), cur, Date.now())]);
+      patchConversation(conversationId, { lastActivity: Date.now() });
+    }, 900);
+  }
+
+  /** The viewer asked the peer for consent to send images: the simulated peer agrees. */
+  private onImageConsentAsked(conversationId: Id) {
+    this.later(() => {
+      const c = useApp.getState().conversations[conversationId];
+      if (!c || c.state !== 'accepted') return;
+      patchConversation(conversationId, { peerAllowsImages: true, imageConsentAsked: false });
+      const cid = dmChannel(conversationId);
+      appendMessages(cid, [{ ...makeMessage(cid, this.nextSeq(cid), 'system', 'Bilder an diese Person sind jetzt erlaubt (simulierte Zustimmung).', Date.now()), kind: 'system' }]);
+    }, 2600);
+  }
+
   /* ------------------------------------------------------------ moderation */
 
-  private seedModeration(band: AgeBand) {
+  private seedModeration() {
     const now = Date.now();
-    const p = (i: number) => botId(band, i);
+    const p = (i: number) => botId(i);
     useApp.setState({
       cases: [
         {
-          id: 'case-demo-1', category: 'spam', priority: 'normal', status: 'open', band, reporterId: p(4), subjectId: p(31),
+          id: 'case-demo-1', category: 'spam', priority: 'normal', status: 'open', reporterId: p(4), subjectId: p(31),
           excerpt: 'Beispieltext einer gemeldeten Werbenachricht (fiktiv).', createdAt: now - 18 * 60_000,
           timeline: [{ at: now - 18 * 60_000, actorId: p(4), text: 'Meldung eingegangen' }],
         },
         {
-          id: 'case-demo-2', category: 'unwanted-contact', priority: 'high', status: 'assigned', band, reporterId: p(9), subjectId: p(27),
+          id: 'case-demo-4', category: 'minor', priority: 'high', status: 'open', reporterId: p(9), subjectId: p(44),
+          note: 'Hinweis: Person schreibt im Chat, sie gehe noch zur Schule (fiktiver Demo-Fall).', excerpt: 'Morgen muss ich wieder früh zur Schule, 9. Klasse ist anstrengend.', createdAt: now - 42 * 60_000,
+          timeline: [{ at: now - 42 * 60_000, actorId: p(9), text: 'Meldung eingegangen: mutmaßlich minderjährig' }],
+        },
+        {
+          id: 'case-demo-2', category: 'unwanted-contact', priority: 'high', status: 'assigned', reporterId: p(9), subjectId: p(27),
           note: 'Wiederholte Anfragen nach Ablehnung (fiktiver Demo-Fall).', assigneeId: p(5), createdAt: now - 3 * 3600_000,
           timeline: [
             { at: now - 3 * 3600_000, actorId: p(9), text: 'Meldung eingegangen' },
@@ -563,7 +636,7 @@ class DemoEngine {
           ],
         },
         {
-          id: 'case-demo-3', category: 'other', priority: 'low', status: 'resolved', band, reporterId: p(12), subjectId: p(40), action: 'none', reason: 'Missverständnis, kein Regelverstoß.',
+          id: 'case-demo-3', category: 'other', priority: 'low', status: 'resolved', reporterId: p(12), subjectId: p(40), action: 'none', reason: 'Missverständnis, kein Regelverstoß.',
           createdAt: now - 26 * 3600_000,
           timeline: [
             { at: now - 26 * 3600_000, actorId: p(12), text: 'Meldung eingegangen' },
@@ -575,7 +648,7 @@ class DemoEngine {
     });
     audit({ actorId: p(5), permission: 'report.resolve', scope: { kind: 'case', id: 'case-demo-3' }, action: 'case.resolve.none', objectType: 'case', objectId: 'case-demo-3', caseId: 'case-demo-3', outcome: 'success', reason: 'Missverständnis, kein Regelverstoß.' });
     audit({ actorId: p(5), permission: 'report.assign', scope: { kind: 'case', id: 'case-demo-2' }, action: 'case.assign', objectType: 'case', objectId: 'case-demo-2', caseId: 'case-demo-2', outcome: 'success' });
-    audit({ actorId: 'demo-owner', permission: 'role.assign', scope: { kind: 'global' }, action: 'role.grant', objectType: 'account', objectId: 'p-selin', outcome: 'success', reason: 'Probezeit erfolgreich abgeschlossen (fiktiv).', diff: [{ field: 'roles', before: 'member, moderator', after: 'member, moderator, senior-moderator' }] });
+    audit({ actorId: 'demo-owner', permission: 'role.assign', scope: { kind: 'global' }, action: 'role.grant', objectType: 'account', objectId: 'p-selin', outcome: 'success', reason: 'Gesonderte Rollenprüfung und Probezeit abgeschlossen (fiktiv).', diff: [{ field: 'roles', before: 'member, moderator', after: 'member, moderator, senior-moderator' }] });
   }
 
   /* ------------------------------------------------------------- controls */
@@ -588,7 +661,7 @@ class DemoEngine {
 
   setScenario(scenario: keyof typeof SCENARIOS) {
     useApp.setState((s) => ({ demo: { ...s.demo, scenario, rateOverride: null } }));
-    ensureBots(bandOf(), writersFor(bandOf()));
+    ensureBots(writersFor());
     this.scheduleNext();
   }
 

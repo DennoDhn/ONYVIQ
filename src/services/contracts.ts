@@ -1,5 +1,4 @@
 import type {
-  AgeBand,
   AuditEvent,
   Conversation,
   Id,
@@ -11,6 +10,7 @@ import type {
   ReportCategory,
   Room,
 } from '../domain/types';
+import type { SignalItem } from '../domain/signal';
 
 /**
  * Service contracts. The UI talks to these, never to a concrete backend.
@@ -59,12 +59,12 @@ export interface DirectService {
 
 export interface ProfileService {
   get(id: Id): Promise<PublicProfile | null>;
-  /** Only returns profiles of the caller's age band. */
-  search(query: string, band: AgeBand): Promise<PublicProfile[]>;
+  /** Only public profile fields (nickname and what the person released). Never registration data. */
+  search(query: string): Promise<PublicProfile[]>;
 }
 
 export interface RoomService {
-  list(band: AgeBand): Promise<Room[]>;
+  list(): Promise<Room[]>;
   propose(input: { name: string; description: string }): Promise<{ id: Id; state: 'submitted' }>;
 }
 
@@ -76,4 +76,11 @@ export interface ModerationService {
 
 export interface AuditService {
   list(filter: Partial<Pick<AuditEvent, 'actorId' | 'action' | 'objectType' | 'outcome'>>): Promise<AuditEvent[]>;
+}
+
+/** ONYVIQ Signal (prepared, not implemented in v0.5; see domain/signal.ts for the rules). */
+export interface SignalService {
+  /** Published items only; fictional demo items carry `fictional: true` and their label. */
+  list(input: { region?: string; cursor?: string }): Promise<Page<SignalItem>>;
+  get(id: Id): Promise<SignalItem | null>;
 }

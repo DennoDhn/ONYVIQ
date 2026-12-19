@@ -9,10 +9,12 @@ export const INTEREST_LABEL: Record<Interest, string> = {
 };
 
 export const THEMES: { id: ThemeId; name: string; note: string; swatch: [string, string, string] }[] = [
-  { id: 'obsidian-gold', name: 'Obsidian Gold', note: 'Signature', swatch: ['#090b0e', '#171a20', '#d6bc8b'] },
-  { id: 'midnight-sapphire', name: 'Midnight Sapphire', note: 'Mondlicht, Saphir', swatch: ['#070a12', '#141b28', '#b8c7dc'] },
-  { id: 'royal-emerald', name: 'Royal Emerald', note: 'Tiefgrün, Messing', swatch: ['#060b09', '#131d18', '#48b08d'] },
-  { id: 'crimson-noir', name: 'Crimson Noir', note: 'Ochsenblut, Roségold', swatch: ['#0b0809', '#1c1517', '#d9a6ad'] },
-  { id: 'arctic-platinum', name: 'Arctic Platinum', note: 'Tageslicht, Stahl', swatch: ['#f4f3f0', '#ffffff', '#8a6d3b'] },
-  { id: 'amethyst', name: 'Amethyst', note: 'Graphit, Lavendel', swatch: ['#09080c', '#19161f', '#c7b3e6'] },
+  { id: 'obsidian', name: 'Obsidian', note: 'Titan, Champagner', swatch: ['#08090b', '#16181c', '#d9bf8c'] },
+  { id: 'saphir', name: 'Saphir', note: 'Saphirglas, Platin', swatch: ['#060912', '#121a2a', '#c4d0e2'] },
+  { id: 'platin', name: 'Platin', note: 'Aluminium, Tageslicht', swatch: ['#eceae6', '#fbfaf8', '#5b6470'] },
+];
+
+export const FX_LEVELS: { id: 'calm' | 'vivid'; name: string; note: string }[] = [
+  { id: 'calm', name: 'Ruhig', note: 'Volle Materialtiefe, Licht steht still' },
+  { id: 'vivid', name: 'Lebendig', note: 'Mikroanimationen, Lichtbewegung, Reaktionen' },
 ];

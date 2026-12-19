@@ -2,9 +2,12 @@
  * ONYVIQ domain model.
  *
  * Invariants (enforced by policies in this folder, and later by the server):
+ * - ONYVIQ is for adults (18+) only. Age is a self-declaration at sign-up; it is never presented
+ *   as a verified fact. Sign-ups with a stated age under 18 are rejected.
  * - PublicProfile never carries account data (e-mail, birth date, legal name).
- * - Age bands are strictly separated: no entity of one band is ever visible to the other.
  * - Account type, rank, title and role are independent dimensions. Rank and title never grant permissions.
+ * - Special roles (moderation, editorial, press, events, venues) require a separate role check,
+ *   distinct from the ordinary sign-up.
  * - The demo adapter's policy checks are a UX simulation, not a security boundary.
  */
 
@@ -13,18 +16,17 @@ export type IsoTime = string;
 /** Epoch milliseconds. */
 export type Millis = number;
 
-export type AgeBand = 'adult' | 'youth';
-export const AGE_BAND_LABEL: Record<AgeBand, string> = { adult: '18+', youth: '14–17' };
+/** Minimum age for an account. Self-declared, never verified by ONYVIQ itself. */
+export const MIN_AGE = 18;
 
-export type VerificationState = 'unverified' | 'pending' | 'verified' | 'revoked';
+/** Separate check for special roles (not part of the ordinary sign-up). */
+export type RoleCheckState = 'none' | 'pending' | 'checked' | 'revoked';
 export type AccountType = 'member' | 'team';
 
 export type PresenceState = 'online' | 'away' | 'dnd' | 'open' | 'invisible';
 
 export type Interest = 'talk' | 'friends' | 'meet' | 'flirt' | 'photos';
-/** Interests visible in the adult band. The youth band only supports neutral conversation. */
-export const ADULT_INTERESTS: Interest[] = ['talk', 'friends', 'meet', 'flirt', 'photos'];
-export const YOUTH_INTERESTS: Interest[] = ['talk', 'friends'];
+export const INTERESTS: Interest[] = ['talk', 'friends', 'meet', 'flirt', 'photos'];
 
 export type Rank = 'member' | 'regular' | 'insider' | 'ambassador' | 'elite' | 'legacy';
 export const RANK_ORDER: Rank[] = ['member', 'regular', 'insider', 'ambassador', 'elite', 'legacy'];
@@ -80,44 +82,58 @@ export interface Cosmetics {
   nameAccent?: boolean;
 }
 
-/** Public projection. Safe to show to any member of the same age band. */
+/**
+ * Demo portrait: id of a synthetic, AI-generated image of a fictional adult (see assets/LICENSES.md).
+ * Only ever assigned to labelled fictional demo personas. Real accounts would upload their own image.
+ */
+export const PORTRAIT_IDS = ['p01', 'p02', 'p03', 'p04', 'p05', 'p06', 'p07', 'p08', 'p09', 'p10', 'p11', 'p12', 'p13', 'p14', 'p15', 'p16'] as const;
+export type PortraitId = (typeof PORTRAIT_IDS)[number];
+
+/** Public projection. Contains only the nickname and information the person released. */
 export interface PublicProfile {
   id: Id;
   nick: string;
-  band: AgeBand;
-  /** Derived, optional and coarse. Never the birth date. */
-  ageLabel?: string;
   presence: PresenceState;
   interests: Interest[];
   interestsVisible: boolean;
   rank?: Rank;
   title?: TitleId;
-  /** Public team badge: derived from verified grants server-side, never user-chosen. */
+  /** Public team badge: derived server-side from role grants after the separate role check, never user-chosen. */
   teamBadge?: 'moderator' | 'host' | 'editor' | 'press' | 'support' | 'team';
   bio?: string;
   hue: number;
   cosmetics?: Cosmetics;
+  /** Fictional demo persona with a synthetic portrait; undefined = monogram. */
+  portrait?: PortraitId;
   /** True for every account in the demo. */
   demo: true;
 }
 
-/** Private projection. Never mapped into public DTOs. */
+/**
+ * Private account data from the sign-up. Never mapped into public DTOs, never shown publicly.
+ * In the GitHub Pages demo none of these fields is stored or sent: sign-up is a local simulation.
+ */
 export interface PrivateAccount {
   id: Id;
+  firstName: string;
+  lastName: string;
   email: string;
+  /** Self-declared. Used once to reject sign-ups under 18; not a verified fact. */
   birthDate: string;
-  legalName?: string;
-  verification: VerificationState;
+  /** Explicit confirmation of being of age, with timestamp. */
+  adultConfirmedAt: IsoTime;
+  termsAcceptedAt: IsoTime;
   type: AccountType;
   grants: PermissionGrant[];
+  /** Separate check for special roles only. */
+  roleCheck: RoleCheckState;
 }
 
 export type ChannelKind = 'room' | 'direct';
-export type RoomCategory = 'global' | 'lounge' | 'topic' | 'youth';
+export type RoomCategory = 'global' | 'lounge' | 'topic';
 export type RoomStatus = 'active' | 'closed' | 'archived';
 
 export interface RoomPolicy {
-  band: AgeBand;
   /** Seconds between messages per member; 0 = off. */
   slowModeSeconds: number;
   maxLength: number;
@@ -183,7 +199,7 @@ export interface Message {
   mentions: Id[];
   reactions: Partial<Record<ReactionKind, Id[]>>;
   delivery?: DeliveryState;
-  /** Only in adult direct messages. Never in rooms. */
+  /** Only in private conversations after the recipient's consent. Never in Global or rooms. */
   image?: MessageImage;
   /** Monotonic sequence number within the channel (deterministic order). */
   seq: number;
@@ -201,17 +217,27 @@ export interface Conversation {
   favorite: boolean;
   archived: boolean;
   muted: boolean;
+  /** The viewer's separate consent to receive images from this person. Off by default. */
+  imagesAllowed: boolean;
+  /** The peer's consent to receive images from the viewer (simulated in the demo). */
+  peerAllowsImages: boolean;
+  /** The peer wants to send an image and waits for the viewer's consent. */
+  imageOffer?: boolean;
+  /** The viewer asked the peer for consent to send images. */
+  imageConsentAsked?: boolean;
   unread: number;
   peerTyping: boolean;
   createdAt: Millis;
   lastActivity: Millis;
 }
 
-export type ReportCategory = 'spam' | 'harassment' | 'unwanted-contact' | 'fraud' | 'sexual' | 'privacy' | 'other';
+export type ReportCategory = 'spam' | 'harassment' | 'unwanted-contact' | 'unwanted-images' | 'minor' | 'fraud' | 'sexual' | 'privacy' | 'other';
 export const REPORT_CATEGORIES: { id: ReportCategory; label: string }[] = [
   { id: 'spam', label: 'Spam' },
   { id: 'harassment', label: 'Belästigung' },
   { id: 'unwanted-contact', label: 'Unerwünschte Kontaktaufnahme' },
+  { id: 'unwanted-images', label: 'Unerwünschte Bilder' },
+  { id: 'minor', label: 'Mutmaßlich minderjährig' },
   { id: 'fraud', label: 'Betrug' },
   { id: 'sexual', label: 'Sexualisierte Inhalte / Missbrauch' },
   { id: 'privacy', label: 'Datenschutzverletzung' },
@@ -220,14 +246,13 @@ export const REPORT_CATEGORIES: { id: ReportCategory; label: string }[] = [
 
 export type CaseStatus = 'open' | 'assigned' | 'review' | 'escalated' | 'resolved';
 export type CasePriority = 'low' | 'normal' | 'high' | 'critical';
-export type ModerationActionKind = 'none' | 'warn' | 'remove-message' | 'timeout' | 'room-ban' | 'suspend';
+export type ModerationActionKind = 'none' | 'warn' | 'remove-message' | 'timeout' | 'room-ban' | 'restrict' | 'suspend';
 
 export interface ModerationCase {
   id: Id;
   category: ReportCategory;
   priority: CasePriority;
   status: CaseStatus;
-  band: AgeBand;
   reporterId: Id;
   subjectId: Id;
   messageId?: Id;
@@ -261,11 +286,16 @@ export interface AuditEvent {
 }
 
 export type Density = 'classic' | 'compact' | 'comfort';
-export type ThemeId = 'obsidian-gold' | 'midnight-sapphire' | 'royal-emerald' | 'crimson-noir' | 'arctic-platinum' | 'amethyst';
+/** Three premium themes, each with its own materials and light (ECLIPSE design language). */
+export type ThemeId = 'obsidian' | 'saphir' | 'platin';
 export type MotionPref = 'system' | 'reduced' | 'full';
 export type EnterBehaviour = 'auto' | 'send' | 'newline';
-/** ECLIPSE effect level: eco = minimal light, signature = balanced, ultra = full material light. */
-export type FxLevel = 'eco' | 'signature' | 'ultra';
+/**
+ * Effect level. calm (“Ruhig”): full materials and static light, no ambient motion.
+ * vivid (“Lebendig”): adds micro-animations, light movement and interaction responses.
+ * System-wide reduced motion overrides both.
+ */
+export type FxLevel = 'calm' | 'vivid';
 
 export interface UserPreferences {
   theme: ThemeId;
@@ -279,7 +309,10 @@ export interface UserPreferences {
   reduceOthersCosmetics: boolean;
   readReceipts: boolean;
   showPresence: boolean;
+  /** Contact requests: everyone, only people with a shared interest, or nobody (fully off). */
   allowRequests: 'everyone' | 'shared-interest' | 'nobody';
+  /** Receiving images in private conversations at all. Off = no image can be sent to you. */
+  receiveImages: boolean;
   notifyMentions: boolean;
   notifyPrivate: boolean;
   notifyRequests: boolean;

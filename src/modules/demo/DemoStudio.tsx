@@ -1,10 +1,10 @@
 import { Pause, Play, RotateCcw, WifiOff, Wifi, Zap, Eraser, AlertTriangle } from 'lucide-react';
-import { SCENARIOS, allPersonas, bandOf, resetDemo, startPersona, toast, useApp, type Scenario } from '../../state/store';
+import { SCENARIOS, allPersonas, resetDemo, startPersona, toast, useApp, type Scenario } from '../../state/store';
 import { ui, useUi } from '../../state/ui';
 import { navigate } from '../../app/router';
 import { BUILD } from '../../app/flags';
 import { engine } from '../../adapters/demo/engine';
-import { globalRoomId } from '../../adapters/demo/seed';
+import { GLOBAL_ROOM_ID } from '../../adapters/demo/seed';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, Chip, Segmented } from '../../design/components/primitives';
 import { personaProfile } from '../../adapters/demo/seed';
@@ -16,7 +16,6 @@ export function DemoStudio() {
   const demo = useApp((s) => s.demo);
   const personaId = useApp((s) => s.personaId);
   const custom = useApp((s) => s.custom);
-  const band = useApp(bandOf);
   const close = () => ui.setStudio(false);
   const m = demo.metrics;
   const configured = Date.now() < demo.burstUntil ? 100 : (demo.rateOverride ?? SCENARIOS[demo.scenario].rate);
@@ -105,7 +104,7 @@ export function DemoStudio() {
           variant="ghost"
           icon={<Eraser size={15} />}
           onClick={() => {
-            engine.clearChannel(globalRoomId(band));
+            engine.clearChannel(GLOBAL_ROOM_ID);
             toast('Global Chat geleert (leerer Zustand)');
           }}
         >
@@ -136,7 +135,7 @@ export function DemoStudio() {
         >
           Nächste Sendung fehlschlagen lassen
         </Button>
-        <Button variant="ghost" onClick={() => engine.inject(globalRoomId(band), 'Wartungshinweis (Demo): Der Chat bleibt verfügbar.')}>
+        <Button variant="ghost" onClick={() => engine.inject(GLOBAL_ROOM_ID, 'Wartungshinweis (Demo): Der Chat bleibt verfügbar.')}>
           Systemmeldung einspielen
         </Button>
       </div>

@@ -27,6 +27,8 @@ export interface RowProps {
   mentionsMe: boolean;
   replyAuthorNick?: string;
   replyState?: 'ok' | 'blocked' | 'filtered' | 'missing' | 'deleted';
+  /** The quoted message is directly above: a small "↩ nick" marker replaces the quote line. */
+  replyInline?: boolean;
   highlighted: boolean;
   animate: boolean;
   reduceCosmetics: boolean;
@@ -174,12 +176,10 @@ function ReplyQuote({ m, nick, state, onAction }: { m: Message; nick?: string; s
         if (state !== 'blocked') onAction(m, { type: 'jump', messageId: r.messageId });
       }}
     >
-      <span className="quote__head">
-        <CornerUpLeft size={13} strokeWidth={2} aria-hidden="true" />
-        <span>Antwort auf </span>
-        <span className="quote__nick">{state === 'blocked' ? 'Blockiert' : nick}</span>
-      </span>
-      <span className="quote__text">{state === 'ok' || state === 'filtered' ? `„${text}“` : text}</span>
+      <CornerUpLeft className="quote__icon" size={13} strokeWidth={2} aria-hidden="true" />
+      <span className="sr-only">Antwort auf </span>
+      <span className="quote__nick">{state === 'blocked' ? 'Blockiert' : nick}</span>
+      <span className="quote__text">{text}</span>
     </button>
   );
 }
@@ -223,10 +223,21 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
     <p className="msg__text msg__text--deleted">{m.deleted === 'moderation' ? 'Von der Moderation entfernt' : 'Nachricht gelöscht'}</p>
   ) : (
     <>
-      {m.replyTo && <ReplyQuote m={m} nick={p.replyAuthorNick} state={p.replyState} onAction={onAction} />}
+      {m.replyTo && !p.replyInline && <ReplyQuote m={m} nick={p.replyAuthorNick} state={p.replyState} onAction={onAction} />}
       {m.image && <ProtectedImage m={m} />}
       {m.text && (
         <p className="msg__text" dir="auto">
+          {m.replyTo && p.replyInline && (
+            <button
+              className="msg__replyto"
+              aria-label={`Antwort auf ${p.replyAuthorNick ?? ''}: „${m.replyTo.excerpt}“`}
+              title={`Antwort auf ${p.replyAuthorNick ?? ''}: „${m.replyTo.excerpt}“`}
+              onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'jump', messageId: m.replyTo!.messageId }))}
+            >
+              <CornerUpLeft size={12} strokeWidth={2} aria-hidden="true" />
+              <span className="msg__replyto-nick">{p.replyAuthorNick}</span>
+            </button>
+          )}
           <Text m={m} meNick={p.meNick} allowLinks={p.allowLinks} onAction={onAction} />
         </p>
       )}

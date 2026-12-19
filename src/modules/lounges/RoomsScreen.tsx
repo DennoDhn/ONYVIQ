@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Info, Lightbulb, Lock, Star } from 'lucide-react';
+import { Info, Lightbulb, Lock, MoreHorizontal, Star } from 'lucide-react';
 import type { Room } from '../../domain/types';
-import { bandOf, proposeRoom, roomById, roomsFor, slowModeFor, toggleFavoriteRoom, useApp } from '../../state/store';
+import { allRooms, proposeRoom, roomById, slowModeFor, toggleFavoriteRoom, useApp } from '../../state/store';
 import { navigate } from '../../app/router';
 import { engine } from '../../adapters/demo/engine';
 import { EVENTS, eventStart } from '../../adapters/demo/seed';
@@ -14,16 +14,15 @@ import { RoomEmblem, Subline } from '../global/parts';
 type Tab = 'lounges' | 'topics' | 'favorites';
 
 export function RoomsScreen({ roomId }: { roomId?: string }) {
-  const band = useApp(bandOf);
   const room = roomId ? roomById(roomId) : undefined;
-  const valid = room && room.policy.band === band && room.category !== 'global';
+  const valid = room && room.category !== 'global';
   return (
     <div className={`screen screen--split ${roomId ? 'has-detail' : ''}`}>
       <RoomList activeId={valid ? room.id : undefined} />
       <div className="split-detail">
         {roomId && !valid ? (
           <EmptyState icon={<Lock size={22} />} title="Raum nicht verfügbar" action={<Button onClick={() => navigate('/rooms')}>Zur Raumliste</Button>}>
-            Dieser Raum existiert nicht oder ist in deinem Bereich nicht zugänglich.
+            Dieser Raum existiert nicht (mehr) oder ist nicht zugänglich.
           </EmptyState>
         ) : valid ? (
           <RoomChat room={room} />
@@ -38,16 +37,14 @@ export function RoomsScreen({ roomId }: { roomId?: string }) {
 }
 
 function RoomList({ activeId }: { activeId?: string }) {
-  const band = useApp(bandOf);
   const favorites = useApp((s) => s.favoritesRooms);
   const [tab, setTab] = useState<Tab>('lounges');
   const [proposeOpen, setProposeOpen] = useState(false);
-  const rooms = roomsFor(band).filter((r) => r.category !== 'global');
+  const rooms = useMemo(() => allRooms().filter((r) => r.category !== 'global'), []);
   const shown = useMemo(() => {
     if (tab === 'favorites') return rooms.filter((r) => favorites.includes(r.id));
-    if (band === 'youth') return rooms;
     return rooms.filter((r) => (tab === 'lounges' ? r.category === 'lounge' : r.category === 'topic'));
-  }, [tab, rooms, favorites, band]);
+  }, [tab, rooms, favorites]);
 
   return (
     <section className="split-list" aria-label="Räume">
@@ -65,21 +62,13 @@ function RoomList({ activeId }: { activeId?: string }) {
           label="Raumtyp"
           value={tab}
           onChange={setTab}
-          options={
-            band === 'youth'
-              ? [
-                  { value: 'lounges', label: 'Alle' },
-                  { value: 'favorites', label: 'Favoriten' },
-                ]
-              : [
-                  { value: 'lounges', label: 'Lounges' },
-                  { value: 'topics', label: 'Themen' },
-                  { value: 'favorites', label: 'Favoriten' },
-                ]
-          }
+          options={[
+            { value: 'lounges', label: 'Lounges' },
+            { value: 'topics', label: 'Themen' },
+            { value: 'favorites', label: 'Favoriten' },
+          ]}
         />
       </div>
-      {band === 'youth' && <p className="area-note">Moderierte, altersgerechte Räume für 14- bis 17-Jährige.</p>}
       {shown.length === 0 ? (
         <EmptyState icon={<Star size={22} />} title="Noch keine Favoriten">
           Markiere Räume mit dem Stern, um sie hier schnell wiederzufinden.
@@ -135,6 +124,7 @@ function RoomItem({ room, active, favorite }: { room: Room; active: boolean; fav
 
 function RoomChat({ room }: { room: Room }) {
   const [infoOpen, setInfoOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const slow = useApp((s) => slowModeFor(room.id, s));
   const favorite = useApp((s) => s.favoritesRooms.includes(room.id));
   useEffect(() => {
@@ -152,18 +142,29 @@ function RoomChat({ room }: { room: Room }) {
         subtitle={<Subline channelId={room.id} presence={closed ? undefined : room.simulatedPresence} extra={closed ? 'Archivierter Raum' : undefined} />}
         emblem={<RoomEmblem room={room} size={38} />}
         onBack={() => navigate('/rooms')}
+        onTitle={() => setInfoOpen(true)}
+        titleLabel={`${room.name} – Rauminfo öffnen`}
         placeholder={`Nachricht in ${room.name}`}
         maxLength={room.policy.maxLength}
         slowModeSeconds={slow}
         composerDisabled={closed ? 'Dieser Raum ist geschlossen. Nur Lesen möglich.' : undefined}
         banner={room.announcement && !closed ? <div className="banner banner--accent">{room.announcement}</div> : undefined}
-        actions={
-          <>
-            <IconButton label={favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten'} icon={<Star size={18} fill={favorite ? 'currentColor' : 'none'} />} active={favorite} onClick={() => toggleFavoriteRoom(room.id)} />
-            <IconButton label="Rauminfo" icon={<Info size={18} />} onClick={() => setInfoOpen(true)} />
-          </>
-        }
+        actions={<IconButton label="Mehr zum Raum" icon={<MoreHorizontal size={19} />} onClick={() => setMenuOpen(true)} />}
       />
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={room.name} size="sm">
+        <ul className="menu">
+          <li>
+            <button className="menu__item" aria-pressed={favorite} onClick={() => (toggleFavoriteRoom(room.id), setMenuOpen(false))}>
+              <Star size={18} aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} /> {favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten'}
+            </button>
+          </li>
+          <li>
+            <button className="menu__item" onClick={() => (setMenuOpen(false), setInfoOpen(true))}>
+              <Info size={18} aria-hidden="true" /> Rauminfo und Regeln
+            </button>
+          </li>
+        </ul>
+      </Sheet>
       <RoomInfo room={room} open={infoOpen} onClose={() => setInfoOpen(false)} />
     </>
   );
@@ -177,8 +178,8 @@ function RoomInfo({ room, open, onClose }: { room: Room; open: boolean; onClose:
     <Sheet open={open} onClose={onClose} title={room.name} subtitle={room.description}>
       <dl className="facts">
         <div>
-          <dt>Bereich</dt>
-          <dd>{room.policy.band === 'adult' ? 'Erwachsene (18+)' : 'Jugendliche (14–17), moderiert'}</dd>
+          <dt>Zugang</dt>
+          <dd>Alle Mitglieder (18+)</dd>
         </div>
         <div>
           <dt>Inhalte</dt>

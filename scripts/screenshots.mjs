@@ -14,7 +14,7 @@ async function shot(name, { width, height, persona, path, theme, mobile }) {
     await page.getByRole('button', { name: new RegExp(`^${persona}`) }).click();
     if (theme) {
       await page.goto(`${base}#/profile`);
-      await page.getByRole('radio', { name: new RegExp(theme) }).click();
+      await page.getByRole('radio', { name: new RegExp(`^${theme}`) }).click();
     }
     await page.goto(`${base}#/${path}`);
   }
@@ -28,6 +28,9 @@ await shot('mobile-global', { width: 390, height: 844, persona: 'Amaro', path: '
 await shot('mobile-private', { width: 390, height: 844, persona: 'Amaro', path: 'private/conv-7', mobile: true });
 await shot('mobile-council', { width: 390, height: 844, persona: 'Selin', path: 'council', mobile: true });
 await shot('desktop-global', { width: 1440, height: 900, persona: 'Amaro', path: 'global' });
-await shot('desktop-light-private', { width: 1440, height: 900, persona: 'Amaro', path: 'private/conv-7', theme: 'Arctic Platinum' });
+await shot('desktop-light-private', { width: 1440, height: 900, persona: 'Amaro', path: 'private/conv-7', theme: 'Platin' });
+await shot('mobile-saphir-global', { width: 390, height: 844, persona: 'Amaro', path: 'global', theme: 'Saphir', mobile: true });
+await shot('mobile-platin-global', { width: 390, height: 844, persona: 'Amaro', path: 'global', theme: 'Platin', mobile: true });
+await shot('mobile-profile', { width: 390, height: 844, persona: 'Amaro', path: 'profile', mobile: true });
 await browser.close();
 console.log('screenshots written to', out);

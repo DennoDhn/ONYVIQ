@@ -19,8 +19,24 @@
   --ec-champagne: linear-gradient(180deg, #f6ead2 0%, #e0c9a0 38%, #c3a576 70%, #93774d 100%);
   --ec-row-line: color-mix(in srgb, var(--text-1) 8%, transparent);
   --ec-brush: none;
+  /* send blade metal (champagne titanium) */
+  --send-t0: #f0cfa6;
+  --send-t1: #fbe6c8;
+  --send-t2: #dcae80;
+  --send-t3: #c28e63;
+  --send-t4: #e3bb8f;
+  --send-t5: #9c6a44;
+  --send-shade: #3a2010;
+  --send-g0: #e98d4f;
+  --send-g1: #f09a5c;
+  --send-g2: #ffc28a;
+  --send-g3: #ffe2bf;
+  --send-g4: #fff1dc;
+  --send-icon: #1b130b;
 }
-[data-theme='obsidian-gold'] {
+
+/* OBSIDIAN: brushed dark titanium, champagne gold, warm low sun from the upper left. */
+[data-theme='obsidian'] {
   --ec-light: #f4dfb4;
   --ec-bronze: #b9874f;
   --ec-panel: #0a0a0b;
@@ -29,15 +45,60 @@
   --rank-elite: #efc25c;
   --rank-insider: #8db9f3;
 }
-[data-theme='arctic-platinum'] {
-  --ec-light: #6f88ad;
-  --ec-bronze: #8aa0bf;
+
+/* SAPHIR: dark sapphire glass, platinum as the main metal, crystalline refraction from the
+   upper right. Ink rather than neon: low saturation, never a saturated UI blue. */
+:root[data-theme='saphir'] {
+  --ec-light: #e4ebf6;
+  --ec-bronze: #7c8db0;
+  --ec-panel: #060912;
+  --ec-frame: #0a0f1a;
+  --ec-frame-hi: #18202f;
+  --ec-ink: #0a1020;
+  --ec-champagne: linear-gradient(180deg, #f8fafd 0%, #d5ddea 38%, #a7b4c9 70%, #6f7d97 100%);
+  --ec-mat-champagne:
+    linear-gradient(176deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 30%),
+    linear-gradient(100deg, #7d8aa3 0%, #dfe6f1 22%, #ffffff 38%, #c3cfe2 56%, #8f9fba 74%, #dce4f0 90%, #7f8da6 100%);
+  --send-t0: #c9d2df;
+  --send-t1: #f3f6fb;
+  --send-t2: #aab7cb;
+  --send-t3: #7f8ca5;
+  --send-t4: #c7d2e2;
+  --send-t5: #5c6982;
+  --send-shade: #0c1628;
+  --send-g0: #3f63b8;
+  --send-g1: #5b7fd2;
+  --send-g2: #9fbaf0;
+  --send-g3: #d3e0fa;
+  --send-g4: #eef3fc;
+  --send-icon: #0b1222;
+}
+
+/* PLATIN: satin white, brushed aluminium, graphite-platinum, cool daylight from above. */
+:root[data-theme='platin'] {
+  --ec-light: #5d6773;
+  --ec-bronze: #8b949f;
   --ec-panel: #fbfbfc;
-  --ec-frame: #dfe3e8;
-  --ec-frame-hi: #eef0f3;
-  --ec-ink: #0f1724;
-  --ec-champagne: linear-gradient(180deg, #ffffff 0%, #e3e8ef 40%, #b9c3d1 75%, #8d9aad 100%);
-  --ec-mat-champagne: var(--ec-mat-platinum);
+  --ec-frame: #dfe2e6;
+  --ec-frame-hi: #eef0f2;
+  --ec-ink: #12161c;
+  --ec-champagne: linear-gradient(180deg, #ffffff 0%, #e4e7eb 40%, #b8bec6 75%, #8c949e 100%);
+  --ec-mat-champagne:
+    linear-gradient(176deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 30%),
+    linear-gradient(100deg, #5d6570 0%, #a9b0b9 22%, #e9ecef 38%, #9aa2ac 56%, #646c77 74%, #b3bac2 90%, #575f69 100%);
+  --send-t0: #8f98a3;
+  --send-t1: #dde1e6;
+  --send-t2: #737c87;
+  --send-t3: #4d555f;
+  --send-t4: #a1a9b2;
+  --send-t5: #353b43;
+  --send-shade: #0d1014;
+  --send-g0: #7d8a99;
+  --send-g1: #95a2b1;
+  --send-g2: #c3ccd6;
+  --send-g3: #e6eaee;
+  --send-g4: #ffffff;
+  --send-icon: #ffffff;
 }
 
 /* -------------------------------------------------- Material rendering
@@ -64,39 +125,28 @@
   --ec-ambient: radial-gradient(90% 60% at 60% 0%, rgba(255, 210, 160, 0.06), transparent 70%);
   --ec-specular: radial-gradient(closest-side, #fff 0%, rgba(255, 246, 228, 0.8) 18%, rgba(255, 196, 130, 0.32) 46%, transparent 100%);
   --ec-contact: 0 1px 0 rgba(0, 0, 0, 0.8), 0 6px 14px -6px rgba(0, 0, 0, 0.9);
-  /* layer intensities (signature defaults; data-fx scales them) */
+  /* layer intensities. Both effect levels keep the full material depth: Ruhig differs from
+     Lebendig only in motion and reactions, never in material quality. */
   --ec-o-band: 1;
   --ec-o-brush: 1;
   --ec-o-contact: 0.85;
   --ec-o-metal: 1;
-  --ec-o-bloom: 0.75;
+  --ec-o-bloom: 0.9;
   --ec-o-line: 1;
-  --ec-o-sweep: 0.8;
-  --ec-o-glint: 0.9;
-  --ec-o-tex: 0.26;
-  --ec-o-grain: 0.05;
-}
-:root[data-fx='eco'] {
-  --ec-o-brush: 0;
-  --ec-o-bloom: 0;
-  --ec-o-glint: 0.45;
-  --ec-o-tex: 0.14;
-  --ec-o-grain: 0;
-  --ec-o-sweep: 0.55;
-}
-:root[data-fx='ultra'] {
-  --ec-o-bloom: 1;
+  --ec-o-sweep: 0.9;
   --ec-o-glint: 1;
-  --ec-o-tex: 0.36;
-  --ec-o-grain: 0.08;
-  --ec-o-sweep: 1;
+  --ec-o-tex: 0.32;
+  --ec-o-grain: 0.07;
 }
 :root,
 [data-theme] {
   --ec-glow: color-mix(in srgb, var(--ec-light) 60%, #ff9a4a);
 }
-[data-theme='arctic-platinum'] {
-  --ec-glow: #9fb4d4;
+[data-theme='saphir'] {
+  --ec-glow: #8fb0e6;
+}
+[data-theme='platin'] {
+  --ec-glow: #b4bcc6;
 }
 
 /* Material plane: a rotated, oversized texture layer clipped by its host. */
@@ -122,7 +172,7 @@
   background-image: var(--ec-tex-grain);
   opacity: var(--ec-o-grain);
 }
-[data-theme='arctic-platinum'] .ec-mat > i {
+[data-theme='platin'] .ec-mat > i {
   mix-blend-mode: soft-light;
 }
 
@@ -203,14 +253,50 @@
   stroke-width: 1.25;
   opacity: var(--ec-o-line);
 }
-[data-theme='arctic-platinum'] .ec-l-contact {
+[data-theme='platin'] .ec-l-contact {
   opacity: 0.12;
 }
-[data-theme='arctic-platinum'] .ec-l-metal {
+[data-theme='platin'] .ec-l-metal {
   stroke: #c3ccd8;
 }
 
 /* Specular highlight at the eclipse point: a hot core with a horizontal streak. */
+:root {
+  --glint-1: rgba(255, 246, 226, 0.95);
+  --glint-2: rgba(255, 176, 96, 0.5);
+  --glint-3: rgba(255, 238, 210, 0.85);
+  --glint-4: rgba(255, 160, 80, 0.3);
+  --glint-5: rgba(255, 150, 70, 0.34);
+  --glint-6: rgba(255, 130, 60, 0.1);
+}
+:root {
+  --metal-glow: rgba(240, 150, 80, 0.5);
+  --metal-shade: rgba(80, 45, 15, 0.45);
+}
+:root[data-theme='saphir'] {
+  --metal-glow: rgba(110, 150, 225, 0.42);
+  --metal-shade: rgba(22, 36, 70, 0.45);
+}
+:root[data-theme='platin'] {
+  --metal-glow: rgba(60, 70, 84, 0.22);
+  --metal-shade: rgba(20, 24, 30, 0.35);
+}
+:root[data-theme='saphir'] {
+  --glint-1: rgba(240, 246, 255, 0.95);
+  --glint-2: rgba(140, 175, 240, 0.5);
+  --glint-3: rgba(228, 238, 255, 0.85);
+  --glint-4: rgba(110, 150, 230, 0.3);
+  --glint-5: rgba(100, 140, 225, 0.3);
+  --glint-6: rgba(80, 120, 210, 0.08);
+}
+:root[data-theme='platin'] {
+  --glint-1: rgba(255, 255, 255, 0.95);
+  --glint-2: rgba(150, 160, 175, 0.4);
+  --glint-3: rgba(255, 255, 255, 0.9);
+  --glint-4: rgba(140, 150, 165, 0.25);
+  --glint-5: rgba(120, 130, 145, 0.18);
+  --glint-6: rgba(120, 130, 145, 0.05);
+}
 .ec-l-glint {
   position: absolute;
   z-index: 0;
@@ -220,26 +306,26 @@
   pointer-events: none;
   opacity: var(--ec-o-glint);
   background:
-    radial-gradient(closest-side, #fff 0%, rgba(255, 246, 226, 0.95) 14%, rgba(255, 176, 96, 0.5) 40%, transparent 75%) 50% 50% / 46px 12px no-repeat,
-    radial-gradient(closest-side, rgba(255, 238, 210, 0.85), rgba(255, 160, 80, 0.3) 45%, transparent) 50% 50% / 230px 5px no-repeat,
-    radial-gradient(closest-side, rgba(255, 150, 70, 0.34), rgba(255, 130, 60, 0.1) 55%, transparent) 50% 50% / 240px 60px no-repeat;
+    radial-gradient(closest-side, #fff 0%, var(--glint-1) 14%, var(--glint-2) 40%, transparent 75%) 50% 50% / 46px 12px no-repeat,
+    radial-gradient(closest-side, var(--glint-3), var(--glint-4) 45%, transparent) 50% 50% / 230px 5px no-repeat,
+    radial-gradient(closest-side, var(--glint-5), var(--glint-6) 55%, transparent) 50% 50% / 240px 60px no-repeat;
   mix-blend-mode: screen;
 }
-[data-theme='arctic-platinum'] .ec-l-glint {
+[data-theme='platin'] .ec-l-glint {
   mix-blend-mode: normal;
   opacity: 0.35;
 }
 
 /* Eclipse Sweep: one light wave runs along the edge when the view appears. */
 .ec-l-wave {
-  stroke: #fff4e0;
+  stroke: var(--glint-3);
   stroke-width: 1.6;
   stroke-dasharray: 9 91;
   stroke-dashoffset: 100;
   opacity: 0;
   animation: ec-wave 2.2s var(--ease-out) 0.25s 1 both;
 }
-:root[data-fx='eco'] .ec-l-wave {
+:root[data-fx='calm'] .ec-l-wave {
   display: none;
 }
 @keyframes ec-wave {
@@ -273,6 +359,14 @@
 .ec-head:not(.ec-head--hero) {
   margin-bottom: -10px;
 }
+/* What follows the compact header directly starts below its falling edge, not under it. */
+.ec-head:not(.ec-head--hero) + .banner,
+.ec-head:not(.ec-head--hero) + .filter-bar {
+  padding-top: 17px;
+}
+.ec-head:not(.ec-head--hero) + .consent {
+  margin-top: 18px;
+}
 .ec-head__row .chat-head__actions {
   margin-left: auto;
 }
@@ -298,8 +392,32 @@
   gap: 12px;
   min-width: 0;
 }
-.ec-brand .logo-mark {
+.ec-brand .logo-lit {
   margin: -10px -12px -10px -14px;
+}
+.logo-lit {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+/* The horizon light replaces the old hot core at the eclipse point: no second sun. */
+.ec-l-glint--core {
+  opacity: calc(0.32 * var(--ec-o-glint));
+  width: 150px;
+  margin-left: -75px;
+}
+.ec-head .ov-horizon,
+.ec-head .ov-dust {
+  z-index: 0;
+}
+/* Send blade: the light edge sits on the upper metal rim (SVG x≈66–112, y≈1.5),
+   projected into the button (the art starts 44 px left of it). */
+.ec-send .ec-send__edge {
+  --ov-w: 48px;
+  --ov-x: 44px;
+  --ov-y: 2px;
+  --ov-angle: -2deg;
+  z-index: 1;
 }
 .ec-word {
   display: inline-flex;
@@ -317,15 +435,8 @@
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.ec-word__sub {
-  margin-top: 7px;
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.9em;
-  color: color-mix(in srgb, var(--ec-light) 82%, #c9a27a);
-}
-[data-theme='arctic-platinum'] .ec-word__main {
-  background: linear-gradient(180deg, #1b2330, #3b4a60);
+[data-theme='platin'] .ec-word__main {
+  background: linear-gradient(180deg, #1d2127, #4a525d);
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -375,10 +486,10 @@
     inset 0 2px 5px rgba(0, 0, 0, 0.55),
     0 1px 0 rgba(255, 255, 255, 0.04);
 }
-[data-theme='arctic-platinum'] .ec-seg {
+[data-theme='platin'] .ec-seg {
   background:
     linear-gradient(180deg, #e9ecf0, #f7f8fa) padding-box,
-    linear-gradient(100deg, #9fb0c7, #d6dde6 40%, #9fb0c7) border-box;
+    linear-gradient(100deg, #a6aeb8, #dde0e4 40%, #a6aeb8) border-box;
   box-shadow: inset 0 1px 3px rgba(20, 35, 60, 0.12);
 }
 .ec-seg__plate {
@@ -400,10 +511,10 @@
   background-blend-mode: normal, overlay, normal, normal;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -1px 0 rgba(80, 45, 15, 0.45),
-    inset 0 -6px 8px -6px rgba(110, 60, 20, 0.35),
+    inset 0 -1px 0 var(--metal-shade),
+    inset 0 -6px 8px -6px var(--metal-shade),
     0 3px 10px rgba(0, 0, 0, 0.55),
-    0 5px 12px -4px rgba(240, 150, 80, calc(0.35 + 0.3 * var(--ec-o-glint)));
+    0 5px 12px -4px color-mix(in srgb, var(--metal-glow) calc(60% + 30% * var(--ec-o-glint)), transparent);
   transform: translateX(calc(var(--i) * 100%));
   transition: transform 420ms var(--ease-spring);
   animation: ec-plate-shine 900ms var(--ease-out) 200ms both;
@@ -724,45 +835,21 @@
   color: var(--text-1);
   padding: 0 8px;
 }
-[data-theme='arctic-platinum'] .mention {
+[data-theme='platin'] .mention {
   color: var(--accent);
 }
 
-/* Reply quote: a quiet framed card with the reply line on top. */
+/* Reply quote: a slim framed line – hairline rim instead of the accent bar. */
 .msg--classic .quote,
 .msg--comfort .quote,
 .chat--direct .quote {
-  width: auto;
-  max-width: 100%;
-  margin: 3px 0 7px;
-  padding: 7px 13px 8px;
-  gap: 2px;
-  border: 1px solid color-mix(in srgb, var(--text-1) 16%, transparent);
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.12));
+  width: fit-content;
+  margin: 2px 0 6px;
+  padding: 4px 11px 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--text-1) 14%, transparent);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.1));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-.quote__head {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: calc(13.5px * var(--font-scale));
-  color: var(--text-2);
-}
-.quote__head .quote__nick {
-  color: var(--text-1);
-  font-size: inherit;
-  font-weight: 500;
-}
-.msg--classic .quote__text,
-.msg--comfort .quote__text,
-.chat--direct .quote__text {
-  font-style: italic;
-  color: var(--text-1);
-  font-size: calc(14.5px * var(--font-scale));
-}
-.msg--compact .quote__head {
-  font-size: 12px;
 }
 
 /* Avatars – ECLIPSE medallions.
@@ -778,12 +865,43 @@
 .msg .rank .sigil {
   filter: none;
 }
+/* Monograms are the premium default face. Each theme has its own eight engraved tones
+   (Obsidian: onyx … ivory; Saphir: ink … pearl; Platin: light stones with dark engraving).
+   The tone is derived from the account id, so it survives a nickname change. */
+.avatar {
+  --mono-1: #3a3a3e;
+  --mono-2: #0b0b0d;
+  --mono-ink: #e8e4dc;
+}
+[data-theme='obsidian'] .avatar[data-tone='1'] { --mono-1: #7a5634; --mono-2: #1a110a; --mono-ink: #f0d9b8; }
+[data-theme='obsidian'] .avatar[data-tone='2'] { --mono-1: #8f7650; --mono-2: #1c160d; --mono-ink: #f6e7c8; }
+[data-theme='obsidian'] .avatar[data-tone='3'] { --mono-1: #5b6068; --mono-2: #101215; --mono-ink: #e3e6ea; }
+[data-theme='obsidian'] .avatar[data-tone='4'] { --mono-1: #4c4a47; --mono-2: #121110; --mono-ink: #d9d4cc; }
+[data-theme='obsidian'] .avatar[data-tone='5'] { --mono-1: #6b3a2c; --mono-2: #170b08; --mono-ink: #f0cdbf; }
+[data-theme='obsidian'] .avatar[data-tone='6'] { --mono-1: #3f444b; --mono-2: #0d0f11; --mono-ink: #cfd5dc; }
+[data-theme='obsidian'] .avatar[data-tone='7'] { --mono-1: #8c8574; --mono-2: #1a1814; --mono-ink: #fbf5e6; }
+[data-theme='saphir'] .avatar { --mono-1: #2a3350; --mono-2: #080b16; --mono-ink: #d8e0f2; }
+[data-theme='saphir'] .avatar[data-tone='1'] { --mono-1: #34508f; --mono-2: #08112a; --mono-ink: #dbe6fb; }
+[data-theme='saphir'] .avatar[data-tone='2'] { --mono-1: #55606f; --mono-2: #0f131a; --mono-ink: #e2e8ef; }
+[data-theme='saphir'] .avatar[data-tone='3'] { --mono-1: #7b8494; --mono-2: #141820; --mono-ink: #f3f6fa; }
+[data-theme='saphir'] .avatar[data-tone='4'] { --mono-1: #5d7f99; --mono-2: #0b151e; --mono-ink: #e4f2fb; }
+[data-theme='saphir'] .avatar[data-tone='5'] { --mono-1: #4a5566; --mono-2: #0d1118; --mono-ink: #d7dee8; }
+[data-theme='saphir'] .avatar[data-tone='6'] { --mono-1: #262c3d; --mono-2: #06080f; --mono-ink: #c9d2e4; }
+[data-theme='saphir'] .avatar[data-tone='7'] { --mono-1: #8a8fa0; --mono-2: #17181f; --mono-ink: #f7f8fc; }
+[data-theme='platin'] .avatar { --mono-1: #f1efeb; --mono-2: #c9c5be; --mono-ink: #2b2a27; }
+[data-theme='platin'] .avatar[data-tone='1'] { --mono-1: #eef1f4; --mono-2: #c2c8d0; --mono-ink: #232a33; }
+[data-theme='platin'] .avatar[data-tone='2'] { --mono-1: #f3efe8; --mono-2: #cfc6b8; --mono-ink: #3a3125; }
+[data-theme='platin'] .avatar[data-tone='3'] { --mono-1: #eceff1; --mono-2: #bcc3c9; --mono-ink: #262d33; }
+[data-theme='platin'] .avatar[data-tone='4'] { --mono-1: #f0f2f5; --mono-2: #c6ccd6; --mono-ink: #1f2836; }
+[data-theme='platin'] .avatar[data-tone='5'] { --mono-1: #f2edef; --mono-2: #cdc2c6; --mono-ink: #3a2c31; }
+[data-theme='platin'] .avatar[data-tone='6'] { --mono-1: #edf0ec; --mono-2: #c2c9c1; --mono-ink: #27302a; }
+[data-theme='platin'] .avatar[data-tone='7'] { --mono-1: #f6f4ef; --mono-2: #d6d1c6; --mono-ink: #36322a; }
 .avatar__face {
   background:
     radial-gradient(70% 55% at 34% 22%, rgba(255, 255, 255, 0.16), transparent 62%),
-    radial-gradient(90% 80% at 30% 20%, hsl(var(--hue) 34% 46% / 0.7), transparent 64%),
+    radial-gradient(90% 80% at 30% 20%, color-mix(in srgb, var(--mono-1) 75%, transparent), transparent 64%),
     radial-gradient(120% 100% at 70% 115%, rgba(0, 0, 0, 0.7), transparent 60%),
-    linear-gradient(165deg, hsl(var(--hue) 22% 24%), hsl(var(--hue) 26% 8%));
+    linear-gradient(165deg, color-mix(in srgb, var(--mono-1) 55%, var(--mono-2)), var(--mono-2));
   font-weight: 560;
   letter-spacing: 0.07em;
   text-shadow: none;
@@ -791,21 +909,36 @@
 /* engraved champagne monogram: solid metal with a cut shadow above and a lit lip below.
    (text-shadow instead of filters: rows repaint with every new message) */
 .avatar__mono {
-  color: hsl(var(--hue) 42% 86%);
+  color: var(--mono-ink);
   text-shadow:
     0 -0.5px 0 rgba(0, 0, 0, 0.85),
     0 0.6px 0 rgba(255, 255, 255, 0.16);
 }
-/* Arctic: a porcelain-platinum face needs a dark, engraved graphite monogram */
-[data-theme='arctic-platinum'] .avatar__face {
+/* Platin: a porcelain-platinum face needs a dark, engraved graphite monogram */
+[data-theme='platin'] .avatar__face {
   background:
     radial-gradient(70% 55% at 34% 22%, rgba(255, 255, 255, 0.9), transparent 62%),
-    radial-gradient(90% 80% at 30% 20%, hsl(var(--hue) 30% 86% / 0.8), transparent 64%),
-    linear-gradient(165deg, hsl(var(--hue) 18% 90%), hsl(var(--hue) 14% 72%));
+    linear-gradient(165deg, var(--mono-1), var(--mono-2));
 }
-[data-theme='arctic-platinum'] .avatar__mono {
-  color: hsl(var(--hue) 24% 22%);
+[data-theme='platin'] .avatar__mono {
   text-shadow: 0 0.6px 0 rgba(255, 255, 255, 0.85);
+}
+/* Portrait: only the inner face changes. A fine inner rim seats the photo in the metal ring,
+   and a soft top light keeps it part of the material world instead of a pasted sticker. */
+.avatar--portrait .avatar__face {
+  background: var(--mono-2);
+  position: relative;
+}
+.avatar--portrait .avatar__face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+    inset 0 -6px 10px -6px rgba(0, 0, 0, 0.45);
+  background: radial-gradient(80% 50% at 32% 8%, rgba(255, 255, 255, 0.14), transparent 70%);
 }
 /* rims: brushed metal sheen as a conic band, lit from the upper left */
 .avatar--rank-member .avatar__frame,
@@ -869,10 +1002,10 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-[data-theme='arctic-platinum'] .composer {
+[data-theme='platin'] .composer {
   background:
     linear-gradient(180deg, #eef1f4, #ffffff) padding-box,
-    linear-gradient(100deg, #b4c1d2, #dde3ea 40%, #8ea2be 90%) border-box;
+    linear-gradient(100deg, #b6bdc6, #e1e4e8 40%, #929ba6 90%) border-box;
   box-shadow: inset 0 2px 5px rgba(20, 35, 60, 0.1);
 }
 /* Light running along the lower edge into the blade. */
@@ -883,8 +1016,8 @@
   bottom: -1px;
   width: 30%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(240, 154, 92, 0.6));
-  box-shadow: 0 0 6px rgba(240, 154, 92, 0.35);
+  background: linear-gradient(90deg, transparent, var(--glint-2));
+  box-shadow: 0 0 6px var(--glint-4);
   opacity: 0.6;
   pointer-events: none;
   transition: opacity var(--dur-medium);
@@ -920,15 +1053,20 @@
   width: 90px;
   height: 3px;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #ffd6a6 60%, #fff 85%, transparent);
-  box-shadow: 0 0 10px 2px rgba(255, 170, 90, 0.45);
+  background: linear-gradient(90deg, transparent, var(--glint-3) 60%, #fff 85%, transparent);
+  box-shadow: 0 0 10px 2px var(--glint-2);
   opacity: 0;
 }
 .composer.is-sending .composer__pulse::before {
   animation: ec-rim-pulse 560ms var(--ease-in-out) 1 both;
 }
-:root[data-fx='eco'] .composer.is-sending .composer__pulse::before {
-  animation-duration: 1ms;
+:root[data-fx='calm'] .composer.is-sending .composer__pulse::before {
+  animation: ec-rim-calm 160ms linear 1 both;
+}
+@keyframes ec-rim-calm {
+  50% {
+    opacity: 0.7;
+  }
 }
 @keyframes ec-rim-pulse {
   0% {
@@ -1030,13 +1168,13 @@
   transform: translateX(-60px) skewX(-22deg);
 }
 .ec-send__bevel {
-  stroke: #3b220f;
+  stroke: var(--send-shade);
   stroke-width: 3;
   stroke-opacity: 0.32;
   transition: stroke-opacity var(--dur-short);
 }
 .ec-send__refract {
-  stroke: #c98549;
+  stroke: var(--send-g1);
   stroke-width: 0.7;
   opacity: 0.75;
 }
@@ -1059,8 +1197,8 @@
   width: 28px;
   height: 28px;
   margin-top: -14px;
-  color: #160f08;
-  filter: drop-shadow(0 1px 0 rgba(255, 244, 226, 0.6));
+  color: var(--send-icon);
+  filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--send-t1) 60%, transparent));
   transition:
     transform var(--dur-short) var(--ease-out),
     color var(--dur-medium);
@@ -1076,7 +1214,13 @@
   opacity: 0.8;
 }
 .ec-send:disabled .ec-send__icon {
-  color: rgba(22, 15, 8, 0.82);
+  color: color-mix(in srgb, var(--send-icon) 82%, transparent);
+}
+[data-theme='platin'] .ec-send__icon {
+  filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.35));
+}
+[data-theme='platin'] .ec-send__shadow {
+  fill: rgba(30, 36, 44, 0.35);
 }
 /* Ready: the light is fully up. */
 .ec-send.is-ready .ec-send__bloom {
@@ -1160,9 +1304,7 @@
   stroke-width: 2;
   opacity: 1;
 }
-[data-theme='arctic-platinum'] .ec-send__art {
-  filter: saturate(0.12) brightness(1.08);
-}
+
 
 /* --------------------------------------------------------- Navigation */
 
@@ -1194,9 +1336,9 @@
   height: 44px;
   margin: -22px 0 0 -90px;
   background:
-    radial-gradient(closest-side, #fff 0%, rgba(255, 240, 214, 0.9) 14%, rgba(255, 170, 90, 0.45) 42%, transparent 76%) 50% 50% / 38px 10px no-repeat,
-    radial-gradient(closest-side, rgba(255, 228, 196, 0.7), rgba(255, 150, 70, 0.2) 50%, transparent) 50% 50% / 176px 4px no-repeat,
-    radial-gradient(closest-side, rgba(255, 140, 60, 0.28), transparent) 50% 50% / 176px 42px no-repeat;
+    radial-gradient(closest-side, #fff 0%, var(--glint-1) 14%, var(--glint-2) 42%, transparent 76%) 50% 50% / 38px 10px no-repeat,
+    radial-gradient(closest-side, var(--glint-3), var(--glint-4) 50%, transparent) 50% 50% / 176px 4px no-repeat,
+    radial-gradient(closest-side, var(--glint-5), transparent) 50% 50% / 176px 42px no-repeat;
 }
 .ec-navedge {
   position: absolute;
@@ -1218,7 +1360,7 @@
   position: absolute;
   left: max(6px, var(--safe-left));
   top: 8px;
-  width: calc((100% - 2 * max(6px, var(--safe-left))) / 4);
+  width: calc((100% - 2 * max(6px, var(--safe-left))) / var(--nav-n, 4));
   height: 48px;
   z-index: -1;
   pointer-events: none;
@@ -1261,9 +1403,22 @@
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-[data-theme='arctic-platinum'] .tabbar__item.is-active .tabbar__label {
+[data-theme='platin'] .tabbar__item.is-active .tabbar__label {
   background: none;
   -webkit-text-fill-color: currentColor;
+}
+/* On the light ground the active item is the darkest, not a paler metal grey. */
+[data-theme='platin'] .tabbar__item {
+  color: var(--text-3);
+}
+[data-theme='platin'] .tabbar__item.is-active,
+[data-theme='platin'] .tabbar__item.is-active .tabbar__icon {
+  color: var(--ec-ink);
+  font-weight: 600;
+}
+[data-theme='platin'] .tabbar__item.is-active .tabbar__icon svg {
+  stroke-width: 1.9;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.9)) drop-shadow(0 0 7px color-mix(in srgb, var(--ec-bronze) 30%, transparent));
 }
 
 /* --------------------------------------------- Global chat on phones */
@@ -1287,11 +1442,53 @@
     letter-spacing: 0.3em;
     margin-right: -0.3em;
   }
+}
+/* Small or short phones: the hero tightens (title, subline, filter) so the conversation
+   keeps at least four to five readable rows at 320×640. The filter stays a 36 px target. */
+@media (max-width: 899px) and (max-height: 720px), (max-width: 380px) {
+  .ec-head--hero .ec-head__row {
+    min-height: 60px;
+    padding-top: 0;
+  }
+  /* title and subline share one line; the filter takes the next */
+  .ec-head__hero {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+    padding: 10px 14px 8px 26px;
+  }
+  .ec-head__hero .ec-seg {
+    flex: 1 0 100%;
+    margin-left: -12px;
+  }
+  .ec-title,
+  .ec-sub {
+    padding-left: 0;
+  }
   .ec-title {
-    font-size: 27px;
+    font-size: calc(22px * var(--font-scale));
+  }
+  .ec-sub {
+    margin-top: 0;
+    min-width: 0;
+  }
+  .composer-wrap {
+    padding: 6px 12px 6px;
+  }
+  .ec-sub .subline {
+    height: 18px;
+    font-size: calc(13.5px * var(--font-scale));
+  }
+  .ec-seg {
+    height: 36px;
+    margin-top: 9px;
+  }
+  .ec-seg__plate {
+    border-radius: 15px;
   }
   .ec-seg__item {
-    font-size: 15.5px;
+    font-size: calc(14.5px * var(--font-scale));
   }
 }
 @media (min-width: 900px) {
@@ -1391,15 +1588,15 @@
 .chat--direct .msg--grouped.msg--own .msg__bubble {
   border-top-right-radius: 7px;
 }
-[data-theme='arctic-platinum'] .chat--direct .msg--classic .msg__bubble,
-[data-theme='arctic-platinum'] .chat--direct .msg--comfort .msg__bubble {
+[data-theme='platin'] .chat--direct .msg--classic .msg__bubble,
+[data-theme='platin'] .chat--direct .msg--comfort .msg__bubble {
   background: linear-gradient(170deg, #ffffff, #f2f3f6);
   border-color: rgba(20, 30, 50, 0.1);
   box-shadow: 0 1px 2px rgba(20, 30, 50, 0.06);
 }
-[data-theme='arctic-platinum'] .chat--direct .msg--classic.msg--own .msg__bubble,
-[data-theme='arctic-platinum'] .chat--direct .msg--comfort.msg--own .msg__bubble {
-  background: linear-gradient(165deg, #eef1f6, #e2e7ef);
+[data-theme='platin'] .chat--direct .msg--classic.msg--own .msg__bubble,
+[data-theme='platin'] .chat--direct .msg--comfort.msg--own .msg__bubble {
+  background: linear-gradient(165deg, #eff0f2, #e3e5e9);
   border-color: rgba(60, 80, 120, 0.22);
 }
 
@@ -1451,6 +1648,32 @@
   font-size: calc(19px * var(--font-scale));
   font-weight: 450;
   letter-spacing: 0.005em;
+}
+/* Phones: a long room name may take a second, tighter line instead of being cut. */
+@media (max-width: 899px) {
+  .chat-head--room .chat-head__title-btn {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.12;
+  }
+}
+/* Narrow phones: a room name gets the room. The emblem steps aside (the name and the
+   list already identify the room) and a long name may take a second, tighter line
+   instead of being cut to "Mi…". */
+@media (max-width: 379px) {
+  .chat-head--room .chat-head__emblem {
+    display: none;
+  }
+  .ec-head .chat-head__title {
+    font-size: calc(17.5px * var(--font-scale));
+    line-height: 1.12;
+  }
+  .ec-head:not(.ec-head--hero) .ec-head__row {
+    gap: 8px;
+  }
 }
 .chat--direct .msg--classic .msg__bubble::before,
 .chat--direct .msg--comfort .msg__bubble::before,

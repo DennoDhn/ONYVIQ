@@ -1,0 +1,46 @@
+# Changelog
+
+Alle Versionen sind öffentliche Demo-Vorschauen ohne echte Konten und ohne echten Nachrichtenaustausch.
+
+## 0.5.0 – 19.12.2026
+
+Umsetzung der verbindlichen Produktentscheidungen vom 19.12.2026. Details, Messwerte und offene Punkte: [docs/v0.5.md](docs/v0.5.md).
+
+### Produkt
+- **Nur 18+.** Neue simulierte Registrierung mit Vorname, Nachname, Nickname, Geburtsdatum, E-Mail, Passwort, Bestätigung der Volljährigkeit und Zustimmung zu den Nutzungsbedingungen. Ein angegebenes Alter unter 18 wird abgelehnt. Die Selbstauskunft wird nirgends als geprüft dargestellt. Gespeichert werden lokal nur Nickname, Interessen und der Zeitpunkt der Bestätigung.
+- **Jugendbereich entfernt** (Chat, Räume, Persona, Altersbereichs-Logik). Keine Altersabzeichen, keine Prüfstufen.
+- **Private Kommunikation:** Bilder erst nach Zustimmung der empfangenden Person, verdeckt bis zum Antippen, Zustimmung je Gespräch zurücknehmbar. Bilder und Kontaktanfragen lassen sich im Profil vollständig abschalten.
+- **Rechte:** besondere Rollen wirken nur nach gesonderter Rollenprüfung. Eingeschränkte Konten dürfen nur noch melden. Rang, Titel und Kosmetik verleihen weiterhin keine Rechte.
+- **ONYVIQ Signal vorbereitet** (Typen, Regeln, Dienstvertrag), per Feature-Flag ausgeblendet. Fiktive Einträge können nie als echte Meldung erscheinen. Seite mit `noindex`.
+
+### Design
+- **Drei Themes:** OBSIDIAN (Haupttheme), SAPHIR, PLATIN, jeweils mit eigener Senden-Klinge, Metall, Lichtkante, Monogrammen und Logo-Facetten.
+- **Zwei Effektstufen:** Ruhig (ohne Animation) und Lebendig (Mikroanimationen). Reduzierte Bewegung bleibt.
+- **Marke:** Die Wortmarke lautet nur ONYVIQ, die Unterzeile „ECLIPSE“ ist entfernt.
+- **Asset-Paket:** 16 synthetische Porträts für gekennzeichnete fiktive Personas, Licht- und Glitzer-Grafiken je Metall.
+- **Ränge** bleiben englisch (Member bis Legacy) mit deutschen Erklärungen.
+- Neues Profil mit Identitätskarte, „Öffentlich“ und „Nie öffentlich“ sowie Sprungleiste.
+- Mehr Platz für Nachrichten auf kleinen Telefonen (+22 % bei 320 × 640, +20 % bei 375 × 667).
+- Raumtitel bis zu zwei Zeilen; lesbare Titel und Abzeichen; schlankere Antwortzitate; Raumaktionen im Menü.
+
+### Behoben
+- Unter Last (50 Nachrichten/s) ließ sich per Touch oder in kleinen Mausrad-Schritten nicht nach oben scrollen: Die Liste sprang zurück. Fehler bestand seit v0.4.0.
+- In kurzen Gesprächen erschienen neue Nachrichten nicht, weil die Liste fälschlich einfror. Fehler bestand seit v0.4.0.
+- Im Theme PLATIN war der aktive Navigationspunkt blasser als die inaktiven.
+- Gesprächsfäden der Demo wiederholten sich nach wenigen Nachrichten. Jetzt 83 Fäden, frühestens nach etwa 120 Nachrichten eine Wiederholung.
+- Die Taste „Anhalten“ verdeckte bei normaler Rate Text. Sie erscheint nur noch ab 1 Nachricht/s.
+
+### Tests
+- 54 Unit-Tests (vorher 34), 66 E2E-Tests auf Mobil und Desktop, darunter Registrierung, Ablehnung unter 18, Bildzustimmung, drei Themes, Effektstufen, Kontrast in allen Themes, Migration aus v0.4.0 und Scrollen unter Last.
+
+## 0.4.0 – 19.12.2026 „ECLIPSE ULTRA“
+Rekonstruierte Marke, Materialsystem, Lichtkanten, Signature-Effekte in drei Stufen, Senden-Klinge 2.0, Rang-Sigille. Details: [docs/eclipse-ultra.md](docs/eclipse-ultra.md).
+
+## 0.3.0 – 19.12.2026 „ECLIPSE“
+High-Fidelity-Umsetzung des ECLIPSE-Mockups: kurviger Kopf, Navigation mit Lichtkante, Schnellfilter, Senden-Klinge. Details: [docs/eclipse.md](docs/eclipse.md).
+
+## 0.2.0 – 19.12.2026 „Facet“
+Signature-Redesign: eigenes Token-System, Marke, Themes, Identität in Chat, Shell und Screens.
+
+## 0.1.0 – 17.12.2026
+Erste funktionsfähige Entwicklungsvorschau: Global Chat, Räume, Privat, Profil, Council, Demo Studio, PWA, Tests, Deployment über GitHub Pages.

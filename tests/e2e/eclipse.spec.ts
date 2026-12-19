@@ -40,7 +40,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./#/global');
 });
 
-test('send blade is a curved champagne-metal form, not a rectangle or circle', async ({ page }) => {
+test('send blade is a curved champagne-metal form, not a rectangle or circle (Obsidian)', async ({ page }) => {
   const send = page.getByRole('button', { name: 'Senden' });
   await expect(send).toHaveClass(/ec-send/);
 
@@ -139,24 +139,57 @@ test('composer stays reachable above the navigation', async ({ page, isMobile })
   }
 });
 
-test('effect levels: Eco, Signature and Ultra switch the light layers', async ({ page }) => {
+test('effect levels: Ruhig and Lebendig; Ruhig keeps the materials, drops the motion', async ({ page }) => {
   const root = page.locator('html');
-  await expect(root).toHaveAttribute('data-fx', 'signature');
+  await expect(root).toHaveAttribute('data-fx', /^(calm|vivid)$/);
   await page.goto('./#/profile');
   const levels = page.getByRole('radiogroup', { name: 'Effektstufe' });
-  await levels.getByRole('radio', { name: 'Eco' }).click();
-  await expect(root).toHaveAttribute('data-fx', 'eco');
+  await levels.getByRole('radio', { name: 'Lebendig' }).click();
+  await expect(root).toHaveAttribute('data-fx', 'vivid');
+  await levels.getByRole('radio', { name: 'Ruhig' }).click();
+  await expect(root).toHaveAttribute('data-fx', 'calm');
   await page.goto('./#/global');
-  // Eco hides the diffuse bloom; the precise light line stays.
-  const bloom = page.locator('.ec-head .ec-l-bloom').first();
-  expect(Number(await bloom.evaluate((el) => getComputedStyle(el).opacity))).toBe(0);
+  // The precise light line and the horizon light stay (no quality loss) ...
   await expect(page.locator('.ec-head .ec-l-line').first()).toBeVisible();
-  await page.goto('./#/profile');
-  await levels.getByRole('radio', { name: 'Ultra' }).click();
-  await expect(root).toHaveAttribute('data-fx', 'ultra');
+  const horizon = page.locator('.ec-head .ov-horizon').first();
+  expect(Number(await horizon.evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0.3);
+  // ... but nothing drifts.
+  expect(await horizon.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   // persisted across reload
   await page.reload();
-  await expect(root).toHaveAttribute('data-fx', 'ultra');
+  await expect(root).toHaveAttribute('data-fx', 'calm');
+});
+
+test('three themes are materially distinct: header, send blade and logo facets', async ({ page }) => {
+  const send = page.getByRole('button', { name: 'Senden' });
+  const bodies: RGBA[] = [];
+  for (const theme of ['Obsidian', 'Saphir', 'Platin']) {
+    await page.goto('./#/profile');
+    await page.getByRole('radio', { name: new RegExp(`^${theme}`) }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+    await page.goto('./#/global');
+    await composer(page).fill('Materialprobe');
+    await expect(send).toHaveClass(/is-ready/);
+    const [body] = await samplePixels(page, send, [[0.76, 0.5]]);
+    bodies.push(body);
+    // the public wordmark is ONYVIQ only – no internal edition name
+    await expect(page.locator('.ec-word')).toHaveText(/^\s*ONYVIQ\s*$/);
+  }
+  const dist = (a: RGBA, b: RGBA) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  expect(dist(bodies[0]!, bodies[1]!)).toBeGreaterThan(20);
+  expect(dist(bodies[0]!, bodies[2]!)).toBeGreaterThan(20);
+  expect(dist(bodies[1]!, bodies[2]!)).toBeGreaterThan(20);
+  // Obsidian is warm champagne, Saphir is cool platinum.
+  expect(bodies[0]![0] - bodies[0]![2]).toBeGreaterThan(8);
+  expect(bodies[1]![2]).toBeGreaterThanOrEqual(bodies[1]![0] - 2);
+});
+
+test('Signal is prepared but hidden; navigation is Global · Räume · Privat · Profil', async ({ page, isMobile }) => {
+  const nav = isMobile ? page.locator('.tabbar') : page.locator('.rail');
+  await expect(nav.getByRole('button', { name: /Signal/ })).toHaveCount(0);
+  for (const label of ['Global', 'Räume', 'Privat', 'Profil']) await expect(nav.getByRole('button', { name: new RegExp(label) }).first()).toBeVisible();
+  await page.goto('./#/signal');
+  await expect(page.locator('.composer__input').first()).toBeVisible();
 });
 
 test('navigation returns after leaving a focused composer', async ({ page, isMobile }) => {

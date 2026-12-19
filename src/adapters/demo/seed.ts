@@ -1,8 +1,8 @@
-import type { AgeBand, Interest, PermissionGrant, PresenceState, PublicProfile, Rank, Room, TitleId } from '../../domain/types';
+import type { Interest, PermissionGrant, PortraitId, PresenceState, PublicProfile, Rank, Room, TitleId } from '../../domain/types';
 import { createRng, hashString } from '../../domain/random';
 
 /**
- * Entirely fictional demo world. No real persons, no real data.
+ * Entirely fictional demo world for adults (18+). No real persons, no real data.
  * Generated deterministically from a fixed seed.
  */
 
@@ -11,10 +11,11 @@ export const SEED = 20261217;
 export interface Persona {
   id: string;
   nick: string;
-  band: AgeBand;
   label: string;
   summary: string;
   grants: PermissionGrant[];
+  /** Separate role check passed (only relevant for special roles). */
+  roleChecked: boolean;
   rank?: Rank;
   title?: TitleId;
   interests: Interest[];
@@ -33,10 +34,10 @@ export const PERSONAS: Persona[] = [
   {
     id: 'p-amaro',
     nick: 'Amaro',
-    band: 'adult',
-    label: 'Mitglied · 18+',
-    summary: 'Normales Mitglied. Global Chat, Räume, private Nachrichten.',
+    label: 'Mitglied · Demo-Persona',
+    summary: 'Normales Mitglied: Global Chat, Räume, private Nachrichten.',
     grants: [],
+    roleChecked: false,
     rank: 'insider',
     title: 'night-owl',
     interests: ['talk', 'friends', 'meet'],
@@ -46,10 +47,10 @@ export const PERSONAS: Persona[] = [
   {
     id: 'p-selin',
     nick: 'Selin.Nord',
-    band: 'adult',
-    label: 'Moderatorin · 18+',
-    summary: 'Demo-Moderation: Meldungen bearbeiten, Audit einsehen.',
+    label: 'Moderatorin · Demo-Persona',
+    summary: 'Rolle gesondert geprüft (simuliert). Meldungen bearbeiten, Audit einsehen.',
     grants: [G('moderator'), G('senior-moderator')],
+    roleChecked: true,
     rank: 'regular',
     title: 'top-helper',
     interests: ['talk', 'friends'],
@@ -59,28 +60,43 @@ export const PERSONAS: Persona[] = [
   {
     id: 'p-edda',
     nick: 'Edda',
-    band: 'adult',
-    label: 'Host · 18+',
-    summary: 'Betreut „Der Stammtisch“ und plant Community-Abende.',
+    label: 'Host · Demo-Persona',
+    summary: 'Rolle gesondert geprüft (simuliert). Betreut „Der Stammtisch“.',
     grants: [G('host', { kind: 'room', id: 'r-stammtisch' })],
+    roleChecked: true,
     rank: 'ambassador',
     title: 'lounge-legend',
     interests: ['talk', 'friends', 'meet'],
     hue: 280,
     bio: 'Gastgeberin mit Herz. Dienstags Stammtisch.',
   },
-  {
-    id: 'p-jonte',
-    nick: 'Jonte',
-    band: 'youth',
-    label: 'Jugendbereich · 14–17',
-    summary: 'Moderierter, altersgerechter Bereich. Keine privaten Kontakte.',
-    grants: [],
-    interests: ['talk', 'friends'],
-    hue: 205,
-    bio: 'Gaming, Basketball und Musik.',
-  },
 ];
+
+/**
+ * Fixed portrait assignment for fictional demo identities (synthetic, AI-generated images of
+ * fictional adults, see assets/LICENSES.md). Explicit id → image table: never derived from nick,
+ * role, rank or list position, never repeated by modulo, stable across scenarios.
+ * The 13 bot ids are recurring writers of the default scenario. Everyone else keeps a monogram,
+ * as do self-registered demo identities.
+ */
+export const DEMO_PORTRAITS: Readonly<Record<string, PortraitId>> = {
+  'p-amaro': 'p01',
+  'p-selin': 'p02',
+  'p-edda': 'p03',
+  'b-2': 'p04',
+  'b-14': 'p05',
+  'b-1': 'p06',
+  'b-12': 'p07',
+  'b-8': 'p08',
+  'b-6': 'p09',
+  'b-7': 'p10',
+  'b-0': 'p11',
+  'b-5': 'p12',
+  'b-4': 'p13',
+  'b-3': 'p14',
+  'b-11': 'p15',
+  'b-9': 'p16',
+};
 
 export const ROOMS: Room[] = [
   {
@@ -90,11 +106,11 @@ export const ROOMS: Room[] = [
     description: 'Der große gemeinsame Chat.',
     category: 'global',
     status: 'active',
-    policy: { band: 'adult', slowModeSeconds: 0, maxLength: 500, textOnly: true },
+    policy: { slowModeSeconds: 0, maxLength: 500, textOnly: true },
     hue: 40,
     glyph: '◎',
     moderatorIds: ['p-selin'],
-    rules: ['Respektvoll bleiben.', 'Keine privaten Kontaktdaten öffentlich teilen.', 'Keine Werbung, kein Spam.'],
+    rules: ['Respektvoll bleiben.', 'Keine privaten Kontaktdaten öffentlich teilen.', 'Keine Werbung, kein Spam.', 'Keine Bilder oder Videos im Global Chat.'],
     simulatedPresence: 0,
   },
   {
@@ -104,10 +120,10 @@ export const ROOMS: Room[] = [
     description: 'Ruhige Gespräche, wenn die Stadt schläft.',
     category: 'lounge',
     status: 'active',
-    policy: { band: 'adult', slowModeSeconds: 0, maxLength: 500, textOnly: true },
+    policy: { slowModeSeconds: 0, maxLength: 500, textOnly: true },
     hue: 228,
     glyph: '☾',
-    hostId: 'b-adult-3',
+    hostId: 'b-3',
     moderatorIds: ['p-selin'],
     rules: ['Leise Töne, gute Gespräche.', 'Kennenlernen mit Respekt.'],
     announcement: 'Freitag ab 23 Uhr: „Lieblingsplatten der Nacht“.',
@@ -117,10 +133,10 @@ export const ROOMS: Room[] = [
     id: 'r-stammtisch',
     slug: 'stammtisch',
     name: 'Der Stammtisch',
-    description: 'Virtueller Stammtisch für Bremen-Nord und alle Zugezogenen.',
+    description: 'Virtueller Stammtisch für Bremen-Nord, Schwanewede und alle Zugezogenen.',
     category: 'lounge',
     status: 'active',
-    policy: { band: 'adult', slowModeSeconds: 0, maxLength: 500, textOnly: true },
+    policy: { slowModeSeconds: 0, maxLength: 500, textOnly: true },
     hue: 32,
     glyph: '◇',
     hostId: 'p-edda',
@@ -136,7 +152,7 @@ export const ROOMS: Room[] = [
     description: 'Oldtimer, Schrauben, Ausfahrten.',
     category: 'lounge',
     status: 'active',
-    policy: { band: 'adult', slowModeSeconds: 0, maxLength: 500, textOnly: true },
+    policy: { slowModeSeconds: 0, maxLength: 500, textOnly: true },
     hue: 8,
     glyph: '⌁',
     moderatorIds: [],
@@ -150,7 +166,7 @@ export const ROOMS: Room[] = [
     description: 'Kennenlernen und lockere Gespräche für Erwachsene.',
     category: 'lounge',
     status: 'active',
-    policy: { band: 'adult', slowModeSeconds: 10, maxLength: 400, textOnly: true },
+    policy: { slowModeSeconds: 10, maxLength: 400, textOnly: true },
     hue: 338,
     glyph: '✦',
     moderatorIds: ['p-selin'],
@@ -164,7 +180,7 @@ export const ROOMS: Room[] = [
     description: 'Fragen zu Handy, PC und Internet.',
     category: 'topic',
     status: 'active',
-    policy: { band: 'adult', slowModeSeconds: 0, maxLength: 500, textOnly: true },
+    policy: { slowModeSeconds: 0, maxLength: 500, textOnly: true },
     hue: 190,
     glyph: '⌘',
     moderatorIds: [],
@@ -178,7 +194,7 @@ export const ROOMS: Room[] = [
     description: 'Erfahrungen austauschen, Tipps geben.',
     category: 'topic',
     status: 'active',
-    policy: { band: 'adult', slowModeSeconds: 0, maxLength: 500, textOnly: true },
+    policy: { slowModeSeconds: 0, maxLength: 500, textOnly: true },
     hue: 140,
     glyph: '▤',
     moderatorIds: [],
@@ -192,7 +208,7 @@ export const ROOMS: Room[] = [
     description: 'Von Vinyl bis Playlist.',
     category: 'topic',
     status: 'active',
-    policy: { band: 'adult', slowModeSeconds: 0, maxLength: 500, textOnly: true },
+    policy: { slowModeSeconds: 0, maxLength: 500, textOnly: true },
     hue: 300,
     glyph: '♪',
     moderatorIds: [],
@@ -206,59 +222,16 @@ export const ROOMS: Room[] = [
     description: 'Archivierter Eventraum.',
     category: 'lounge',
     status: 'closed',
-    policy: { band: 'adult', slowModeSeconds: 0, maxLength: 500, textOnly: true },
+    policy: { slowModeSeconds: 0, maxLength: 500, textOnly: true },
     hue: 210,
     glyph: '❄',
     moderatorIds: [],
     rules: [],
     simulatedPresence: 0,
   },
-  // Youth band: separate, moderated, age-appropriate rooms only.
-  {
-    id: 'y-global',
-    slug: 'global',
-    name: 'Global',
-    description: 'Der moderierte Chat für 14- bis 17-Jährige.',
-    category: 'global',
-    status: 'active',
-    policy: { band: 'youth', slowModeSeconds: 3, maxLength: 300, textOnly: true },
-    hue: 205,
-    glyph: '◎',
-    moderatorIds: [],
-    rules: ['Freundlich bleiben.', 'Keine Kontaktdaten, keine Treffen mit Unbekannten.', 'Etwas komisch? Melden.'],
-    simulatedPresence: 0,
-  },
-  {
-    id: 'y-gaming',
-    slug: 'gaming',
-    name: 'Gaming',
-    description: 'Spiele, Tipps und Lieblingslevel.',
-    category: 'youth',
-    status: 'active',
-    policy: { band: 'youth', slowModeSeconds: 3, maxLength: 300, textOnly: true },
-    hue: 265,
-    glyph: '◆',
-    moderatorIds: [],
-    rules: ['Fair bleiben, nicht spoilern ohne Warnung.'],
-    simulatedPresence: 58,
-  },
-  {
-    id: 'y-school',
-    slug: 'schule',
-    name: 'Schule & Lernen',
-    description: 'Hausaufgabenhilfe und Prüfungsstress teilen.',
-    category: 'youth',
-    status: 'active',
-    policy: { band: 'youth', slowModeSeconds: 3, maxLength: 300, textOnly: true },
-    hue: 150,
-    glyph: '✎',
-    moderatorIds: [],
-    rules: ['Erklären statt abschreiben lassen.'],
-    simulatedPresence: 33,
-  },
 ];
 
-export const globalRoomId = (band: AgeBand) => (band === 'adult' ? 'global' : 'y-global');
+export const GLOBAL_ROOM_ID = 'global';
 
 /* ------------------------------------------------------------------ bots */
 
@@ -274,7 +247,7 @@ const WORDS = [
 ];
 const SUFFIX = ['', '', '', '_hb', '.nord', '88', '_', '.lux', '_vg', '.sky', '07', '.k'];
 
-const ADULT_BIOS = [
+const BIOS = [
   'Kaffee zuerst, Gespräche danach.',
   'Fahrradfahrer bei jedem Wetter.',
   'Liest gerade drei Bücher gleichzeitig.',
@@ -283,10 +256,11 @@ const ADULT_BIOS = [
   'Spielt Bass in einer Garagenband.',
   'Spaziergänge an der Weser, Fotos vom Himmel.',
   'Schrauber, Bastler, Nachteule.',
+  'Sonntags auf dem Markt, montags im Büro.',
+  'Segelt, wenn der Wind es zulässt.',
   '',
   '',
 ];
-const YOUTH_BIOS = ['Basketball und Musik.', 'Zeichnet gern.', 'Lernt gerade Gitarre.', 'Lieblingsfach: Bio.', '', ''];
 
 // Weighted so high ranks stay rare and the chat stays calm: ~40 % Member … ~3 % Legacy.
 const RANK_POOL: Rank[] = [
@@ -301,36 +275,33 @@ const RANK_POOL: Rank[] = [
 const RANK_BY_INDEX: Record<number, Rank> = { 2: 'legacy', 7: 'elite', 11: 'ambassador' };
 const TITLE_POOL: (TitleId | undefined)[] = [undefined, undefined, undefined, 'early-member', 'pioneer', 'veteran', 'night-owl', 'top-helper', 'lounge-legend', 'community-hero'];
 const PRESENCE_POOL: PresenceState[] = ['online', 'online', 'online', 'open', 'open', 'away', 'dnd'];
-const ADULT_INTEREST_SETS: Interest[][] = [['talk'], ['talk', 'friends'], ['friends'], ['meet', 'talk'], ['flirt', 'meet'], ['talk', 'flirt'], ['friends', 'meet'], ['photos', 'talk'], ['flirt'], []];
-const YOUTH_INTEREST_SETS: Interest[][] = [['talk'], ['talk', 'friends'], ['friends'], []];
+const INTEREST_SETS: Interest[][] = [['talk'], ['talk', 'friends'], ['friends'], ['meet', 'talk'], ['flirt', 'meet'], ['talk', 'flirt'], ['friends', 'meet'], ['photos', 'talk'], ['flirt'], []];
 
-/** Named, hand-placed bots so the first impression has recurring faces. */
-export const BOT_COUNT = { adult: 64, youth: 24 } as const;
+export const BOT_COUNT = 64;
+export const botId = (index: number) => `b-${index}`;
 
-export function botProfile(band: AgeBand, index: number): PublicProfile {
-  const rng = createRng(SEED + index * 7919 + (band === 'youth' ? 104729 : 0));
+export function botProfile(index: number): PublicProfile {
+  // Seeds and nick formula are unchanged since v0.1, so recurring faces keep their names.
+  const rng = createRng(SEED + index * 7919);
   const useWord = rng.chance(0.28);
-  const base = useWord ? rng.pick(WORDS) : FIRST[(index * 7 + (band === 'youth' ? 3 : 0)) % FIRST.length]!;
+  const base = useWord ? rng.pick(WORDS) : FIRST[(index * 7) % FIRST.length]!;
   let nick = base + rng.pick(SUFFIX);
   if (index >= FIRST.length) nick = `${base}${index % 97}`;
-  const id = `b-${band}-${index}`;
+  const id = botId(index);
   const TEAM_BY_INDEX: Record<number, NonNullable<PublicProfile['teamBadge']>> = { 5: 'moderator', 13: 'support', 22: 'press' };
-  const team = band === 'adult' ? TEAM_BY_INDEX[index] : undefined;
   return {
     id,
     nick,
-    band,
-    ageLabel: band === 'adult' ? undefined : '14–17',
     presence: rng.pick(PRESENCE_POOL),
-    interests: band === 'adult' ? rng.pick(ADULT_INTEREST_SETS) : rng.pick(YOUTH_INTEREST_SETS),
+    interests: rng.pick(INTEREST_SETS),
     interestsVisible: rng.chance(0.85),
-    // No public reputation dynamics in the youth band.
-    rank: band === 'adult' ? (RANK_BY_INDEX[index] ?? rng.pick(RANK_POOL)) : undefined,
-    title: band === 'adult' ? rng.pick(TITLE_POOL) : undefined,
-    teamBadge: team,
-    bio: band === 'adult' ? rng.pick(ADULT_BIOS) : rng.pick(YOUTH_BIOS),
-    hue: hashString(id) % 360,
-    cosmetics: band === 'adult' && rng.chance(0.2) ? { frame: rng.chance(0.5) ? 'satin' : 'hairline', nameAccent: rng.chance(0.3) } : undefined,
+    rank: RANK_BY_INDEX[index] ?? rng.pick(RANK_POOL),
+    title: rng.pick(TITLE_POOL),
+    teamBadge: TEAM_BY_INDEX[index],
+    bio: rng.pick(BIOS),
+    hue: hashString(`b-adult-${index}`) % 360,
+    cosmetics: rng.chance(0.2) ? { frame: rng.chance(0.5) ? 'satin' : 'hairline', nameAccent: rng.chance(0.3) } : undefined,
+    portrait: DEMO_PORTRAITS[id],
     demo: true,
   };
 }
@@ -339,7 +310,6 @@ export function personaProfile(p: Persona): PublicProfile {
   return {
     id: p.id,
     nick: p.nick,
-    band: p.band,
     presence: 'online',
     interests: p.interests,
     interestsVisible: true,
@@ -348,76 +318,117 @@ export function personaProfile(p: Persona): PublicProfile {
     teamBadge: p.grants.some((g) => g.role === 'moderator') ? 'moderator' : p.grants.some((g) => g.role === 'host') ? 'host' : undefined,
     bio: p.bio,
     hue: p.hue,
-    cosmetics: p.band === 'adult' ? { frame: 'satin' } : undefined,
+    cosmetics: { frame: 'satin' },
+    portrait: DEMO_PORTRAITS[p.id],
     demo: true,
   };
 }
 
 /* --------------------------------------------------------------- corpus */
 
-export const ADULT_LINES = [
-  'Guten Abend zusammen ✨',
-  'Moin aus Vegesack! Wie war euer Tag?',
-  'Hat jemand einen Tipp für ein gutes Buch für den Winter?',
-  'Ich hab heute endlich die Fahrradkette gewechselt. Fühlt sich an wie ein neues Rad 🚲',
-  'Bei uns regnet es seit Stunden. Perfekter Abend für Tee und Musik.',
-  'Kennt jemand ein ruhiges Café mit gutem Kuchen am Wasser?',
-  'Ich koche gerade Linsencurry, die ganze Wohnung riecht fantastisch 🍛',
-  'Wer schaut heute noch die Sterne? Der Himmel ist erstaunlich klar.',
-  'Erste Woche im neuen Job geschafft 🙌',
-  'Was hört ihr gerade? Bei mir läuft alter Soul.',
-  'Kleine Frage: Wie bekommt man Kerzenwachs aus einer Tischdecke?',
-  'Bügeleisen und Backpapier, hat bei mir immer funktioniert.',
-  'Hat jemand Lust, morgen Abend im Stammtisch über Lieblingsserien zu reden?',
-  'Ich finde es schön, dass es hier so entspannt zugeht.',
-  'Gerade vom Spaziergang am Deich zurück. Wind ohne Ende 🌬️',
-  'Heute mal das Handy früher weglegen. Gute Nacht euch!',
-  'Weiß jemand, ob die Fähre am Wochenende normal fährt?',
-  'Laut Aushang ja, aber lieber nochmal auf der offiziellen Seite nachsehen.',
-  'Ich lerne gerade Spanisch, jeden Tag zehn Minuten. Klappt erstaunlich gut.',
-  'Mein Sauerteig lebt seit drei Monaten. Ich nenne ihn Gustav 🍞',
-  'Gustav ist ein sehr guter Name für einen Sauerteig 😄',
-  'Wer von euch fährt im Winter noch Fahrrad?',
-  'Jeden Tag. Gute Handschuhe sind alles.',
-  'Hat jemand Erfahrungen mit Balkonkraftwerken?',
-  'Ja, seit einem Jahr. Lohnt sich, wenn der Balkon nach Süden zeigt ☀️',
-  'Ich bin neu hier, hallo! 👋',
-  'Willkommen! Schau gern auch mal in die Lounges rein.',
-  'Danke für den Tipp mit dem Café gestern, war wirklich wunderbar.',
-  'Das Licht heute Nachmittag über der Weser war unglaublich.',
-  'Kurze Durchsage: Ich habe Kekse gebacken und kann sie leider nicht teilen 🍪',
-  'Grausam 😄',
-  'Welche Serie lohnt sich gerade wirklich?',
-  'Etwas Ruhiges mit guter Kamera. Ich mag langsame Krimis.',
-  'Manchmal ist ein guter Chat besser als jeder Feed.',
-  'Ich repariere gerade eine alte Stehlampe. Kabel neu, Schalter neu, Seele bleibt.',
-  'Hat jemand einen Tipp gegen beschlagene Fenster im Auto?',
-  'Lüftung auf warm und Umluft aus. Und ein Mikrofasertuch im Handschuhfach.',
-  'Morgen früh geht es zum Markt. Wer braucht Inspiration fürs Abendessen?',
-  'Bratkartoffeln. Immer Bratkartoffeln.',
-  'Ich glaube, ich bleibe heute länger wach als geplant 🌙',
-  'Gibt es hier eigentlich auch Leute, die Brettspiele mögen?',
-  'Sehr! Am liebsten kooperative Spiele.',
-  'Kleiner Erfolg: Steuererklärung ist raus 🎉',
-  'Respekt, die liegt bei mir noch unangetastet.',
-  'Hat jemand Erfahrungen mit Zimmerpflanzen, die wenig Licht brauchen?',
-  'Efeutute. Unkaputtbar.',
-  'Ich freue mich auf das Wochenende. Nichts geplant, und das ist der Plan.',
-  'Der beste Plan überhaupt.',
-  'Wer war schon mal im Planetarium? Lohnt es sich?',
-  'Absolut. Unbedingt eine Abendvorstellung nehmen.',
+/**
+ * Small conversations instead of isolated lines: a thread opens with a first message and later
+ * lines answer it (`r: true` marks a visible reply). The engine plays threads from a shuffle bag,
+ * so nothing repeats before the whole pool has been used, and answers never appear without
+ * their question.
+ */
+export interface ThreadLine {
+  t: string;
+  /** Rendered as a reply to the thread's opening message. */
+  r?: boolean;
+}
+export type Thread = ThreadLine[];
+
+const q = (t: string): ThreadLine => ({ t });
+const a = (t: string): ThreadLine => ({ t, r: true });
+
+export const THREADS: Thread[] = [
+  [q('Moin aus Vegesack! Wie war euer Tag?'), a('Lang, aber gut. Jetzt Tee und Sofa.'), q('Hier auch Feierabend, endlich 🙌')],
+  [q('Hat jemand einen Tipp für ein gutes Buch für den Winter?'), a('Einen dicken Familienroman. Im Winter liest sich so etwas am besten.'), a('Krimis von der Küste. Lesen sich weg wie nichts.')],
+  [q('Ich hab heute endlich die Fahrradkette gewechselt. Fühlt sich an wie ein neues Rad 🚲'), a('Das beste Gefühl. Gleich noch Öl auf die Schaltung?')],
+  [q('Bei uns regnet es seit Stunden. Perfekter Abend für Tee und Musik.')],
+  [q('Kennt jemand ein ruhiges Café mit gutem Kuchen am Wasser?'), a('Am Hafen gibt es eins mit Blick auf die Schiffe. Sonntags früh hingehen.'), a('Danke! Probiere ich am Wochenende aus ☕')],
+  [q('Ich koche gerade Linsencurry, die ganze Wohnung riecht fantastisch 🍛'), a('Rezept bitte! Mit Kokosmilch?'), a('Ja, und am Ende ein Spritzer Limette.')],
+  [q('Wer schaut heute noch die Sterne? Der Himmel ist erstaunlich klar.'), a('Gerade auf dem Balkon. Der Orion ist super zu sehen ✨')],
+  [q('Erste Woche im neuen Job geschafft 🙌'), a('Glückwunsch! Wie ist das Team?'), a('Sehr nett. Und die Kaffeemaschine ist besser als erwartet.')],
+  [q('Was hört ihr gerade? Bei mir läuft alter Soul.'), a('Jazz aus den 60ern. Passt zum Regen.'), a('Ein Synthpop-Album von früher, ganz nostalgisch.')],
+  [q('Kleine Frage: Wie bekommt man Kerzenwachs aus einer Tischdecke?'), a('Bügeleisen und Backpapier, hat bei mir immer funktioniert.')],
+  [q('Hat jemand Lust, morgen Abend im Stammtisch über Lieblingsserien zu reden?'), a('Bin dabei, aber ohne Spoiler bitte 😄')],
+  [q('Ich finde es schön, dass es hier so entspannt zugeht.')],
+  [q('Gerade vom Spaziergang am Deich zurück. Wind ohne Ende 🌬️'), a('Klingt nach roten Wangen und gutem Schlaf.')],
+  [q('Weiß jemand, ob die Fähre am Wochenende normal fährt?'), a('Laut Aushang ja, aber lieber nochmal auf der offiziellen Seite nachsehen.')],
+  [q('Ich lerne gerade Spanisch, jeden Tag zehn Minuten. Klappt erstaunlich gut.'), a('¡Muy bien! Welche App nutzt du?'), a('Keine App, ein altes Lehrbuch und Podcasts.')],
+  [q('Mein Sauerteig lebt seit drei Monaten. Ich nenne ihn Gustav 🍞'), a('Gustav ist ein sehr guter Name für einen Sauerteig 😄')],
+  [q('Wer von euch fährt im Winter noch Fahrrad?'), a('Jeden Tag. Gute Handschuhe sind alles.'), a('Nur bis es glatt wird, dann Bus.')],
+  [q('Hat jemand Erfahrungen mit Balkonkraftwerken?'), a('Ja, seit einem Jahr. Lohnt sich, wenn der Balkon nach Süden zeigt ☀️')],
+  [q('Ich bin neu hier, hallo! 👋'), a('Willkommen! Schau gern auch mal in die Räume rein.'), a('Moin und willkommen 🙂')],
+  [q('Das Licht heute Nachmittag über der Weser war unglaublich.')],
+  [q('Kurze Durchsage: Ich habe Kekse gebacken und kann sie leider nicht teilen 🍪'), a('Grausam 😄')],
+  [q('Welche Serie lohnt sich gerade wirklich?'), a('Etwas Ruhiges mit guter Kamera. Ich mag langsame Krimis.')],
+  [q('Manchmal ist ein guter Chat besser als jeder Feed.')],
+  [q('Ich repariere gerade eine alte Stehlampe. Kabel neu, Schalter neu, Seele bleibt.'), a('Das ist die richtige Einstellung 💡')],
+  [q('Hat jemand einen Tipp gegen beschlagene Fenster im Auto?'), a('Lüftung auf warm und Umluft aus. Und ein Mikrofasertuch im Handschuhfach.')],
+  [q('Morgen früh geht es zum Markt. Wer braucht Inspiration fürs Abendessen?'), a('Bratkartoffeln. Immer Bratkartoffeln.'), a('Kürbissuppe, solange es noch Kürbisse gibt.')],
+  [q('Ich glaube, ich bleibe heute länger wach als geplant 🌙')],
+  [q('Gibt es hier eigentlich auch Leute, die Brettspiele mögen?'), a('Sehr! Am liebsten kooperative Spiele.'), a('Wir könnten mal einen Spieleabend im Stammtisch machen.')],
+  [q('Kleiner Erfolg: Steuererklärung ist raus 🎉'), a('Respekt, die liegt bei mir noch unangetastet.')],
+  [q('Hat jemand Erfahrungen mit Zimmerpflanzen, die wenig Licht brauchen?'), a('Efeutute. Unkaputtbar.'), a('Bogenhanf geht auch, der verzeiht fast alles.')],
+  [q('Ich freue mich auf das Wochenende. Nichts geplant, und das ist der Plan.'), a('Der beste Plan überhaupt.')],
+  [q('Wer war schon mal im Planetarium? Lohnt es sich?'), a('Absolut. Unbedingt eine Abendvorstellung nehmen.')],
+  [q('Guten Abend zusammen ✨')],
+  [q('Kennt ihr eine gute Werkstatt für alte Vespas hier in der Nähe?'), a('Frag mal in der Motor Lounge, da sitzen die Profis.')],
+  [q('Heute zum ersten Mal Brot ohne Rezept gebacken. Es ist … essbar.'), a('Essbar ist der Anfang von großartig 😄')],
+  [q('Heute Abend gibt es Grünkohl. Ja, ich weiß, früh im Jahr.'), a('Für Grünkohl ist es nie zu früh.')],
+  [q('Hat jemand eine Idee, wo man abends noch gut spazieren kann, ohne ganz im Dunkeln zu stehen?'), a('Die Promenade am Wasser ist gut beleuchtet.')],
+  [q('Mein Kater hat heute beschlossen, dass die Tastatur sein Bett ist. Grüße von ihm: jjjjjjjjjj'), a('Bitte grüß zurück 🐈')],
+  [q('Wer von euch macht eigentlich noch Fotos mit einer richtigen Kamera?'), a('Ich, eine alte Spiegelreflex. Langsamer, aber schöner.')],
+  [q('Gerade die erste Tasse Glühwein des Jahres. Zu früh? Egal.')],
+  [q('Hat jemand Lust auf eine Laufrunde am Samstagmorgen? Ganz gemütliches Tempo.'), a('Wenn es nicht regnet, gern.'), a('Wie früh ist „Morgen“? 😅')],
+  [q('Ich habe heute einen alten Schulfreund zufällig im Supermarkt getroffen. Zwanzig Jahre!'), a('Solche Begegnungen sind das Beste.')],
+  [q('Weiß jemand, wann der Flohmarkt wieder stattfindet?'), a('Ich glaube, am ersten Sonntag im Monat. Lieber nochmal nachlesen.')],
+  [q('Kurze Frage an die Profis: Lieber Induktion oder Gas?'), a('Induktion. Schnell und leicht zu putzen.'), a('Gas, wegen des Gefühls. Aber ich bin altmodisch.')],
+  [q('Ich mag es, wie leise es hier um diese Uhrzeit ist.')],
+  [q('Wer hat Tipps für einen Ausflug mit dem Rad, so 30 Kilometer?'), a('Am Deich entlang Richtung Norden. Flach und schön.')],
+  [q('Heute gelernt: Möwen klauen auch Pommes direkt aus der Hand.'), a('Lehrgeld. Jeder zahlt es einmal 😄')],
+  [q('Ich räume gerade den Keller auf und finde Dinge, von denen ich nichts wusste.'), a('Das Beste daran ist das Gefühl danach.')],
+  [q('Hat jemand Erfahrung mit Nachtzügen? Ich überlege, im Frühjahr so nach Süden zu fahren.'), a('Einmal gemacht, nie bereut. Ohrstöpsel einpacken.'), a('Abteil früh buchen, die guten sind schnell weg.')],
+  [q('Ich habe heute zum ersten Mal Knödel selbst gemacht. Sie haben überlebt.'), a('Überlebt ist bei Knödeln ein echtes Qualitätsmerkmal 😄')],
+  [q('Was macht ihr gegen das Wintertief? Bei mir hilft gerade nur Licht und Bewegung.'), a('Mittags raus, auch wenn es nur zehn Minuten sind.'), a('Tageslichtlampe am Schreibtisch. Hätte ich früher kaufen sollen.')],
+  [q('Gerade ein Hörbuch beendet und jetzt dieses leere Gefühl danach.'), a('Kenne ich. Direkt was Leichtes hinterher, sonst bleibt man hängen.')],
+  [q('Kleine Umfrage: Tee mit Kandis oder ohne?'), a('Mit Kandis und Sahne, alles andere ist Wasser mit Geschmack.'), a('Ohne. Ich weiß, ich mache mir hier keine Freunde.')],
+  [q('Meine Nachbarin hat mir heute Suppe vorbeigebracht, einfach so. Solche Menschen braucht die Welt.')],
+  [q('Kann jemand eine einfache Schreibmaschine empfehlen? Ich will wieder Briefe tippen.'), a('Auf Flohmärkten findet man oft gut erhaltene. Farbband gibt es noch online.')],
+  [q('Heute hat mir im Bus jemand mit genau meiner Jacke gegenübergesessen. Wir haben beide gelacht.')],
+  [q('Wie organisiert ihr eure Fotos? Ich habe 14.000 Bilder auf dem Handy 🙈'), a('Einmal im Monat aussortieren und in Ordner nach Jahr.'), a('Gar nicht. Ich lebe im Chaos und finde trotzdem alles.')],
+  [q('Wer spielt hier eigentlich ein Instrument?'), a('Gitarre, seit zwei Jahren, sehr langsam, aber mit Freude.'), a('Klavier früher, jetzt wieder angefangen.')],
+  [q('Heute im Wald gewesen, die Luft riecht schon nach Schnee.'), a('Schnee wäre schön. Hier gibt es nur Nieselregen.')],
+  [q('Ich glaube, mein Lieblingsgeräusch ist Regen auf einem Dachfenster.')],
+  [q('Hat jemand einen Tipp, wie man morgens besser aus dem Bett kommt?'), a('Wecker ans andere Ende des Zimmers legen. Brutal, aber wirksam.'), a('Abends früher Handy weg. Klingt langweilig, hilft aber.')],
+  [q('Heute einen Igel im Garten gesehen. Ist das nicht zu spät im Jahr?'), a('Manche sind noch unterwegs. Wenn er sehr klein ist, lieber eine Wildtierhilfe fragen.')],
+  [q('Ich habe beschlossen, dieses Jahr jeden Monat ein neues Rezept zu kochen. Dezember: Rouladen.'), a('Ambitioniert! Mit Rotkohl?'), a('Natürlich. Selbst gemacht, mit Apfel.')],
+  [q('Sagt mal, wie heißt noch mal dieses Spiel mit den kleinen Holzklötzen, die man stapelt?'), a('Meinst du das mit dem Turm, der irgendwann umfällt?'), a('Genau das! Mir fällt der Name trotzdem nicht ein 😅')],
+  [q('Kurzer Zwischenstand: Kaffee Nummer drei. Ich bereue nichts.')],
+  [q('Ich will dieses Jahr mehr wandern. Hat jemand Lieblingsstrecken in der Gegend?'), a('Die Runde durch die Heide im Herbst ist wunderschön.'), a('Am Fluss entlang, da kann man jederzeit abbrechen.')],
+  [q('Wer von euch schreibt noch Postkarten aus dem Urlaub?'), a('Immer! An mich selbst auch, als Erinnerung.')],
+  [q('Ich habe heute eine Stunde lang den Schiffen zugeschaut. Bestes Programm.')],
+  [q('Wie bekommt ihr eure Pflanzen über den Winter? Meine Zitrone sieht traurig aus.'), a('Hell und kühl stellen, wenig gießen. Die erholt sich im Frühjahr.')],
+  [q('Mein Fahrradlicht ist schon wieder kaputt. Gibt es irgendwo welche, die länger halten?'), a('Nabendynamo. Einmal einbauen, nie wieder Ärger.')],
+  [q('Der erste Frost auf dem Autodach heute früh. Es geht los.'), a('Eiskratzer gesucht, Eiskratzer nicht gefunden. Klassiker.')],
+  [q('Wer hat Lust, ein Buch gemeinsam zu lesen und hier drüber zu reden?'), a('Klingt gut! Am besten etwas, das nicht zu dick ist.'), a('Ich bin dabei. Vielleicht ein Klassiker, den keiner in der Schule gelesen hat 😄')],
+  [q('Manche Abende brauchen einfach nur eine Decke und eine Kerze.')],
+  [q('Kennt jemand gute Podcasts über Geschichte, die nicht zu trocken sind?'), a('Es gibt einen über Alltagsgeschichte, kurze Folgen, sehr unterhaltsam.'), a('Ich höre gerade einen über alte Seefahrt. Passt zur Gegend.')],
+  [q('Ich habe heute aus Versehen Salz statt Zucker in den Kaffee getan. Mehr muss ich nicht sagen.'), a('Das passiert jedem genau einmal 😄')],
+  [q('Gibt es hier jemanden, der strickt? Ich will es endlich lernen.'), a('Ja! Fang mit einem Schal an, da verzeiht man sich Fehler leichter.')],
+  [q('Heute Mittag kurz Sonne gehabt und sofort zehn Minuten draußen gesessen. Gönnung.')],
+  [q('Wer hat einen Tipp für warme Füße im Homeoffice?'), a('Wollsocken und ein kleiner Teppich unter dem Schreibtisch.'), a('Hausschuhe mit Lammfell. Lebensverändernd.')],
+  [q('Ich übe gerade Kalligrafie. Meine Einkaufsliste sieht jetzt sehr feierlich aus.'), a('Eine feierliche Einkaufsliste ist genau das, was die Welt braucht ✒️')],
+  [q('Weiß jemand, ob man Weihnachtsbäume hier irgendwo selbst schlagen kann?'), a('Es gibt ein paar Höfe in der Umgebung, die das anbieten. Am besten vorher anrufen.')],
+  [q('Gerade gemerkt, dass ich seit Wochen dasselbe Lied im Kopf habe. Hilfe.'), a('Ein anderes Lied hören. Klappt nur leider nie.')],
+  [q('Eine schöne Sache an diesem Chat: Niemand muss hier etwas beweisen.')],
+  [q('Wer bastelt hier eigentlich gern? Ich suche eine Idee für ein kleines Geschenk.'), a('Selbst gemachte Kerzen in alten Tassen. Sieht toll aus.'), a('Ein kleines Fotobuch mit gemeinsamen Momenten.')],
 ];
 
-export const ADULT_REPLIES = [
-  'Guter Punkt, {nick}.',
-  'Da stimme ich dir zu, {nick} 🙂',
-  '{nick}, das klingt richtig gut!',
-  'Haha, {nick}, genau so 😄',
-  'Spannend, erzähl mehr, {nick}.',
-  'Danke dir, {nick}!',
-  'Oh, das wusste ich nicht, {nick}.',
-];
-
+/** Replies a bot may send to the user's own message. {me} is replaced by the user's mention. */
 export const RESPONSES_TO_ME = [
   'Willkommen zurück, {me}! 👋',
   'Hey {me}, schön dich zu lesen.',
@@ -426,33 +437,16 @@ export const RESPONSES_TO_ME = [
   'Ha, {me}, du sprichst mir aus der Seele.',
   'Erzähl mal mehr, {me}!',
   'Danke für den Gedanken, {me} 🙏',
+  '{me}, da bin ich ganz bei dir.',
+  'Spannend, {me}. Wie kommst du darauf?',
 ];
 
-export const YOUTH_LINES = [
-  'Hey Leute 👋',
-  'Hat jemand die Mathe-Aufgabe mit den Funktionen verstanden?',
-  'Ja, du musst erst die Nullstellen suchen, dann wird es einfacher.',
-  'Welches Spiel spielt ihr gerade?',
-  'Ein Aufbauspiel, ich baue gerade eine riesige Stadt 🏙️',
-  'Morgen Bio-Test 😬',
-  'Viel Glück! Du schaffst das 💪',
-  'Was hört ihr gerade für Musik?',
-  'Basketballtraining war heute richtig gut 🏀',
-  'Ich lerne gerade Gitarre, die Finger tun weh 😅',
-  'Das wird besser, nach zwei Wochen merkt man es kaum noch.',
-  'Hat jemand einen Buchtipp für die Ferien?',
-  'Bitte keine Spoiler zum neuen Level 😄',
-  'Ich hab heute ein Bild für den Kunstwettbewerb fertig gemalt 🎨',
-  'Cool! Viel Erfolg damit.',
-  'Wer freut sich auch auf die Ferien?',
-  'Ich! Endlich ausschlafen.',
-  'Hat jemand Tipps zum Vokabellernen?',
-  'Karteikarten und jeden Tag ein bisschen, das hilft wirklich.',
-  'Gute Nacht, bis morgen 🌙',
+/** Short conversations for private chats: alternating peer / me, played in order (no random repeats). */
+export const DM_SCRIPTS: string[][] = [
+  ['Hey, wie geht’s dir?', 'Ganz gut, danke! Und dir?', 'Bin gerade vom Spaziergang zurück.', 'Schön! Wo warst du unterwegs?', 'Unten am Fluss, war richtig windig.', 'Klingt herrlich. Hier regnet es seit Mittag.', 'Dann ist heute ein Sofa-Abend?', 'Genau. Mit Tee und einer Serie.', 'Welche Serie?', 'Ein ruhiger Krimi aus Skandinavien.', 'Den Tipp merke ich mir 🙂', 'Gern! Gute Nacht schon mal.', 'Dir auch, bis morgen.', 'Bis morgen 🌙'],
+  ['Hast du die Empfehlung aus der Midnight Lounge schon gehört?', 'Ja, die Platte ist wirklich großartig.', 'Ich höre sie gerade zum dritten Mal.', 'Die zweite Seite ist noch besser.', 'Stimmt, das letzte Stück vor allem.', 'Gehst du Freitag zur Runde?', 'Ich versuche es, wenn ich nicht zu müde bin.', 'Wäre schön, dich da zu lesen.', 'Dann bringe ich einen Song mit.', 'Abgemacht 🎶', 'Danke nochmal für den Tipp gestern 🙏', 'Gerne doch!', 'Ich lese gerade ein spannendes Buch über Leuchttürme.', 'Klingt nach dir 😄'],
+  ['Wollen wir am Dienstag beim Stammtisch vorbeischauen?', 'Gern, ich bin dabei.', 'Edda hat ein neues Thema angekündigt.', 'Weißt du schon, welches?', 'Irgendwas mit Lieblingsorten in der Stadt.', 'Da habe ich einige 😄', 'Ich auch. Der alte Hafen steht ganz oben.', 'Bei mir die Bank am Deich.', 'Gute Wahl. Bis Dienstag dann!', 'Bis Dienstag 👋'],
 ];
-
-export const YOUTH_REPLIES = ['Stimmt, {nick} 🙂', 'Haha {nick} 😄', 'Danke {nick}!', 'Gute Idee, {nick}.'];
-export const YOUTH_RESPONSES_TO_ME = ['Hey {me} 👋', 'Willkommen {me}!', 'Gute Frage, {me}.', 'Haha, {me} 😄'];
 
 export const DM_REPLIES = [
   'Das freut mich zu hören 🙂',
@@ -462,12 +456,9 @@ export const DM_REPLIES = [
   'Klingt gut! Ich melde mich später nochmal.',
   'Oh schön, danke dir!',
   'Ich muss gleich los, aber lass uns morgen weiterschreiben.',
+  'Da hast du recht.',
+  'Spannend, das wusste ich nicht.',
 ];
-
-export const SYSTEM_WELCOME: Record<AgeBand, string> = {
-  adult: 'Willkommen im Global Chat. Bitte bleib respektvoll und teile keine privaten Kontaktdaten öffentlich.',
-  youth: 'Willkommen im moderierten Global Chat für 14- bis 17-Jährige. Teile keine Kontaktdaten und triff dich nicht mit Unbekannten. Etwas komisch? Melde es.',
-};
 
 /* ---------------------------------------------------------------- events */
 
@@ -479,20 +470,18 @@ export interface CommunityEvent {
   /** Offset in minutes from "now" when the demo starts, so the demo always shows upcoming events. */
   startsInMinutes: number;
   durationMinutes: number;
-  band: AgeBand;
   description: string;
 }
 
 export const EVENTS: CommunityEvent[] = [
-  { id: 'e-1', title: 'Stammtisch-Runde', roomId: 'r-stammtisch', hostNick: 'Edda', startsInMinutes: 95, durationMinutes: 90, band: 'adult', description: 'Offene Runde: Was hat euch diese Woche bewegt?' },
-  { id: 'e-2', title: 'Lieblingsplatten der Nacht', roomId: 'r-midnight', hostNick: 'Lumen', startsInMinutes: 60 * 26, durationMinutes: 120, band: 'adult', description: 'Jeder bringt einen Song mit und erzählt die Geschichte dazu.' },
-  { id: 'e-3', title: 'Technik-Sprechstunde', roomId: 'r-tech', hostNick: 'Jasper', startsInMinutes: 60 * 50, durationMinutes: 60, band: 'adult', description: 'Fragen rund um Handy und PC – Mitglieder helfen Mitgliedern.' },
-  { id: 'e-4', title: 'Gaming-Talk', roomId: 'y-gaming', hostNick: 'Team ONYVIQ', startsInMinutes: 120, durationMinutes: 60, band: 'youth', description: 'Moderierte Runde zu euren Lieblingsspielen.' },
+  { id: 'e-1', title: 'Stammtisch-Runde', roomId: 'r-stammtisch', hostNick: 'Edda', startsInMinutes: 95, durationMinutes: 90, description: 'Offene Runde: Was hat euch diese Woche bewegt?' },
+  { id: 'e-2', title: 'Lieblingsplatten der Nacht', roomId: 'r-midnight', hostNick: 'Anker', startsInMinutes: 60 * 26, durationMinutes: 120, description: 'Jeder bringt einen Song mit und erzählt die Geschichte dazu.' },
+  { id: 'e-3', title: 'Technik-Sprechstunde', roomId: 'r-tech', hostNick: 'Hauke', startsInMinutes: 60 * 50, durationMinutes: 60, description: 'Fragen rund um Handy und PC – Mitglieder helfen Mitgliedern.' },
 ];
 
 const EVENT_EPOCH = Date.now();
 /** Event start for the demo: relative to page load, rounded to a quarter hour so times read naturally. */
 export function eventStart(e: { startsInMinutes: number }): number {
-  const q = 15 * 60_000;
-  return Math.round((EVENT_EPOCH + e.startsInMinutes * 60_000) / q) * q;
+  const q15 = 15 * 60_000;
+  return Math.round((EVENT_EPOCH + e.startsInMinutes * 60_000) / q15) * q15;
 }

@@ -4,7 +4,7 @@
  * Robust against disabled or full storage: the app keeps working in memory.
  */
 const KEY = 'onyviq.demo';
-export const STORAGE_VERSION = 2;
+export const STORAGE_VERSION = 3;
 const MAX_BYTES = 200_000;
 
 export interface Envelope<T> {
