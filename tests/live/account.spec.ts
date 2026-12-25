@@ -115,7 +115,7 @@ test('the owner sets up the second factor; a report leads to a suspension that r
   // The own decision cannot be reviewed by the same person.
   await owner.goto('./#/council/appeals');
   await expect(owner.getByText(/Den Widerspruch prüft eine andere Person/)).toBeVisible();
-  for (const tab of ['cases', 'accounts', 'appeals', 'rooms', 'events', 'invites', 'ops', 'audit', 'rights']) {
+  for (const tab of ['cases', 'accounts', 'appeals', 'access', 'rooms', 'areas', 'events', 'invites', 'ops', 'audit', 'rights']) {
     await owner.goto(`./#/council/${tab}`);
     await owner.waitForTimeout(400);
     const { violations } = await new AxeBuilder({ page: owner }).withTags(['wcag2a', 'wcag2aa', 'best-practice']).analyze();
@@ -141,7 +141,7 @@ test('the live app is accessible before and after signing in, and shows no demo 
   const p = await person(browser, nick);
   await send(p, `Guten Tag von ${nick}`);
   await expect(row(p, `Guten Tag von ${nick}`)).toBeVisible();
-  for (const path of ['global', 'rooms', 'private', 'notices', 'profile']) {
+  for (const path of ['global', 'rooms', 'private', 'notices', 'profile', 'profile/zugang', 'safe-zone']) {
     await p.goto(`./#/${path}`);
     await p.waitForTimeout(500);
     const { violations } = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'best-practice']).analyze();

@@ -64,7 +64,7 @@ test('a mention waits in the notices and leads to the message', async ({ browser
   const [an, bn] = [uniqueNick('Kauz'), uniqueNick('Luchs')];
   const [a, b] = [await person(browser, an), await person(browser, bn)];
   await b.goto('./#/rooms');
-  await expect(b.getByRole('heading', { name: 'Räume' })).toBeVisible();
+  await expect(b.getByRole('heading', { name: 'Räume', exact: true })).toBeVisible();
   const text = `Hallo @${bn}, magst du mitreden?`;
   await send(a, text);
   await expect(b.getByText('Jemand hat dich erwähnt')).toBeVisible();
@@ -89,6 +89,7 @@ test('the administration does the daily work without a console', async ({ browse
   await o.getByRole('button', { name: 'Raum anlegen' }).click();
   await o.getByLabel('Name').fill('Brettspiele');
   await o.getByLabel('Beschreibung').fill('Für alle, die gern würfeln.');
+  await o.getByRole('dialog').getByRole('combobox', { name: /^Thema/ }).selectOption({ index: 1 });
   await o.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
   await expect(o.getByText('Raum angelegt')).toBeVisible();
   const line = o.locator('.blocklist li').filter({ hasText: 'Brettspiele' });
@@ -110,7 +111,6 @@ test('the administration does the daily work without a console', async ({ browse
 
   // The member sees it without reloading, opens the room and sets a reminder.
   await m.goto('./#/rooms');
-  await m.getByRole('button', { name: /Themen/ }).or(m.getByRole('radio', { name: /Themen/ })).first().click();
   await expect(m.locator('.room-item').filter({ hasText: 'Brettspiele' })).toContainText('Würfelabend', { timeout: 15_000 });
   await m.goto('./#/global');
   await m.getByRole('button', { name: 'Mehr' }).click();

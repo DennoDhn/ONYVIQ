@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-for (const path of ['global', 'rooms', 'private', 'profile']) {
+for (const path of ['global', 'rooms', 'rooms/t-technik', 'rooms/r-austausch', 'rooms/r-debatte', 'private', 'profile']) {
   test(`no serious axe violations (incl. contrast) on ${path}`, async ({ page }) => {
     await startAs(page, 'Amaro');
     await page.goto(`./#/${path}`);
