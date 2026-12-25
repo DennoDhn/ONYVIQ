@@ -6,7 +6,7 @@ import { REQUIREMENT_LABEL } from '../../../domain/trust';
 import { GLOBAL_ROOM_ID, permit, toast } from '../../../state/core';
 import { Button, Segmented } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
-import { updateRoom } from '../actions';
+import { updateRoom } from '../later';
 import { council, type AdminRoom, type Proposal, type Structure, type TemplateInput } from '../council';
 import { Nick, ReasonSheet, useList } from './councilParts';
 import { dateTime } from './form';

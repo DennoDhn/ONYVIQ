@@ -332,15 +332,15 @@ const ACCOUNT_PAGE = 50;
 /** Why somebody was dealt with in a protected room stays with those who may read there. */
 const reasonFor = (me: Me, s: Row): string => (s.room && !may(me, 'report.read', { scope: roomScope(s.room) }) ? 'Entscheidung aus einem geschützten Raum' : s.reason);
 
-export async function findAccounts(c: Ctx, me: Me, query: string, filter: AccountFilter = 'all', offset = 0) {
+export async function findAccounts(c: Ctx, me: Me, query: string, filter: AccountFilter = 'all', offset = 0, id?: Id) {
   const entry = { action: 'user.search', objectType: 'account', objectId: '*' };
   await requirePermission(c.db, me, 'user.warn', entry);
   // Moderation sees what it needs to decide; the state of roles and security only those who manage them.
   const full = may(me, 'user.suspend');
   const rows = await c.db.rows(
     `select u.id, u.status, u.created_at, u.role_checked_at, (u.totp_enabled_at is not null or exists (select 1 from passkeys k where k.user_id = u.id)) as mfa from users u join profiles p on p.user_id = u.id
-      where u.status <> 'deleted' and ($1 = '' or p.nick ilike $2) and ${FILTER[filter]} order by ${filter === 'new' ? 'u.created_at desc' : 'p.nick'} limit $3 offset $4`,
-    [query, `%${query.replace(/[\\%_]/g, '\\$&')}%`, ACCOUNT_PAGE + 1, offset],
+      where u.status <> 'deleted' and ($1 = '' or p.nick ilike $2) and ($5::uuid is null or u.id = $5) and ${FILTER[filter]} order by ${filter === 'new' ? 'u.created_at desc' : 'p.nick'} limit $3 offset $4`,
+    [query, `%${query.replace(/[\\%_]/g, '\\$&')}%`, ACCOUNT_PAGE + 1, offset, id ?? null],
   );
   const more = rows.length > ACCOUNT_PAGE;
   rows.length = Math.min(rows.length, ACCOUNT_PAGE);

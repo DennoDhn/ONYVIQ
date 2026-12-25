@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CornerUpLeft, ImagePlus, Pencil, Smile, Timer, X } from 'lucide-react';
 import type { Id, Message, MessageImage, PublicProfile } from '../../domain/types';
 import { graphemeLength, validateMessage, validationMessage } from '../../domain/text';
-import { EMOJI_GROUPS, pushRecentEmoji, recentEmojis } from './emoji';
 import { ImagePicker, TEXT } from '#adapter/ui';
 import { checkOutgoing, sendTyping, useApp } from '../../state/store';
 import { ui } from '../../state/ui';
 import { Avatar } from '../../design/components/primitives';
 import { EclipseSendButton } from '../../design/eclipse/Eclipse';
+
+const EmojiPanel = lazy(() => import('./EmojiPanel').then((m) => ({ default: m.EmojiPanel })));
 
 const drafts = new Map<Id, string>();
 try {
@@ -30,6 +31,7 @@ window.addEventListener('onyviq:forget', () => {
   drafts.clear();
   try {
     sessionStorage.removeItem('onyviq.drafts');
+    localStorage.removeItem('onyviq.emoji.recent');
   } catch {
     /* ignore */
   }
@@ -244,7 +246,6 @@ export function Composer(p: Props) {
     const end = el?.selectionEnd ?? text.length;
     const next = text.slice(0, start) + em + text.slice(end);
     update(next);
-    pushRecentEmoji(em);
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange(start + em.length, start + em.length);
@@ -268,7 +269,11 @@ export function Composer(p: Props) {
         </ul>
       )}
 
-      {emojiOpen && <EmojiPanel onPick={addEmoji} onClose={() => setEmojiOpen(false)} />}
+      {emojiOpen && (
+        <Suspense fallback={null}>
+          <EmojiPanel onPick={addEmoji} onClose={() => setEmojiOpen(false)} />
+        </Suspense>
+      )}
 
       {imagesOpen && <ImagePicker channelId={p.channelId} onPick={(img) => (setImage(img), setImagesOpen(false))} onClose={() => setImagesOpen(false)} />}
 
@@ -360,41 +365,6 @@ export function Composer(p: Props) {
               Slow Mode · <span className="num">{p.slowModeSeconds}</span> s zwischen Nachrichten
             </span>
           ) : null)}
-      </div>
-    </div>
-  );
-}
-
-function EmojiPanel({ onPick, onClose }: { onPick: (e: string) => void; onClose: () => void }) {
-  const recent = useMemo(() => recentEmojis(), []);
-  const groups = recent.length ? [{ id: 'recent', label: 'Zuletzt', emojis: recent }, ...EMOJI_GROUPS] : EMOJI_GROUPS;
-  const [active, setActive] = useState(groups[0]!.id);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as HTMLElement;
-      if (ref.current && !ref.current.contains(t) && !t.closest('.composer__tool')) onClose();
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [onClose]);
-  const group = groups.find((g) => g.id === active) ?? groups[0]!;
-  return (
-    <div className="emoji-panel" ref={ref} role="dialog" aria-label="Emojis">
-      <div className="emoji-panel__tabs" role="tablist">
-        {groups.map((g) => (
-          <button key={g.id} role="tab" aria-selected={g.id === active} className={`emoji-panel__tab ${g.id === active ? 'is-on' : ''}`} onClick={() => setActive(g.id)} title={g.label} aria-label={g.label}>
-            <span aria-hidden="true">{g.emojis[0]}</span>
-          </button>
-        ))}
-      </div>
-      <p className="emoji-panel__label caps">{group.label}</p>
-      <div className="emoji-panel__grid" role="tabpanel">
-        {group.emojis.map((e) => (
-          <button key={e} className="emoji-panel__cell" onClick={() => onPick(e)} aria-label={e}>
-            {e}
-          </button>
-        ))}
       </div>
     </div>
   );

@@ -97,8 +97,8 @@ export class Hub {
     let set = this.channels.get(channelId);
     if (!set) this.channels.set(channelId, (set = new Set()));
     set.add(conn);
-    const n = this.lastCount.get(channelId);
-    if (n !== undefined) this.sendTo(conn, { t: 'count', c: channelId, online: n });
+    // The first ones in a room must not wait for the next tick to see a number.
+    this.sendTo(conn, { t: 'count', c: channelId, online: this.lastCount.get(channelId) ?? this.onlineIn(channelId) });
   }
 
   unsubscribe(conn: Conn, channelId: Id) {

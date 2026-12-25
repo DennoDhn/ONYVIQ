@@ -5,7 +5,7 @@ import { REACTIONS } from '../../domain/types';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, Chip, EmptyState, Toggle } from '../../design/components/primitives';
 import { TEXT } from '#adapter/ui';
-import { searchMessages } from '../../state/store';
+import { searchMessages } from '#adapter/later';
 import { EMPTY_FILTER, filterCount, type ChatFilter } from './filter';
 import { INTEREST_LABEL } from '../identity/labels';
 

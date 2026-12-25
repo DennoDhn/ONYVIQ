@@ -85,7 +85,6 @@ export function applyBootstrap(b: Bootstrap) {
     saved: b.saved!,
     blocked: b.blocked!,
     muted: [...b.muted!, ...get().muted.filter((x) => x.startsWith('a:'))],
-    openCases: b.openCases ?? null,
     features: b.features!,
     events: b.events!,
     reminders: b.reminders!,

@@ -11,6 +11,7 @@ export const EMOJI_GROUPS: { id: string; label: string; emojis: string[] }[] = [
   { id: 'symbols', label: 'Symbole', emojis: ['✅', '☑️', '❌', '❗', '❓', '➡️', '⬅️', '🔁', '♻️', '⚠️', '💬', '💭', '🗯️', '🆗', '🆒', '🔜', '➕', '➖', '♾️', '〰️'] },
 ];
 
+/** Removed on this device at sign-out by the Composer, which is always loaded. */
 const RECENT_KEY = 'onyviq.emoji.recent';
 export function recentEmojis(): string[] {
   try {
@@ -28,10 +29,3 @@ export function pushRecentEmoji(e: string) {
     /* storage unavailable */
   }
 }
-window.addEventListener('onyviq:forget', () => {
-  try {
-    localStorage.removeItem(RECENT_KEY);
-  } catch {
-    /* storage unavailable */
-  }
-});

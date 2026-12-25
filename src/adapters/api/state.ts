@@ -44,7 +44,6 @@ export interface Bootstrap {
   blocked?: Id[];
   muted?: Id[];
   conversations?: Conversation[];
-  openCases?: number | null;
   events?: CommunityEvent[];
   reminders?: Id[];
   notices?: number;

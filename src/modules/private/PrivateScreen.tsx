@@ -2,18 +2,8 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 
 import { Archive, ArchiveRestore, BellOff, EyeOff, Flag, Gamepad2, ImageOff, ImagePlus, Inbox, MessageCircle, MoreHorizontal, ShieldBan, Star } from 'lucide-react';
 import type { Conversation, Id } from '../../domain/types';
-import {
-  askImageConsent,
-  dmChannel,
-  loadProfile,
-  markConversationRead,
-  requestContact,
-  respondRequest,
-  setConversationFlags,
-  setImagesAllowed,
-  toggleBlock,
-  useApp,
-} from '../../state/store';
+import { dmChannel, useApp } from '../../state/store';
+import { askImageConsent, loadProfile, markConversationRead, requestContact, respondRequest, setConversationFlags, setImagesAllowed, toggleBlock } from '#adapter/later';
 import { ui } from '../../state/ui';
 import { Games, NoticeBell } from '#adapter/ui';
 import { navigate } from '../../app/router';

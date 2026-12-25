@@ -121,14 +121,38 @@ test('the administration does the daily work without a console', async ({ browse
   await m.locator('.room-item, body').first().waitFor();
 
   // Accounts: find, thank, link for a forgotten password.
+  // The answer to the first, unfiltered request arrives after the person was opened: the window must stay.
+  let late = false;
+  await o.route(/council\/accounts\?q=&filter=all/, async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.fulfill({ json: { accounts: [], people: [], more: false } });
+    late = true;
+  });
   await o.goto('./#/council/accounts');
+  await o.waitForRequest(/council\/accounts\?q=&filter=all/);
   await o.getByLabel('Konten durchsuchen').fill(nick);
   await o.locator('.case-row').filter({ hasText: nick }).click();
+  await expect.poll(() => late).toBe(true);
+  await o.waitForTimeout(300);
+  await expect(o.getByRole('dialog', { name: nick })).toBeVisible();
+  await o.unroute(/council\/accounts\?q=&filter=all/);
   await clean(o, 'account');
   await o.getByRole('button', { name: 'Beitrag würdigen' }).click();
   await o.getByLabel(/Begründung/).fill('Hat drei Neuen geholfen');
   await o.getByRole('button', { name: 'Danken' }).click();
   await expect(o.getByText('Gespeichert')).toBeVisible();
+  // Lifting the last measure takes the person off the filtered list, but not the open window away.
+  await o.getByRole('button', { name: 'Schreibpause' }).click();
+  await o.getByLabel(/Begründung/).fill('Kurze Pause');
+  await o.getByRole('button', { name: 'Schreibpause verhängen' }).click();
+  await expect(o.getByRole('dialog', { name: nick }).getByText('Kurze Pause').first()).toBeVisible();
+  await o.getByRole('dialog', { name: nick }).getByRole('button', { name: 'Schließen' }).click();
+  await o.getByRole('radio', { name: 'Mit Maßnahme' }).or(o.getByRole('button', { name: 'Mit Maßnahme' })).first().click();
+  await o.locator('.case-row').filter({ hasText: nick }).click();
+  await o.getByRole('button', { name: 'Aufheben' }).click();
+  await o.getByLabel(/Begründung/).fill('Erledigt');
+  await o.getByRole('dialog', { name: 'Maßnahme aufheben' }).getByRole('button', { name: 'Aufheben' }).click();
+  await expect(o.getByText('Keine aktive Maßnahme.')).toBeVisible();
   await o.getByRole('button', { name: 'Neues Passwort' }).click();
   await o.getByLabel(/Begründung/).fill('Am Telefon geprüft');
   await o.getByRole('button', { name: 'Link erstellen' }).click();

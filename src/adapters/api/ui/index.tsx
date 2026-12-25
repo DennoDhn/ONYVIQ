@@ -5,9 +5,8 @@ import { useApp } from '../../../state/core';
 import { navigate, useRoute } from '../../../app/router';
 import { Button, IconButton } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
-import { uploadImage } from '../actions';
+import { attempt } from '../actions';
 import { useAccount } from '../state';
-import { SanctionCard } from './parts';
 
 /** Everything the interface shows only when it talks to a server. Same names as `adapters/demo/ui`. */
 const account = () => import('./Account');
@@ -19,6 +18,7 @@ export const RoomAdmin = lazy(() => import('./councilRooms').then((m) => ({ defa
 
 export const RankBasis = lazy(() => account().then((m) => ({ default: m.RankBasis })));
 export const Games = lazy(() => import('./Games').then((m) => ({ default: m.Games })));
+const SanctionCard = lazy(() => import('./parts').then((m) => ({ default: m.SanctionCard })));
 const TermsSheet = lazy(() => import('./Welcome').then((m) => ({ default: m.TermsSheet })));
 const WelcomeSheet = lazy(() => import('./Welcome').then((m) => ({ default: m.WelcomeSheet })));
 /** Screens that exist only with a server. */
@@ -118,7 +118,9 @@ export function Extras() {
     ) : null;
   return (
     <Sheet open onClose={() => {}} kind="dialog" size="sm" title="Nachricht vom Team" initialFocus="button">
-      <SanctionCard s={fresh} />
+      <Suspense fallback={null}>
+        <SanctionCard s={fresh} />
+      </Suspense>
     </Sheet>
   );
 }
@@ -147,7 +149,7 @@ export function ImagePicker({ channelId, onPick, onClose }: { channelId: Id; onP
         onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
-          const img = file && (await uploadImage(channelId.slice(3), file));
+          const img = file && (await attempt(async () => (await import('../later')).uploadImage(channelId.slice(3), file)));
           if (img) onPick(img);
         }}
       />

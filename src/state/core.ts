@@ -118,7 +118,6 @@ export interface AppState {
   /** End of a writing pause. */
   pausedUntil: number | null;
   cases: ModerationCase[];
-  openCases: number | null;
   /** Reports in protected rooms this team member may not see: only how many. */
   casesElsewhere?: number;
   audit: AuditEvent[];
@@ -152,7 +151,6 @@ export const signedOutState = () => ({
   recentOwn: {},
   pausedUntil: null,
   cases: [],
-  openCases: null,
   audit: [],
 });
 

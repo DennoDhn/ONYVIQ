@@ -3,6 +3,7 @@ import { ExternalLink, MapPin, Radio } from 'lucide-react';
 import { SIGNAL_KIND, SIGNAL_KINDS, signalLabel, signalProblem, type SignalInput, type SignalItem, type SignalKind, type SignalRegion } from '../../../domain/signal';
 import type { Id, PublicProfile } from '../../../domain/types';
 import { toast, upsertProfiles, useApp } from '../../../state/core';
+import { latest } from '../../../state/latest';
 import { ui } from '../../../state/ui';
 import { Button, EmptyState } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
@@ -34,14 +35,17 @@ export function SignalScreen() {
   const [kind, setKind] = useState<SignalKind | ''>('');
   const [data, setData] = useState<Feed | null>(null);
   const [failed, setFailed] = useState(false);
+  const [newest] = useState(latest);
   const load = useCallback(
     async (before?: number) => {
+      const current = newest();
       const q = new URLSearchParams({ ...(region ? { region } : {}), ...(kind ? { kind } : {}), ...(before ? { before: String(before) } : {}) });
       const r = await attempt(() => api<Feed>('GET', `/signal?${q}`));
+      if (!current()) return;
       setFailed(!r);
       if (r) setData((old) => (before && old ? { ...r, items: [...old.items, ...r.items] } : r));
     },
-    [region, kind],
+    [region, kind, newest],
   );
   useEffect(() => {
     void load();
@@ -59,7 +63,7 @@ export function SignalScreen() {
   return (
     <div className="screen screen--page">
       <div className="page">
-        <header className="page-head">
+        <header className="page-head page-head--council">
           <div>
             <h1 className="page-head__title display">Signal</h1>
             <p className="page-head__sub">Regionale Informationen mit Quelle, geprüft von zwei Personen.</p>

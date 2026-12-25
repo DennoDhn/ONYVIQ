@@ -4,7 +4,7 @@ import { GLOBAL_ROOM_ID, permit, roomById, toast, useApp } from '../../../state/
 import { canSomewhere, type Permission } from '../../../domain/permissions';
 import { Button, EmptyState } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
-import { setRoomSlowMode } from '../actions';
+import { setRoomSlowMode } from '../later';
 import { council, type Appeal, type Invite, type PlannedEvent, type ServerStatus } from '../council';
 import { AccessDesk } from './councilAccess';
 import { Accounts } from './councilAccounts';
@@ -336,20 +336,21 @@ function Ops() {
     return () => clearInterval(t);
   }, [reload]);
   if (!data) return state;
-  const peak = (k: Exclude<keyof Course, 'at'>, unit = '') => {
+  const peak = (k: Exclude<keyof Course, 'at'>, now: number, unit = '') => {
     const top = data.course.reduce<Course | null>((best, x) => (!best || x[k] > best[k] ? x : best), null);
+    if (top && now > top[k]) return 'Höchstwert 24 Std: jetzt';
     return top ? `Höchstwert 24 Std: ${num(top[k])}${unit} um ${clock.format(top.at)}` : 'Verlauf entsteht nach fünf Minuten';
   };
   const cards: [string, string, string?][] = [
     ['Aktive Konten', num(data.members)],
-    ['Gerade online', num(data.online), `${num(data.connections)} Verbindungen. ${peak('connections')}`],
+    ['Gerade online', num(data.online), `${num(data.connections)} Verbindungen. ${peak('connections', data.connections)}`],
     ['Offene Meldungen', num(data.openCases)],
-    ['Speicher des Servers', `${num(data.rssMb)} MB`, peak('rssMb', ' MB')],
-    ['Reaktionszeit p99', `${num(data.loopP99Ms)} ms`, peak('loopP99Ms', ' ms')],
-    ['Serverfehler', num(data.errors), `Seit dem Start. ${peak('errors')}`],
+    ['Speicher des Servers', `${num(data.rssMb)} MB`, peak('rssMb', data.rssMb, ' MB')],
+    ['Reaktionszeit p99', `${num(data.loopP99Ms)} ms`, peak('loopP99Ms', data.loopP99Ms, ' ms')],
+    ['Serverfehler', num(data.errors), `Seit dem Start. ${peak('errors', 0)}`],
     ['Abgeworfene Verbindungen', num(data.dropped), 'Zu langsam zum Mitlesen, verbinden sich neu'],
     ['Datenbank', `${num(data.dbMb)} MB`],
-    ['Aktive Räume', num(data.figures.roomsActive ?? 0), `${num(data.figures.roomsArchived ?? 0)} im Archiv, ${num(data.figures.proposals ?? 0)} Anträge auf neue Räume`],
+    ['Aktive Räume', num(data.figures.roomsActive ?? 0), `${num(data.figures.roomsArchived ?? 0)} im Archiv, ${num(data.figures.proposals ?? 0)} ${data.figures.proposals === 1 ? 'Antrag' : 'Anträge'} auf neue Räume`],
     ['Zugangsanfragen', num(data.figures.requests ?? 0), data.figures.oldestRequest ? `Älteste seit ${duration(data.figures.oldestRequest / 1000)}` : 'Keine wartet'],
     ['Offene Beschwerden', num(data.figures.complaints ?? 0), 'Zu Zugangsentscheidungen'],
     ['Laufzeit', duration(data.uptimeSeconds), `Version ${data.version}`],

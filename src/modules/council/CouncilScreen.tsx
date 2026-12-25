@@ -5,7 +5,8 @@ import { REPORT_CATEGORIES } from '../../domain/types';
 import { CASE_STATUS_LABEL } from '../../domain/stateMachines';
 import { PERMISSION_LABEL } from '../../domain/permissionLabels';
 import { ROLE_PERMISSIONS, canSomewhere, mayDecideCase, type Permission } from '../../domain/permissions';
-import { ACTION_LABEL, caseTransition, hasCouncil, loadAudit, loadCases, permit, resolveCase, roleLabel, useApp, useMe } from '../../state/store';
+import { ACTION_LABEL, hasCouncil, permit, roleLabel, useApp, useMe } from '../../state/store';
+import { caseTransition, loadAudit, loadCases, resolveCase } from '#adapter/later';
 import { navigate } from '../../app/router';
 import { CouncilNote, PolicyProbe, councilTabs } from '#adapter/council';
 import { TEXT } from '#adapter/ui';
@@ -57,6 +58,8 @@ export function CouncilScreen({ tab = 'cases' }: { tab?: string }) {
 /* ------------------------------------------------------------------- cases */
 
 const dtFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+/** Enough to recognise an entry; the full id is in the title and in the export. */
+const shortId = (id: string) => (/^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(id) ? id.slice(0, 8) : id);
 const catLabel = (c: string) => REPORT_CATEGORIES.find((x) => x.id === c)?.label ?? c;
 const PRIORITY_LABEL = { low: 'Niedrig', normal: 'Normal', high: 'Hoch', critical: 'Kritisch' } as const;
 
@@ -268,8 +271,12 @@ function Audit() {
   const [searched, setSearched] = useState(false);
   const filter = { q: q.trim() || undefined, outcome: outcome === 'all' ? undefined : outcome };
   useEffect(() => {
-    const t = setTimeout(() => void loadAudit(filter).then((r) => (setMore(r.more), setSearched(r.searched))), 250);
-    return () => clearTimeout(t);
+    let current = true;
+    const t = setTimeout(() => void loadAudit(filter).then((r) => current && (setMore(r.more), setSearched(r.searched))), 250);
+    return () => {
+      current = false;
+      clearTimeout(t);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, outcome]);
   const list = useMemo(
@@ -336,7 +343,7 @@ function Audit() {
                   <div className="muted small">{e.permission}</div>
                 </td>
                 <td>
-                  {e.objectType} <span className="muted small">{e.objectId}</span>
+                  {e.objectType} <span className="muted small" title={e.objectId}>{shortId(e.objectId)}</span>
                 </td>
                 <td>
                   <span className={`outcome outcome--${e.outcome}`}>{e.outcome === 'success' ? 'Erfolg' : e.outcome === 'denied' ? 'Verweigert' : 'Fehler'}</span>

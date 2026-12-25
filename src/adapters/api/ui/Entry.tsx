@@ -11,7 +11,7 @@ import { Highlights } from '../../../modules/start/Highlights';
 import { INTEREST_LABEL } from '../../../modules/identity/labels';
 import { api } from '../client';
 import { boot, refresh } from '../live';
-import { checkNick } from '../actions';
+import { checkNick } from '../later';
 import { passkeysSupported, signInWithPasskey } from '../passkey';
 import { Locked } from './Locked';
 import { LegalLinks } from './parts';

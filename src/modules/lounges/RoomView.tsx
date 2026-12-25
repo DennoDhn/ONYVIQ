@@ -3,7 +3,8 @@ import { Check, ChevronLeft, EyeOff, Info, Lock, LogOut, MoreHorizontal, Setting
 import type { Room, RoomNotify } from '../../domain/types';
 import { kindOf, ROOM_KIND, roomScope } from '../../domain/rooms';
 import { REQUIREMENT_LABEL } from '../../domain/trust';
-import { permit, setMembership, slowModeFor, toggleFavoriteRoom, useApp, writeBlock } from '../../state/store';
+import { permit, slowModeFor, useApp, writeBlock } from '../../state/store';
+import { setMembership, toggleFavoriteRoom } from '#adapter/later';
 import { inviteToRoom, removeFromRoom, requestRoom, roomMembers, setRoomNotify, type RoomMembers } from '#adapter/communities';
 import { navigate } from '../../app/router';
 import { RoomAdmin } from '#adapter/ui';

@@ -212,6 +212,7 @@ describe('administration', () => {
     const team = (await owner.get('council/accounts?filter=team')).body.accounts;
     expect(team.every((a: { grants: unknown[] }) => a.grants.length)).toBe(true);
     const seen = (await mod.get('council/accounts?q=SeniorS')).body.accounts[0];
+    expect((await mod.get(`council/accounts?id=${seen.id}`)).body.accounts).toEqual([seen]);
     expect(seen.mfa).toBeUndefined();
     expect(JSON.stringify(all)).not.toMatch(/example\.org/);
     expect((await (await t.member('Neugier')).get('council/accounts')).status).toBe(403);

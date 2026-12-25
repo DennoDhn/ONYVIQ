@@ -128,6 +128,7 @@ async function withPeople<T extends { people: PublicProfile[] }>(path: string): 
 }
 export const council = {
   accounts: (q: string, filter: AccountFilter, offset = 0) => withPeople<{ accounts: CouncilAccount[]; more: boolean; people: PublicProfile[] }>(`/council/accounts?q=${encodeURIComponent(q)}&filter=${filter}&offset=${offset}`),
+  account: (id: Id) => withPeople<{ accounts: CouncilAccount[]; people: PublicProfile[] }>(`/council/accounts?id=${id}`),
   history: (user: Id) => withPeople<AccountHistory & { people: PublicProfile[] }>(`/council/accounts/${user}/history`),
   resetSecondFactor: (user: Id, reason: string) => ok(() => api('POST', `/council/accounts/${user}/reset-2fa`, { reason })),
   passwordLink: (user: Id, reason: string) => attempt(() => api<{ url: string | null }>('POST', `/council/accounts/${user}/password-link`, { reason })),

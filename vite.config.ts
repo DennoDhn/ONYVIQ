@@ -19,6 +19,7 @@ export default defineConfig({
     alias: [
       { find: /^#adapter\/ui$/, replacement: at(`${adapter}/ui/index.tsx`) },
       { find: /^#adapter\/council$/, replacement: at(`${adapter}/ui/council.tsx`) },
+      { find: /^#adapter\/later$/, replacement: at(`${adapter}/later.ts`) },
       { find: /^#adapter\/communities$/, replacement: at(`${adapter}/communities.ts`) },
       { find: /^#adapter$/, replacement: at(`${adapter}/index.ts`) },
       { find: /^#portraits$/, replacement: at(`${adapter}/portraits.ts`) },
@@ -30,7 +31,7 @@ export default defineConfig({
     __APP_COMMIT__: JSON.stringify(commit),
     __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
   },
-  build: { outDir: live ? 'dist-live' : 'dist', target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 400 },
+  build: { outDir: live ? 'dist-live' : 'dist', target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 400, modulePreload: { polyfill: false } },
   plugins: [
     react(),
     live && {

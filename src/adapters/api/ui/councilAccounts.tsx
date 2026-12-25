@@ -6,6 +6,7 @@ import { TITLE_META } from '../../../domain/reputation';
 import { ACTION_LABEL, GLOBAL_ROOM_ID, permit, roleLabel, toast, useApp } from '../../../state/core';
 import { Avatar, Button, EmptyState, Segmented } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
+import { latest } from '../../../state/latest';
 import { roomName } from '../actions';
 import { council, type AccountFilter, type AccountHistory, type CouncilAccount } from '../council';
 import { Nick, ReasonSheet } from './councilParts';
@@ -34,23 +35,32 @@ export function Accounts() {
   const [list, setList] = useState<CouncilAccount[] | null>(null);
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<Id | null>(null);
+  // The open person is kept apart from the list: a changed list or filter never closes the window.
+  const [open, setOpen] = useState<CouncilAccount | null>(null);
+  const [newest] = useState(latest);
   const load = useCallback(
     async (offset = 0) => {
+      const current = newest();
       const r = await council.accounts(q.trim(), filter, offset);
+      if (!current()) return;
       setFailed(!r);
       if (!r) return;
       setList((old) => (offset ? [...(old ?? []), ...r.accounts] : r.accounts));
       setMore(r.more);
     },
-    [q, filter],
+    [q, filter, newest],
   );
+  const reload = async (id: Id) => {
+    const a = (await council.account(id))?.accounts[0];
+    if (!a) return;
+    setOpen((o) => (o?.id === id ? a : o));
+    setList((old) => old?.map((x) => (x.id === id ? a : x)) ?? old);
+  };
   useEffect(() => {
     const t = setTimeout(() => void load(), 250);
     return () => clearTimeout(t);
   }, [load]);
   const profiles = useApp((s) => s.profiles);
-  const current = list?.find((a) => a.id === open);
   return (
     <>
       <div className="toolbar">
@@ -71,7 +81,7 @@ export function Accounts() {
       <ul className="case-list">
         {list?.map((a) => (
           <li key={a.id}>
-            <button className="case-row" onClick={() => setOpen(a.id)}>
+            <button className="case-row" onClick={() => setOpen(a)}>
               <Avatar profile={profiles[a.id]} size={32} plain />
               <span className="case-row__main">
                 <span className="case-row__title">{profiles[a.id]?.nick}</span>
@@ -87,7 +97,7 @@ export function Accounts() {
           Weitere anzeigen
         </Button>
       )}
-      {current && <AccountSheet a={current} onClose={() => setOpen(null)} reload={() => load()} />}
+      {open && <AccountSheet a={open} onClose={() => setOpen(null)} reload={() => reload(open.id)} />}
     </>
   );
 }

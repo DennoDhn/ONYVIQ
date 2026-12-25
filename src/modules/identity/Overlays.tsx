@@ -3,18 +3,8 @@ import { BellRing, CalendarDays, ExternalLink, Flag, MessageCircle, ShieldBan, V
 import type { ReportCategory } from '../../domain/types';
 import { REPORT_CATEGORIES } from '../../domain/types';
 import { RANK_META } from '../../domain/reputation';
-import {
-  report,
-  requestContact,
-  roomById,
-  toggleBlock,
-  toggleMute,
-  toggleReminder,
-  useApp,
-  useMe,
-  GLOBAL_ROOM_ID,
-  loadProfile,
-} from '../../state/store';
+import { roomById, toggleMute, useApp, useMe, GLOBAL_ROOM_ID } from '../../state/store';
+import { report, requestContact, toggleBlock, toggleReminder, loadProfile } from '#adapter/later';
 import { ui, useUi } from '../../state/ui';
 import { navigate } from '../../app/router';
 import { PersonNote, TEXT } from '#adapter/ui';

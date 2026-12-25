@@ -21,6 +21,7 @@
       "#adapter": ["./src/adapters/demo/index.ts"],
       "#adapter/ui": ["./src/adapters/demo/ui/index.tsx"],
       "#adapter/council": ["./src/adapters/demo/ui/council.tsx"],
+      "#adapter/later": ["./src/adapters/demo/later.ts"],
       "#adapter/communities": ["./src/adapters/demo/communities.ts"],
       "#portraits": ["./src/adapters/demo/portraits.ts"]
     },

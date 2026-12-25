@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Layers, MessageCircle, MessagesSquare, ShieldCheck } from 'lucide-react';
-import { attempt, setPrefs, signOut } from '../actions';
+import { attempt } from '../actions';
+import { setPrefs, signOut } from '../later';
 import { useApp } from '../../../state/core';
 import { ui } from '../../../state/ui';
 import { navigate } from '../../../app/router';

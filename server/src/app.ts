@@ -499,7 +499,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   );
   route('GET', '/council/appeals', {}, (me) => council.listAppeals(ctx, me));
   route('POST', '/council/appeals/:appeal', { body: z.object({ overturn: z.boolean(), answer: reason }) }, (me, { p, body }) => council.decideAppeal(ctx, me, p.appeal!, body.overturn, body.answer));
-  route('GET', '/council/accounts', { query: z.object({ q: z.string().trim().max(20).default(''), filter: z.enum(['all', 'team', 'sanctioned', 'new']).default('all'), offset: z.coerce.number().int().min(0).max(100_000).default(0) }) }, (me, { query }) => council.findAccounts(ctx, me, query.q, query.filter, query.offset));
+  route('GET', '/council/accounts', { query: z.object({ q: z.string().trim().max(20).default(''), filter: z.enum(['all', 'team', 'sanctioned', 'new']).default('all'), offset: z.coerce.number().int().min(0).max(100_000).default(0), id: z.uuid().optional() }) }, (me, { query }) => council.findAccounts(ctx, me, query.q, query.filter, query.offset, query.id));
   route('GET', '/council/accounts/:user/history', {}, (me, { p }) => council.accountHistory(ctx, me, p.user!));
   route('POST', '/council/accounts/:user/reset-2fa', { body: z.object({ reason }) }, (me, { p, body }) => council.resetSecondFactor(ctx, me, p.user!, body.reason));
   route('POST', '/council/accounts/:user/password-link', { body: z.object({ reason }) }, (me, { p, body }) => council.passwordLink(ctx, me, p.user!, body.reason));
