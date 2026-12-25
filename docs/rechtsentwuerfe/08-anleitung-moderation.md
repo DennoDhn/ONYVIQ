@@ -1,6 +1,6 @@
 # Anleitung für Moderatoren
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.7.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.8.0.
 
 ## Bevor du beginnst
 
@@ -31,6 +31,7 @@
 - Privat mit gemeldeten Personen über ihren Fall diskutieren. Verweise auf den Widerspruch.
 - Screenshots aus dem Council machen oder weitergeben
 - Fälle von Freunden oder mit eigenem Streit bearbeiten
+- Pseudonyme auflösen oder sagen, wer Mitglied eines geschützten Bereichs ist
 - Rechtliche Auskünfte geben oder Behörden selbst antworten
 
 ## Pass auf dich auf

@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.7.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.8.0.
 
 ## 1. Verantwortlich
 
@@ -36,8 +36,22 @@ Datenschutzbeauftragte Person: 【falls nötig】
 | Dank und geprüfte Beiträge | Rank im Profil, ohne Einfluss auf Rechte | Vertrag | bis zur Löschung des Kontos |
 | Erinnerungen an Termine | Hinweis vor Beginn, freiwillig | Vertrag | bis 30 Tage nach dem Termin |
 | Fehlerberichte der App: Fehlertext, Stelle im Programm, Version, Häufigkeit | Fehler beheben | Art. 6 Abs. 1 f | 30 Tage, ohne Bezug zu Konto oder IP-Adresse |
+| Raumfreigaben, Einladungen, Anträge mit deiner freiwilligen Begründung | Zutritt zu geschützten Räumen | Vertrag | Antrag 30 Tage nach der Entscheidung; Freigabe bis zum Ablauf oder Entzug, danach 180 Tage |
+| Zugangsentscheidungen mit Begründung, Beschwerden dazu | Nachvollziehbarkeit, Beschwerderecht | Vertrag; Art. 6 Abs. 1 f | 180 Tage, länger bei offener Beschwerde, laufender Gültigkeit oder bestehendem Ausschluss |
+| Themen, denen du folgst | Vorschläge und Mitteilungen, freiwillig | Vertrag | bis du sie abwählst |
 
-**Nur wenn eingeschaltet:** Spielzüge gemeinsamer Spiele (7 Tage nach Spielende). Regionen in ONYVIQ Signal speichern wir nicht: Deine Auswahl bleibt auf deinem Gerät.
+**Nur wenn eingeschaltet:**
+
+| Daten | Wofür | Rechtsgrundlage (zu prüfen) | Wie lange |
+|---|---|---|---|
+| Ergebnis eines Nachweises: Art (Volljährigkeit oder Identität), Anbieter, Belegnummer ohne Personenbezug, Ende der Gültigkeit | Zutritt zu Räumen, die ihn verlangen | 【Art. 6 Abs. 1 a, b oder c】 | bis zum Ablauf, danach 30 Tage |
+| Zugehörigkeit zur Safe Zone, Pseudonym, Einstellungen dort | Teilnahme am geschützten Bereich | 【voraussichtlich ausdrückliche Einwilligung, Art. 9 Abs. 2 a】 | bis du ihn verlässt oder ausgeschlossen wirst; ein Ausschluss bleibt gespeichert, damit er wirkt |
+
+**Ausweiskopien, Fotos, Namen oder Geburtsdaten aus einer Prüfung speichern wir nicht.** Sie bleiben beim Prüfanbieter 【Name, Anschrift, Vertrag】.
+
+**Pseudonym in der Safe Zone:** Andere Mitglieder und die Moderation des Bereichs sehen nur das Pseudonym. Die Verbindung zum Konto ist in der Datenbank gespeichert und für Betreiber mit Datenbankzugriff technisch einsehbar. Es bietet **keine vollständige Anonymität**.
+
+Weitere Module: Spielzüge gemeinsamer Spiele (7 Tage nach Spielende). Regionen in ONYVIQ Signal speichern wir nicht: Deine Auswahl bleibt auf deinem Gerät.
 
 ## 4. Auf deinem Gerät
 
@@ -74,6 +88,9 @@ Es gibt keine automatischen Sperren. Automatisch begrenzt werden nur Sendetempo,
 
 ## Offene Fragen für die Prüfung
 
+- Schon die Zugehörigkeit zur Safe Zone und Gespräche über Gesundheit, Gewalt oder Sexualität können besondere Daten nach Art. 9 DSGVO sein. Ist eine ausdrückliche Einwilligung nötig, und wie wird sie eingeholt und widerrufen?
+- Datenschutz-Folgenabschätzung für Nachweise und Safe Zone vor deren Einschaltung.
+- Vertrag und Rollenverteilung mit dem Prüfanbieter (Auftragsverarbeitung oder eigene Verantwortung).
 - Das Interesse „Flirt“ und Angaben im Freitext können Rückschlüsse auf das Sexualleben erlauben (Art. 9 DSGVO). Reicht die freiwillige öffentliche Angabe oder braucht es eine ausdrückliche Einwilligung?
 - Rechtsgrundlagen und Interessenabwägungen je Zeile der Tabelle.
 - Frist für das Protokoll der Teamaktionen. Die Datenbank verhindert Änderungen daran, eine automatische Löschung gibt es noch nicht.

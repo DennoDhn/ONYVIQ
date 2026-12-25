@@ -14,12 +14,12 @@
 
 ![Global Chat Desktop](docs/screenshots/desktop-global.png)
 
-## Was die Vorschau zeigt (v0.5.0)
+## Was die Vorschau zeigt
 
 - **Nur für Erwachsene (18+).** Simulierte Registrierung mit Vorname, Nachname, Nickname, Geburtsdatum, E-Mail, Passwort, Bestätigung der Volljährigkeit und Zustimmung zu den Nutzungsbedingungen. Registrierungen mit einem angegebenen Alter unter 18 Jahren werden abgelehnt. Das Alter wird nicht technisch geprüft, und die App stellt die Selbstauskunft nie als geprüft dar. Es wird nichts versendet; lokal bleiben nur Nickname, Interessen und der Zeitpunkt der Bestätigung.
 - **Global Chat** (Startansicht): nur Text und Emojis, Antworten mit Zitat, Erwähnungen, eigene Nachrichten bearbeiten und löschen, fünf Reaktionen, Suche mit Sprung, privat gespeicherte Nachrichten, Profilkarte (Kontaktanfrage, Stumm, Blockieren, Melden), Filter, Ansichten Classic/Compact/Comfort, begrenzte Liste mit Nachladen, Folgen mit „neue Nachrichten“-Hinweis, Slow Mode, Spam-Prüfungen.
 - **Privat:** Gespräche erst nach angenommener Kontaktanfrage. Text, Emojis, Bilder, Antworten, Reaktionen, Archiv, Favoriten, Blockieren, Melden. Bilder nur nach Zustimmung der empfangenden Person und zuerst verdeckt (nur fiktive, lokale Demo-Bilder). Bilder und Kontaktanfragen lassen sich im Profil vollständig abschalten.
-- **Räume:** Lounges, Themenräume, Favoriten, Rauminfo und Regeln, Community-Abende.
+- **Räume:** Themenwelten mit Unterthemen, Lounges, Suche, Themen folgen, Favoriten, Rauminfo und Regeln, Community-Abende.
 - **Profil:** Identitätskarte mit „Öffentlich“ und „Nie öffentlich“, Status, Interessen, Darstellung, Privatsphäre, Hinweise, Ranks (Member, Regular, Insider, Ambassador, Elite, Legacy, mit deutschen Erklärungen; Ranks verleihen keine Rechte).
 - **Council** (nur für berechtigte Demo-Rollen): Meldungen mit Fallstatus (u. a. „Mutmaßlich minderjährig“), Audit (simuliert, nicht unveränderlich), Rechte-Matrix, Betrieb mit gekennzeichneten Beispielwerten. Besondere Rollen wirken nur nach gesonderter Rollenprüfung.
 - **ONYVIQ Signal:** vorbereitet und per Feature-Flag ausgeblendet. Fiktive Einträge können nie als echte Meldung erscheinen; die Seite ist für Suchmaschinen gesperrt (`noindex`).
@@ -36,6 +36,7 @@ Alle Änderungen dieser Version, Messwerte und offene Punkte: [docs/v0.5.md](doc
 Seit v0.6.0 gibt es neben der Demo eine Live-App mit eigenem Server: echte Konten, Echtzeit-Chat, private Nachrichten und wirksame Moderation. Sie ist entwickelt und getestet, aber noch nirgends in Betrieb. Geplant ist zuerst eine geschlossene Alpha nur mit Einladung.
 
 - [Stand aller Aufgaben](docs/DEVELOPMENT_STATUS.md)
+- [Erweiterungen in v0.8](docs/EXTENSION_MATRIX.md) und [geschützte Räume](docs/PROTECTED_SPACES.md)
 - [Server einrichten](docs/SERVER_SETUP.md)
 - [Betrieb und Auslieferung](docs/DEPLOYMENT.md)
 - [Testbericht](docs/TEST_REPORT.md)

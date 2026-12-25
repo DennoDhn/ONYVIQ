@@ -1,8 +1,9 @@
-# Entwicklungsstand v0.7.0
+# Entwicklungsstand v0.8.0
 
 Stand: 25.12.2026, Branch `develop/alpha`. `main` und die öffentliche Demo sind unverändert.
 
 **Bereit:** Server, Live-App und Betriebswerkzeuge sind entwickelt und automatisiert geprüft.
+**Neu in v0.8:** Themenwelten, Raumarten, Freigaben, Nachweise und die Safe Zone. Eigene Übersicht: [Erweiterungsmatrix](EXTENSION_MATRIX.md). Nachweise und Safe Zone sind abgeschaltet.
 **Fehlt für die geschlossene Alpha:** Installation auf dem VPS, Domain, geprüfte Rechtstexte ([Entwürfe](rechtsentwuerfe/README.md) liegen vor), Moderationsteam, Prüfung auf echten Telefonen.
 
 ## Statusbegriffe
@@ -25,9 +26,9 @@ Noch ist nichts „Abgenommen“, weil es noch keinen Zielserver gibt.
 | P0-01 | Rechtlicher Rahmen | Extern blockiert | Neun [Entwürfe](rechtsentwuerfe/README.md) passend zur Technik; Betreiberangaben und fachliche Prüfung fehlen |
 | P0-02 | Oberfläche von der Demo entkoppeln | Getestet | Zwei Adapter, zwei Builds |
 | P0-03 | Servergrundlage | Getestet | Servertests, Installation in der CI |
-| P0-04 | Datenbankschema und Migrationen | Getestet | wiederholt, parallel, fehlerhaft, verändert; Bestand aus v0.6 übernommen |
+| P0-04 | Datenbankschema und Migrationen | Getestet | wiederholt, parallel, fehlerhaft, verändert; Bestand aus v0.6 und v0.7 übernommen |
 | P0-05 | Konten und Sitzungen | Getestet | Servertests, zwei unabhängige Browser |
-| P0-06 | Rechte serverseitig | Getestet | Servertests aus Sicht fremder Konten |
+| P0-06 | Rechte serverseitig | Getestet | Servertests aus Sicht fremder Konten; geschützte Räume auch vor dem Team verschlossen |
 | P0-07 | Echtzeit und Global Chat | Getestet | gleichzeitige Schreiber, Abbruch, Neustart |
 | P0-08 | Private Nachrichten und Kontakte | Getestet | Dritte erhalten keinen Inhalt, Block wirkt sofort |
 | P0-09 | Spam- und Täuschungsschutz | Getestet | Limits je Konto und Adresse, ähnliche Namen |
@@ -50,7 +51,7 @@ Noch ist nichts „Abgenommen“, weil es noch keinen Zielserver gibt.
 | P1-06 | Echte Geräte und Browser | Extern blockiert | Safari- und Firefox-Engine in der CI; echte Geräte fehlen |
 | P1-07 | Barrierefreiheit | In Bearbeitung | axe und Tastaturweg ohne Befund; Rest: Screenreader. Bei 200 % Zoom sind drei Nachrichten ganz sichtbar, Ziel sind vier |
 | P1-08 | Onboarding | Implementiert | Einladungslink, erste Schritte und feste Termine getestet; Test mit fünf Personen fehlt |
-| P1-09 | Ladegröße | Getestet | 118,5 kB gzip, Grenze 120 kB in jedem Build |
+| P1-09 | Ladegröße | Getestet | 119,9 kB gzip, Grenze 120 kB in jedem Build |
 | P1-10 | Betriebshandbuch | Implementiert | Probe durch eine zweite Person fehlt |
 | P2-01 | Private Bilder | Getestet | nur technische Grundlage, abgeschaltet |
 | P2-02 | CSS zusammenführen | In Bearbeitung | wirkungslose Regeln entfernt, 7 % kleiner statt der angestrebten 25 %; Bildvergleich ohne Abweichung |
@@ -80,6 +81,14 @@ Zusätzlich entstanden ist das Modul **Spiele** (kleine Runden im privaten Gespr
 - Zusammengesetzte Emojis bleiben erhalten.
 - Die Registrierung beginnt oben. Die Demo-Kennzeichnung ist auch mobil sichtbar.
 - Lange offene Apps suchen regelmäßig nach neuen Versionen.
+- **Neu in v0.8:**
+  - Auf dem Startbildschirm fehlten die Räume.
+  - Wer aufgenommen wurde, während die Seite offen war, sah die Räume des Bereichs erst nach dem Neuladen.
+  - Wer einen Raum in dem Moment öffnete, in dem er geschützt wurde, sah eine Fehlermeldung statt der Tür mit der Anfrage.
+  - Schloss ein geschützter Bereich, konnte die App von Mitgliedern auf anderen Seiten schon geladene Beiträge noch bis zu sechs Sekunden zeigen.
+  - Ein Druck auf Escape konnte zwei übereinanderliegende Fenster zugleich schließen.
+  - Eine einzelne Person hätte einen geschützten Bereich öffnen können, ohne dass jemand anderes über Beschwerden entscheidet. Jetzt braucht es zwei.
+  - Nach einer Rückkehr zu v0.7 wären geschützte Räume offen gewesen. Die Datenbank verbirgt sie jetzt vor älteren Versionen.
 - **Neu in v0.7:**
   - Beim Neustart brach der Server laufende Anfragen ab. Eine gespeicherte Nachricht konnte wie fehlgeschlagen aussehen. Jetzt wird erst fertig gearbeitet.
   - Eine abgebrochene Löschfrage galt für die nächste Nachricht weiter, ein Tippen genügte dann zum Löschen.
@@ -91,7 +100,9 @@ Zusätzlich entstanden ist das Modul **Spiele** (kleine Runden im privaten Gespr
 ## Bekannte Grenzen
 
 - Kapazität auf dem VPS ist nicht gemessen ([Messwerte](TEST_REPORT.md#ressourcen)).
-- Das Alter ist eine Selbstauskunft.
+- Das Alter ist eine Selbstauskunft. Für echte Nachweise fehlt der Anbieter.
+- Pseudonyme in der Safe Zone schützen vor anderen Mitgliedern, nicht vor Personen mit Zugang zur Datenbank.
+- Der Start der App nutzt 119,9 von 120 kB. Neue Funktionen müssen später nachgeladen werden.
 - Private Nachrichten sind nicht Ende-zu-Ende-verschlüsselt.
 - Ältere Nachrichten als die letzten 5.000 eines Raums findet die Suche nur nach ganzen Wörtern.
 - Bei sehr niedriger Ansicht (quer gehaltenes Telefon, 640 × 360) sind drei Nachrichten ganz und eine teilweise sichtbar.

@@ -1,6 +1,6 @@
 # Melde- und Beschwerdeverfahren
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.7.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.8.0.
 
 ## So meldest du
 
@@ -21,6 +21,10 @@ Ein Mensch prüft die Meldung. Dringende Meldungen kommen zuerst. Nach dem Absch
 Du siehst in der App die Maßnahme, ihre Begründung und ihr Ende. Auch bei gesperrtem Konto kannst du dich dafür noch anmelden.
 
 **Widerspruch:** Je Maßnahme einmal, direkt unter der Begründung. Eine andere Person als beim ersten Mal entscheidet und begründet das Ergebnis. Ziel: 【14 Tage】. Eine begründete Maßnahme bleibt bis dahin bestehen.
+
+**Zugang abgelehnt, entzogen oder ausgeschlossen:** Unter Profil → Zugänge ansehen steht jede Entscheidung mit Begründung. Je Entscheidung ist eine Beschwerde möglich. Eine andere Person entscheidet darüber. Ziel: 【14 Tage】.
+
+**Aus geschützten Räumen** gehen Meldungen nur an die dort zugewiesenen Personen.
 
 **Danach** stehen dir weitere Wege offen: 【außergerichtliche Streitbeilegung nach DSA, falls anwendbar】 und die Gerichte.
 

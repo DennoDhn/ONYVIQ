@@ -20,6 +20,10 @@ Porträts erscheinen nur bei diesen und weiteren fest zugeordneten fiktiven Demo
 - Ein angegebenes Alter unter 18 wird abgelehnt, die Eingaben werden verworfen.
 - Bitte keine echten Daten eingeben. Es wird nichts versendet. Lokal bleiben nur Nickname, Interessen und der Zeitpunkt der Bestätigung; selbst registrierte Demo-Identitäten erhalten ein Monogramm.
 
+## Räume
+
+Die Themenwelten sind dieselben wie in der Live-App, gefüllt mit fiktiven Räumen. Ein geschützter Raum zeigt die Tür und nimmt eine Anfrage an, über die in der Demo niemand entscheidet. Nachweise und Safe Zone gibt es in der Demo nicht.
+
 ## Demo Studio
 
 Erreichbar über die Demo-Leiste oben bzw. „Demo Studio“ in der Seitenleiste.

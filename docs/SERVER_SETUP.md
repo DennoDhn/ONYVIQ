@@ -106,7 +106,7 @@ HTML-Dateien nach `/etc/onyviq/legal/` legen und in `/etc/onyviq/onyviq.env` ein
 sudo onyviq check-config && sudo systemctl restart onyviq
 ```
 
-Alle Einstellungen stehen mit Erklärung in [`deploy/config/.env.example`](../deploy/config/.env.example). Bis zur jeweiligen Freigabe in der [Release-Checkliste](RELEASE_CHECKLIST.md) bleiben aus: öffentliche Registrierung, private Bilder und ONYVIQ Signal.
+Alle Einstellungen stehen mit Erklärung in [`deploy/config/.env.example`](../deploy/config/.env.example). Bis zur jeweiligen Freigabe in der [Release-Checkliste](RELEASE_CHECKLIST.md) bleiben aus: öffentliche Registrierung, private Bilder, ONYVIQ Signal, Spiele, Nachweise und die Safe Zone.
 
 - **E-Mail** (`SMTP_URL`): nötig für „Passwort vergessen“. Ohne E-Mail setzt `sudo onyviq set-password --email …` ein neues Passwort.
 - **Push**: `sudo onyviq vapid` erzeugt die Schlüssel für die drei `VAPID_`-Zeilen.

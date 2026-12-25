@@ -38,7 +38,11 @@ Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebed
 - [ ] Passkey auf je einem echten iPhone und Android-Gerät eingerichtet und benutzt
 - [ ] [Checkliste für Testnutzer](rechtsentwuerfe/09-checkliste-testnutzer.md) an alle verteilt
 
-**Bleibt aus:** öffentliche Registrierung, private Bilder, ONYVIQ Signal, Spiele.
+**Räume**
+- [ ] Je Themenwelt nur Räume geöffnet, für die es Interesse gibt
+- [ ] Moderation für politische Räume und für Gesundheit zugewiesen
+
+**Bleibt aus:** öffentliche Registrierung, private Bilder, ONYVIQ Signal, Spiele, Nachweise, Safe Zone.
 
 ## C – Öffentlich (1.0)
 
@@ -70,3 +74,15 @@ Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebed
 
 - [ ] Vom Betreiber ausprobiert und abgenommen
 - [ ] Danach `FEATURE_GAMES=true`
+
+## G – Nachweise für Alter und Identität
+
+- [ ] Anbieter ausgewählt, Vertrag und Datenschutz geprüft
+- [ ] Anbindung entwickelt und unabhängig geprüft
+- [ ] Danach `FEATURE_TRUST=true`, `PROOF_PROVIDER` und `PROTECTED_AREAS_APPROVED=true`
+
+## H – Safe Zone für Frauen
+
+- [x] Technik entwickelt und getestet (v0.8)
+- [ ] Alle Punkte unter [Freigabe](PROTECTED_SPACES.md#freigabe) erledigt
+- [ ] Danach `FEATURE_SAFE_ZONE=true`, dann im Council öffnen

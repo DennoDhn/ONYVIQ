@@ -48,8 +48,16 @@ Einstellungen in `/etc/onyviq/onyviq.env`, danach `sudo onyviq check-config` und
 |---|---|
 | `FEATURE_GAMES` | Spiele im privaten Gespräch, voreingestellt aus |
 | `FEATURE_SIGNAL` | ONYVIQ Signal, voreingestellt aus, braucht `PUBLIC_RELEASE_APPROVED=true` |
+| `FEATURE_COMMUNITIES` | Themenwelten, Folgen, Raumanträge, voreingestellt an |
+| `FEATURE_TRUST` | Nachweise für Volljährigkeit und Identität, voreingestellt aus |
+| `FEATURE_SAFE_ZONE` | Safe Zone, voreingestellt aus |
+| `PROTECTED_AREAS_APPROVED` | Bestätigt die dokumentierte Freigabe. Ohne sie startet der Server nicht mit `FEATURE_TRUST` oder `FEATURE_SAFE_ZONE` ([Voraussetzungen](PROTECTED_SPACES.md#freigabe)) |
+| `PROOF_PROVIDER`, `PROOF_MAX_DAYS` | Prüfverfahren und längste Gültigkeit. Noch ist keines angebunden; `test` lehnt der Server in alpha und production ab |
+| `ROOM_ARCHIVE_DAYS` | Tage ohne Nachricht bis zum Archiv, voreingestellt 90, 0 schaltet es aus |
 | `NOTICE_RETENTION_DAYS` | Tage bis zur Löschung von Mitteilungen, voreingestellt 60 |
 | `TERMS_VERSION` | Ein neuer Wert fragt alle beim nächsten Öffnen erneut nach Zustimmung |
+
+Freigegebene Module schaltet die Inhaberrolle unter Council → Betrieb im laufenden Betrieb aus und wieder ein. Was die Konfiguration nicht freigibt, lässt sich dort nicht einschalten.
 
 ## Zurückgehen
 
@@ -119,3 +127,5 @@ sudo rm -r /root/alt                                  # enthält Geheimnisse und
 2. **Server und Live-App:** Tests an echter PostgreSQL 16, Browsertests in den Engines von Chrome, Safari und Firefox, Release-Paket.
 3. **Installation:** richtet Ubuntu 24.04 mit dem Release vollständig ein und prüft Update, Rollback, Backup, Wiederherstellung und Störungen.
 4. **GitHub Pages:** nur auf `main`, nur die Demo.
+
+**Rückkehr von 0.8 auf 0.7:** Version 0.7 kennt keine geschützten Räume und würde sie als offen behandeln. Deshalb verbirgt die Datenbank diese Räume, ihre Nachrichten, Fälle und Termine vor jeder Version, die sich nicht als kundig ausweist. Nach der Rückkehr fehlen sie einfach; mit 0.8 sind sie wieder da. Das ist ein Schutz bei Versionswechseln, keine Zugriffskontrolle gegen Personen mit Datenbankzugang.

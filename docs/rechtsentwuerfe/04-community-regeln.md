@@ -1,6 +1,6 @@
 # Community-Regeln
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.7.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.8.0.
 
 Die Kurzfassung steht in der App unter „Mehr → Chatregeln“. Diese Fassung erklärt sie.
 
@@ -16,6 +16,10 @@ Die Kurzfassung steht in der App unter „Mehr → Chatregeln“. Diese Fassung 
 10. **Melden statt zurückschlagen.** Melde den Beitrag und blockiere die Person. Wer absichtlich falsch meldet, verstößt selbst gegen die Regeln.
 
 **Wenn es dir oder jemandem schlecht geht:** Telefonseelsorge 0800 111 0 111 oder 0800 111 0 222, kostenlos, rund um die Uhr. Bei Gefahr 112.
+
+**Politik und Gesellschaft:** Alle erlaubten Meinungen haben Platz. Moderiert wird der Umgang, nicht der Standpunkt, nach denselben Regeln für alle Seiten. Wer moderiert, beteiligt sich dort nicht gleichzeitig an der Debatte.
+
+**Geschützte Räume:** Was dort geschrieben wird, bleibt dort. Keine Screenshots, keine Weitergabe, kein Aufdecken von Pseudonymen. Wer das tut, verliert den Zutritt.
 
 ## Offene Fragen für die Prüfung
 

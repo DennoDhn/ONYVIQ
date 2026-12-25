@@ -1,4 +1,4 @@
-# Testbericht v0.7.0
+# Testbericht v0.8.0
 
 Stand: 25.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine simulierte Datenbank.
 
@@ -7,14 +7,16 @@ Stand: 25.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine
 | Prüfung | Ergebnis | Wo |
 |---|---|---|
 | Lint, TypeScript strict | ohne Befund | lokal, CI |
-| Unit-Tests | 86 von 86 | lokal, CI |
-| Server, API und Datenbank | 113 von 113 | lokal, CI |
-| Demo im Browser (mobil und Desktop) | 75 bestanden, 3 übersprungen | lokal, CI |
-| Live-App im Browser, Chrome-Engine | 16 von 16 | lokal, CI |
+| Unit-Tests | 96 von 96 | lokal, CI |
+| Server, API und Datenbank | 144 von 144 | lokal, CI |
+| Demo im Browser (mobil und Desktop) | 93 bestanden, 3 übersprungen | lokal, CI |
+| Live-App im Browser, Chrome-Engine | 19 von 19 | lokal, CI |
 | Live-App, Engines von Safari und Firefox | je 3 von 3 | CI |
 | Installation auf Ubuntu 24.04 mit systemd | alle Prüfungen bestanden | CI |
 
 Die übersprungenen Tests gelten nur für eine Bildschirmgröße (mobil oder Desktop).
+
+**Ein ungeklärter Ausfall:** In einem von acht vollständigen Läufen der Live-App schloss sich in der Kontenverwaltung das Fenster eines Kontos, bevor der Test weiterklicken konnte. Rund 230 schnelle Wiederholungen des Ablaufs, auch mit ständigem Neuladen im Hintergrund, lösten ihn nicht erneut aus. Daten waren nicht betroffen. Dabei fiel ein anderer Fehler auf und ist behoben (Escape schloss zwei Fenster).
 
 ## Was geprüft ist
 
@@ -28,13 +30,19 @@ Die übersprungenen Tests gelten nur für eine Bildschirmgröße (mobil oder Des
 
 **Stabilität:** 20 Personen handeln gleichzeitig über drei Neustarts hinweg. Nichts geht verloren, nichts erscheint doppelt, alle sehen denselben Verlauf.
 
-**Übernahme:** Eine Datenbank im Stand von v0.6 mit Konten und Nachrichten wird ohne Verlust aktualisiert.
+**Räume und Zugänge (neu):** jede Raumart aus Sicht von Fremden, Mitgliedern und Team; fehlende, abgelaufene und entzogene Nachweise; Entzug und Ablauf bei offener Verbindung; Beschwerde bei einer anderen Person; keine Selbstfreigabe. Kein Hinweis auf geschützte Inhalte in Suche, Mitteilungen, Push, Terminen, gespeicherten Nachrichten und Echtzeit.
+
+**Safe Zone (neu):** unsichtbar bis zur Freigabe, öffnet nur bei erfüllten Bedingungen, Aufnahme, Pseudonym ohne Spur zum Konto für andere, Meldung an die eigene Moderation, Ausschluss, Schließen für alle.
+
+**Keine simulierten Nachweise im Betrieb (neu):** Der Server startet in `alpha` und `production` nicht mit dem Testverfahren, vorhandene Testergebnisse zählen nicht.
+
+**Übernahme:** Datenbanken im Stand von v0.6 und v0.7 mit Konten und Nachrichten werden ohne Verlust aktualisiert. Der echte Server v0.7.0 lief danach gegen die Datenbank von v0.8 und bekam geschützte Räume in keiner Rolle zu sehen.
 
 **Passkeys, Mitteilungen, Signal, Spiele, geänderte Bedingungen:** je ein vollständiger Ablauf im Browser. Passkeys mit dem simulierten Gerät von Chrome, nicht mit echten Geräten.
 
 **Datenschutz:** kein Geburtsdatum und kein Klarname gespeichert, Schalter aus Sicht eines zweiten Kontos, Auskunft nur mit eigenen Daten, Löschung überlebt das Einspielen eines alten Backups, Push ohne Namen und Texte.
 
-**Installation in der CI:** Einrichtung auf leerem System, zweiter Lauf ohne Datenverlust, Update, fehlerhaftes Update mit selbsttätiger Rückkehr, beschädigtes Release, Rollback, verschlüsseltes Backup, Wiederherstellung, Absturz, Ausfall der Datenbank, Überwachung.
+**Installation in der CI:** Einrichtung auf leerem System, zweiter Lauf ohne Datenverlust, Update, fehlerhaftes Update mit selbsttätiger Rückkehr, beschädigtes Release, Rollback, verschlüsseltes Backup, Wiederherstellung samt geschütztem Raum, Absturz, Ausfall der Datenbank, Überwachung.
 
 **Barrierefreiheit:** axe ohne schwere oder kritische Befunde in den Live-Ansichten, den Council-Reitern und den drei Themes der Demo; Nachrichtenliste mit Tastatur bedienbar.
 
@@ -61,14 +69,16 @@ PostgreSQL, Nginx mit TLS und der Server teilen sich **eine CPU** und **800 MB**
 
 | Verbindungen | Nachrichten/s | Speicher | Zugestellt | p50 | p95 | App öffnen p95 | Anmelden p95 | CPU | Speicherspitze ohne Cache | 95 % wieder verbunden nach Neustart |
 |---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 200 | 5 | 800 MB | 40.000 von 40.000 | 44 ms | 51 ms | 29 ms | 63 ms | 11 % | 345 MB | 1,8 s |
-| 400 | 10 | 800 MB | 160.000 von 160.000 | 48 ms | 54 ms | 30 ms | 81 ms | 25 % | 364 MB | 2,4 s |
-| 800 | 20 | 800 MB | 640.000 von 640.000 | 59 ms | 73 ms | 40 ms | 83 ms | 58 % | 391 MB | 3,1 s |
-| 200 | 5 | 450 MB | 40.000 von 40.000 | 44 ms | 49 ms | 24 ms | 63 ms | 11 % | 339 MB | 2,3 s |
+| 200 | 5 | 800 MB | 40.000 von 40.000 | 47 ms | 53 ms | 38 ms | 84 ms | 14 % | 351 MB | 2,2 s |
+| 400 | 10 | 800 MB | 160.000 von 160.000 | 46 ms | 52 ms | 29 ms | 75 ms | 23 % | 367 MB | 2,1 s |
+| 800 | 20 | 800 MB | 640.000 von 640.000 | 62 ms | 77 ms | 72 ms | 83 ms | 66 % | 393 MB | 4,5 s |
+| 200 | 5 | 450 MB | 40.000 von 40.000 | 47 ms | 53 ms | 33 ms | 57 ms | 14 % | 345 MB | 2,3 s |
+
+Gemessen mit v0.8.0, je ein Lauf. Während der Messung liefen im Container noch andere Arbeiten, kleine Unterschiede zu v0.7.0 sind deshalb nicht aussagekräftig. Erkennbar ist nur: Bei 800 Verbindungen braucht v0.8.0 etwas mehr Rechenzeit (66 statt 58 %) und länger beim Öffnen der App (p95 72 statt 40 ms).
 
 Kein Prozess wurde wegen Speichermangels beendet. Wiederholen: `npm run load:system -- 400 10 40 800`.
 
-### Dauerlauf über eine Stunde
+### Dauerlauf über eine Stunde (v0.7.0)
 
 Gleicher Aufbau, 150 Verbindungen, 2 Nachrichten je Sekunde, 800 MB.
 
@@ -85,6 +95,8 @@ Gleicher Aufbau, 150 Verbindungen, 2 Nachrichten je Sekunde, 800 MB.
 
 **Offen:** Der Speicher des Servers stieg in der Stunde von 225 auf 260 MB, in Stufen statt gleichmäßig. Das kann verzögertes Aufräumen sein oder ein langsames Leck; eine Stunde entscheidet das nicht. Die Grenze liegt bei 450 MB. Darum gehört ein Lauf über Tage vor die Alpha.
 
+**Nachgeprüft mit v0.8:** 85 Sekunden mit 150 Verbindungen und 60 Nachrichten je Sekunde, danach erzwungenes Aufräumen. Der belegte JavaScript-Speicher lag vorher bei 22,3 und nachher bei 20,9 MB. Nachrichten und App-Aufrufe hinterlassen also nichts. Anmeldungen waren in diesem Lauf nicht enthalten.
+
 ### Einzelwerte
 
 | Weitere Messung | Wert |
@@ -95,7 +107,7 @@ Gleicher Aufbau, 150 Verbindungen, 2 Nachrichten je Sekunde, 800 MB.
 | Suche, 1 Mio. Nachrichten, seltenes Wort | p95 65 ms (vorher 3.378 ms, ohne HTTP gemessen) |
 | Datenbank mit 1 Mio. Nachrichten | 383 MB |
 | Server nach der Installation (CI, systemd) | 71 MB |
-| Start-JavaScript der Live-App | 118,5 kB gzip |
+| Start-JavaScript der Live-App | 119,9 kB gzip |
 
 **Grenzen auf dem VPS:** Server höchstens 450 MB, PostgreSQL 128 MB gemeinsamer Speicher und 20 Verbindungen, 400 offene Chats, 2 GB Swap als Reserve. Die 400 sind ein vorsichtiger Startwert.
 
@@ -112,6 +124,8 @@ Gleicher Aufbau, 150 Verbindungen, 2 Nachrichten je Sekunde, 800 MB.
 | Android: Installation, Push | echtes Gerät |
 | VoiceOver, TalkBack, NVDA | Geräte und Personen |
 | Dauerlauf über Tage | VPS |
+| Echter Anbieter für Nachweise | Auswahl und Vertrag |
+| Safe Zone mit echten Personen | Freigabe durch den Betreiber |
 | Unabhängiger Sicherheitstest | Fachleute |
 
 Die Safari-Engine in der CI ist WebKit für Linux, kein iPhone. Sie zeichnet dort ohne Grafikkarte langsam. Wie flüssig die Effekte auf dem iPhone sind, zeigt erst das Gerät.

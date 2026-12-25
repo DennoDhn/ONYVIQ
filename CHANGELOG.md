@@ -2,7 +2,23 @@
 
 Bis v0.5.0 gab es nur die Demo ohne echte Konten und ohne echten Nachrichtenaustausch.
 
-## 0.7.0 – in Vorbereitung
+## 0.8.0 – 25.12.2026
+
+Community, Vertrauen und geschützte Räume. Noch nicht in Betrieb. Stand: [Erweiterungsmatrix](docs/EXTENSION_MATRIX.md).
+
+### Neu
+- **Themenwelten** mit Unterthemen, Folgen, Suche und Vorschlägen aus freiwilligen Angaben.
+- **Raumarten** von offen bis geschützt, mit Regeln, Vorlagen, Einladungen, eigener Moderation, Archiv und Raumanträgen.
+- **Zugänge:** befristete Freigaben, Entzug mit sofortiger Wirkung, Begründung und Beschwerde.
+- **Nachweise** für Volljährigkeit und Identität, unabhängig vom Anbieter. Abgeschaltet.
+- **Safe Zone für Frauen** mit Aufnahmeverfahren, Pseudonymen und eigener Moderation. Abgeschaltet.
+- **Council:** Struktur, Zugänge, Bereiche und Module im laufenden Betrieb.
+- **Startbildschirm** mit Räumen und direktem Einstieg in die Themenwelten.
+
+### Behoben
+- Liste in [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md#behobene-fehler).
+
+## 0.7.0 – 25.12.2026
 
 Vervollständigung vor der Installation auf dem Server. Noch nicht in Betrieb.
 

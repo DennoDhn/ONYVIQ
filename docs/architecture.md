@@ -22,7 +22,7 @@ server/
 deploy/            Einrichtung und Betrieb des Servers
 ```
 
-Welcher Adapter in den Build kommt, entscheidet `VITE_APP_MODE` über die Aliase `#adapter`, `#adapter/ui`, `#adapter/council` und `#portraits`. Der jeweils andere ist nicht enthalten.
+Welcher Adapter in den Build kommt, entscheidet `VITE_APP_MODE` über die Aliase `#adapter`, `#adapter/ui`, `#adapter/council`, `#adapter/communities` und `#portraits`. Der jeweils andere ist nicht enthalten.
 
 ## Server
 
@@ -32,8 +32,9 @@ Ein Node.js-Prozess (Fastify, ws, pg) neben PostgreSQL 16, davor Nginx. Gebünde
 - **Keine verlorenen oder doppelten Nachrichten:** Jeder Kanal zählt `seq` (Reihenfolge) und `rev` (Änderungen) lückenlos in derselben Transaktion. Nach einer Unterbrechung holt die App alles seit ihrer letzten `rev`. Jede Nachricht trägt eine `clientId`; ein wiederholter Versand wird einmal gespeichert.
 - **Konten:** Argon2id, Sitzungen als zufälliges Cookie (`__Host-`, `HttpOnly`, `Secure`), in der Datenbank nur als Hash. Schreibende Anfragen und WebSockets brauchen den passenden `Origin`.
 - **Rechte:** `src/domain/permissions.ts`, Default Deny ([Rechte-Matrix](permission-matrix.md)). Team-Rechte brauchen Rollenprüfung und zweiten Faktor. Ein Passkey zählt als solcher.
+- **Zugang zu Räumen:** Eine Regel in `server/src/access.ts` für alle Wege ([Vertrauen und geschützte Räume](PROTECTED_SPACES.md)). Kategorien, Themen, Vorlagen und Räume stehen in der Datenbank und werden im Council gepflegt.
 - **Protokoll:** Der Datenbankbenutzer der Anwendung kann Audit-Einträge nur anfügen. Migrationen führt ein eigener Benutzer aus.
-- **Module:** Signal und Spiele registrieren ihre Schnittstellen nur, wenn `FEATURE_SIGNAL` oder `FEATURE_GAMES` eingeschaltet ist.
+- **Module:** Die Konfiguration legt fest, was laufen darf. Freigegebene Module schaltet die Inhaberrolle im Betrieb aus und ein.
 - **Beobachtung:** Fehler aus Server und App werden ohne Personenbezug gezählt, Messwerte alle fünf Minuten festgehalten. Anzeige im Council unter „Betrieb“.
 - **Neustart:** Laufende Anfragen werden bis zu sechs Sekunden lang beendet, neue abgewiesen. Die App verbindet sich selbst wieder.
 - **Fristen:** Stündlich werden alte Raumnachrichten, erledigte Fälle, abgelaufene Sitzungen und vorgemerkte Konten gelöscht.
@@ -46,6 +47,9 @@ Ein Node.js-Prozess (Fastify, ws, pg) neben PostgreSQL 16, davor Nginx. Gebünde
 | Suche in zwei Schritten | Neueste 5.000 Nachrichten auch nach Wortteilen, ältere über den Volltextindex nach ganzen Wörtern |
 | Höchstens zwei Passwortprüfungen gleichzeitig | begrenzt den Speicher bei 1 GB RAM |
 | Migrationen ergänzen nur | macht ein Rollback ohne Datenverlust möglich |
+| Nachweise nur als Ergebnis speichern | Was nicht gespeichert ist, kann nicht verloren gehen; der Anbieter bleibt austauschbar |
+| Geschützte Räume vor älteren Versionen verbergen (Row-Level Security) | Ein Rollback würde sie sonst öffnen |
+| Teamrollen sehen keine geschützten Räume | Zugriff nur nach eigener Zuweisung, nachvollziehbar im Protokoll |
 | Keine Ende-zu-Ende-Verschlüsselung | Private Nachrichten sind für Betreiber mit Datenbankzugriff technisch lesbar. Der Council sieht nur gemeldete Nachrichten. Das muss in der Datenschutzerklärung stehen |
 
 ## App

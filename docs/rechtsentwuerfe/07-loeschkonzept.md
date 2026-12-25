@@ -1,6 +1,6 @@
 # Lösch- und Aufbewahrungskonzept
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.7.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.8.0.
 
 Die Fristen setzt der Server stündlich selbst um. Bei mehreren Werten steht der Name der Einstellung in `/etc/onyviq/onyviq.env`.
 
@@ -13,6 +13,13 @@ Die Fristen setzt der Server stündlich selbst um. Bei mehreren Werten steht der
 | Maßnahmen und Widersprüche | ohne Frist | – | **offen** |
 | Protokoll der Teamaktionen (Audit) | ohne Frist | – | **offen**; Datenbank verbietet Änderungen |
 | Mitteilungen | 60 Tage | `NOTICE_RETENTION_DAYS` | automatisch |
+| Erledigte Anträge auf Zutritt | 30 Tage nach Entscheidung | – | automatisch |
+| Offene, nicht beendete Nachweisprüfungen | 2 Tage | – | automatisch |
+| Abgelaufene oder entzogene Nachweise | 30 Tage | – | automatisch |
+| Beendete Raumfreigaben | 180 Tage | `CASE_RETENTION_DAYS` | automatisch |
+| Zugangsentscheidungen und Beschwerden | 180 Tage | `CASE_RETENTION_DAYS` | automatisch; länger bei offener Beschwerde, laufender Gültigkeit oder Ausschluss |
+| Ausschluss aus einem geschützten Bereich | bis zur Aufhebung oder Löschung des Kontos | – | **offen** |
+| Räume ohne Nachrichten | 90 Tage, dann Archiv | `ROOM_ARCHIVE_DAYS` | automatisch; das Archiv löscht nichts |
 | Sitzungen | 30 Tage ohne Nutzung | – | automatisch, sofort bei Abmeldung |
 | Links für Passwort und Bestätigung | mit Ablauf der Gültigkeit | – | automatisch |
 | Zähler gegen Missbrauch | mit Ablauf des Fensters | – | automatisch |
@@ -28,7 +35,7 @@ Die Fristen setzt der Server stündlich selbst um. Bei mehreren Werten steht der
 
 ## Was beim Löschen eines Kontos geschieht
 
-**Weg:** E-Mail, Passwort, zweiter Faktor, Passkeys, Sitzungen, Profil, Texte aller Nachrichten, Bilder, Reaktionen, gespeicherte Nachrichten, Blockierungen, Mitteilungen, Dank, Erinnerungen, Spiele, Raumvorschläge, Push-Adressen.
+**Weg:** E-Mail, Passwort, zweiter Faktor, Passkeys, Sitzungen, Profil, Texte aller Nachrichten, Bilder, Reaktionen, gespeicherte Nachrichten, Blockierungen, Mitteilungen, Dank, Erinnerungen, Spiele, Raumvorschläge, Push-Adressen, Nachweise, Freigaben, Anträge, Zugehörigkeit zu geschützten Bereichen, gefolgte Themen. Vom Pseudonym bleibt eine leere Hülle ohne Verbindung.
 **Bleibt:** ein Platzhalter „Gelöscht-…“, damit Gespräche anderer lesbar bleiben; Fälle, Maßnahmen und Protokoll nach ihren Fristen.
 **Sicherungskopien:** Die Kennung gelöschter Konten steht in einer Datei neben der Datenbank. Nach dem Zurückspielen wird die Löschung wiederholt.
 

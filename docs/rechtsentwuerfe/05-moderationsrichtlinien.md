@@ -1,6 +1,6 @@
 # Moderationsrichtlinien
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.7.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.8.0.
 
 ## Grundsätze
 
@@ -9,6 +9,8 @@
 3. Jede Maßnahme hat eine Begründung, die die betroffene Person versteht.
 4. Niemand entscheidet in eigener Sache, über Freunde oder Personen, mit denen Streit besteht. Fälle gegen die eigene Person zeigt die App gar nicht an.
 5. Einen Widerspruch entscheidet eine andere Person als die, die die Maßnahme verhängt hat. Das erzwingt der Server.
+   Dasselbe gilt für Beschwerden gegen Zugangsentscheidungen.
+   Politische Räume: gleiche Regeln für alle Richtungen, Begründung immer mit dem Verhalten.
 6. Private Gespräche werden nicht durchsucht. Sichtbar ist nur die eine gemeldete Nachricht.
 
 ## Vorrang und Zielzeiten
@@ -42,6 +44,10 @@ Eine Schreibpause wirkt überall und endet von selbst. Die Raumsperre gilt nur f
 - **Suizidankündigung oder akute Gefahr:** 112 oder 110 anrufen und schildern, was bekannt ist. Mit der Person ruhig und ohne Vorwurf sprechen, Telefonseelsorge nennen. Keine Schreibpause als erste Reaktion.
 - **Anfrage einer Behörde:** Nicht selbst antworten. An 【zuständige Person】 weitergeben.
 - **Straftaten mit Gefahr für Leben oder Sicherheit:** Eine Meldepflicht kann bestehen (Art. 18 DSA). Sofort an 【zuständige Person】.
+
+- **Geschützte Räume:** Zuständig ist nur, wer dort eigens zugewiesen ist. Fälle daraus tauchen in der allgemeinen Liste nicht auf. Pseudonyme nicht auflösen und nicht danach fragen.
+- **Anträge auf Zutritt:** Nur die beschriebenen Voraussetzungen zählen. Keine zusätzlichen Fragen nach Ausweis, Gesundheit, Herkunft oder Erlebtem. Begründung kurz und sachlich, ohne sensible Angaben zu wiederholen.
+- **Gewalterfahrung:** Ernst nehmen, nicht ausfragen, auf Hilfsangebote hinweisen. ONYVIQ ersetzt keine Beratung.
 
 ## Qualität
 
