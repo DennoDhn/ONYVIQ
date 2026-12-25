@@ -125,6 +125,21 @@ describe('history, search and resuming', () => {
     expect(jump.at(-1).seq).toBe(240);
     expect((await bela.get('channels/r-music/search?q=%25%25')).body.items).toEqual([]);
   });
+  it('finds rare words far back, newest first, and never from other or deleted messages', async () => {
+    await t.sql("insert into channels (id, kind, last_seq, last_rev) values ('r-archiv', 'room', 6000, 6000)");
+    await t.sql("insert into rooms select (jsonb_populate_record(r, '{\"id\": \"r-archiv\", \"slug\": \"archiv\", \"name\": \"Archiv\"}')).* from rooms r where id = 'r-tech'");
+    await t.sql(
+      `insert into messages (channel_id, seq, rev, author_id, text, deleted) select 'r-archiv', g, g, $1,
+         case when g = 60 then '' when g in (50, 70, 5900) then 'Der Leuchtturmwärter grüßt' else 'Zeile ' || g end, case when g = 60 then 'author' end from generate_series(1, 6000) g`,
+      [anna.id],
+    );
+    await t.sql("insert into messages (channel_id, seq, rev, author_id, text) values ('global', 900001, 900001, $1, 'Leuchtturmwärter anderswo')", [anna.id]);
+    const find = async (q: string) => (await bela.get(`channels/r-archiv/search?q=${encodeURIComponent(q)}`)).body.items.map((m: Message) => m.seq);
+    expect(await find('Leuchtturmwärter')).toEqual([5900, 70, 50]);
+    expect(await find('chtturmwärt')).toEqual([5900]);
+    expect(await find('Zeile')).toHaveLength(50);
+    await t.sql("delete from messages where channel_id = 'global' and seq = 900001");
+  });
   it('closes the gap after a connection loss, including edits and deletions', async () => {
     const anna = await t.member('Karla');
     const live = await bela.live('global');

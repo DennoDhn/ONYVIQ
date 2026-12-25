@@ -311,18 +311,32 @@ export async function changes(c: Ctx, me: Me, channelId: Id, since: number): Pro
   return { items, people: await c.people.views(peopleOf(items)), rev: last_rev, more: false };
 }
 
+/** Messages searched word by word, including parts of words. Older ones are found by whole words. */
+const RECENT = 5000;
+
 /** Full-text plus substring search over the retained history of one stream. */
 export async function search(c: Ctx, me: Me, channelId: Id, query: string): Promise<{ items: Message[]; people: PageOut['people'] }> {
   const ch = await openChannel(c.db, me, channelId);
   const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
-  const items = (
-    await c.db.rows(
-      `${SELECT} where m.channel_id = $1 and m.deleted is null and m.kind = 'user'
-         and (to_tsvector('german', m.text) @@ websearch_to_tsquery('german', $2) or m.seq > (select last_seq - 5000 from channels where id = $1) and m.text ilike $3)
-       order by m.seq desc limit 50`,
-      [ch.id, query, like],
-    )
-  ).map(toMessage);
+  const recent = Number((await c.db.one('select last_seq from channels where id = $1', [ch.id]))!.last_seq) - RECENT;
+  // Newest first, over a bounded stretch: finds common words at once and parts of words as well.
+  const rows = await c.db.rows(
+    `${SELECT} where m.channel_id = $1 and m.seq > $4::bigint and m.deleted is null and m.kind = 'user'
+       and (to_tsvector('german', m.text) @@ websearch_to_tsquery('german', $2) or m.text ilike $3)
+     order by m.seq desc limit 50`,
+    [ch.id, query, like, recent],
+  );
+  // Rare words: the index over everything older. Collected first, so it is always the index that is used.
+  if (rows.length < 50 && recent > 0)
+    rows.push(
+      ...(await c.db.rows(
+        `with hits as materialized (
+           select h.id, h.seq from messages h where to_tsvector('german', h.text) @@ websearch_to_tsquery('german', $2) and h.deleted is null and h.channel_id = $1 and h.seq <= $3::bigint and h.kind = 'user'
+         ) ${SELECT} where m.id in (select id from hits order by seq desc limit $4) order by m.seq desc`,
+        [ch.id, query, recent, 50 - rows.length],
+      )),
+    );
+  const items = rows.map(toMessage);
   return { items, people: await c.people.views(peopleOf(items)) };
 }
 

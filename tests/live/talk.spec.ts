@@ -10,7 +10,7 @@ test('two people talk in the global chat: send, reply, react, edit, delete, sear
   await expect(row(b, `Moin zusammen von ${an}`)).toBeVisible();
 
   await actions(b, `Moin zusammen von ${an}`);
-  await b.getByRole('button', { name: 'Antworten' }).click();
+  await b.getByRole('dialog').getByRole('button', { name: 'Antworten' }).click();
   await send(b, `Hallo @${an}, willkommen`);
   await expect(row(a, 'willkommen')).toContainText(bn);
 
@@ -19,7 +19,7 @@ test('two people talk in the global chat: send, reply, react, edit, delete, sear
   await expect(row(b, `Hallo @${an}`).locator('.reaction, .reactions button').first()).toBeVisible();
 
   await actions(a, `Moin zusammen von ${an}`);
-  await a.getByRole('button', { name: 'Bearbeiten' }).click();
+  await a.getByRole('dialog').getByRole('button', { name: 'Bearbeiten' }).click();
   await send(a, `Guten Abend von ${an}`);
   await expect(row(b, `Guten Abend von ${an}`)).toContainText('bearbeitet');
 
@@ -29,7 +29,7 @@ test('two people talk in the global chat: send, reply, react, edit, delete, sear
   await b.keyboard.press('Escape');
 
   await actions(a, `Guten Abend von ${an}`);
-  await a.getByRole('button', { name: 'Löschen' }).click();
+  await a.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
   await a.getByRole('button', { name: /löschen/i }).last().click();
   await expect(b.locator('.mlist').getByText(`Guten Abend von ${an}`)).toHaveCount(0);
 
