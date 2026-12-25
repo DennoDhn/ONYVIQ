@@ -16,7 +16,7 @@ Stand: 25.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine
 
 Die übersprungenen Tests gelten nur für eine Bildschirmgröße (mobil oder Desktop).
 
-**Ein ungeklärter Ausfall:** In einem von acht vollständigen Läufen der Live-App schloss sich in der Kontenverwaltung das Fenster eines Kontos, bevor der Test weiterklicken konnte. Rund 230 schnelle Wiederholungen des Ablaufs, auch mit ständigem Neuladen im Hintergrund, lösten ihn nicht erneut aus. Daten waren nicht betroffen. Dabei fiel ein anderer Fehler auf und ist behoben (Escape schloss zwei Fenster).
+**Ein ungeklärter Ausfall:** In einem von acht vollständigen Läufen der Live-App schloss sich in der Kontenverwaltung das Fenster eines Kontos, bevor der Test weiterklicken konnte. Rund 260 schnelle Wiederholungen des Ablaufs, auch mit ständigem Neuladen im Hintergrund, lösten ihn nicht erneut aus. Daten waren nicht betroffen. Dabei fiel ein anderer Fehler auf und ist behoben (Escape schloss zwei Fenster).
 
 ## Was geprüft ist
 
@@ -69,12 +69,14 @@ PostgreSQL, Nginx mit TLS und der Server teilen sich **eine CPU** und **800 MB**
 
 | Verbindungen | Nachrichten/s | Speicher | Zugestellt | p50 | p95 | App öffnen p95 | Anmelden p95 | CPU | Speicherspitze ohne Cache | 95 % wieder verbunden nach Neustart |
 |---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 200 | 5 | 800 MB | 40.000 von 40.000 | 47 ms | 53 ms | 38 ms | 84 ms | 14 % | 351 MB | 2,2 s |
-| 400 | 10 | 800 MB | 160.000 von 160.000 | 46 ms | 52 ms | 29 ms | 75 ms | 23 % | 367 MB | 2,1 s |
-| 800 | 20 | 800 MB | 640.000 von 640.000 | 62 ms | 77 ms | 72 ms | 83 ms | 66 % | 393 MB | 4,5 s |
-| 200 | 5 | 450 MB | 40.000 von 40.000 | 47 ms | 53 ms | 33 ms | 57 ms | 14 % | 345 MB | 2,3 s |
+| 200 | 5 | 800 MB | 40.000 von 40.000 | 45 ms | 50 ms | 46 ms | 57 ms | 12 % | 350 MB | 2,2 s |
+| 400 | 10 | 800 MB | 160.000 von 160.000 | 48 ms | 53 ms | 35 ms | 51 ms | 25 % | 365 MB | 2,6 s |
+| 800 | 20 | 800 MB | 640.000 von 640.000 | 59 ms | 73 ms | 54 ms | 105 ms | 59 % | 389 MB | 3,0 s |
+| 200 | 5 | 450 MB | 40.000 von 40.000 | 45 ms | 49 ms | 32 ms | 78 ms | 12 % | 343 MB | 2,4 s |
 
-Gemessen mit v0.8.0, je ein Lauf. Während der Messung liefen im Container noch andere Arbeiten, kleine Unterschiede zu v0.7.0 sind deshalb nicht aussagekräftig. Erkennbar ist nur: Bei 800 Verbindungen braucht v0.8.0 etwas mehr Rechenzeit (66 statt 58 %) und länger beim Öffnen der App (p95 72 statt 40 ms).
+Gemessen mit v0.8.0, je ein Lauf. „App öffnen“ und „Anmelden“ beruhen auf nur 39 und 19 Vorgängen und schwanken deshalb stark.
+
+**Vergleich mit v0.7.0**, abwechselnd bei 800 Verbindungen, 20 Nachrichten je Sekunde, je zwei Läufe über 25 Sekunden: Die erste Fassung von v0.8.0 brauchte zum Öffnen der App p95 80 bis 99 ms statt 40 bis 41 ms, weil die Zugangsprüfung viermal lief. Nach der Korrektur sind es 48 bis 51 ms gegenüber 38 bis 48 ms, die CPU liegt bei 55 bis 60 % gegenüber 56 bis 57 %. Der Unterschied liegt damit im Rahmen der Schwankung.
 
 Kein Prozess wurde wegen Speichermangels beendet. Wiederholen: `npm run load:system -- 400 10 40 800`.
 

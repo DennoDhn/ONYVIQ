@@ -49,6 +49,7 @@ Ein Node.js-Prozess (Fastify, ws, pg) neben PostgreSQL 16, davor Nginx. Gebünde
 | Migrationen ergänzen nur | macht ein Rollback ohne Datenverlust möglich |
 | Nachweise nur als Ergebnis speichern | Was nicht gespeichert ist, kann nicht verloren gehen; der Anbieter bleibt austauschbar |
 | Geschützte Räume vor älteren Versionen verbergen (Row-Level Security) | Ein Rollback würde sie sonst öffnen |
+| Offene Räume ohne Nachschlagen von Freigaben | Die volle Zugangsabfrage kostet die Datenbank 1,7 ms, die meisten Räume brauchen sie nicht |
 | Teamrollen sehen keine geschützten Räume | Zugriff nur nach eigener Zuweisung, nachvollziehbar im Protokoll |
 | Keine Ende-zu-Ende-Verschlüsselung | Private Nachrichten sind für Betreiber mit Datenbankzugriff technisch lesbar. Der Council sieht nur gemeldete Nachrichten. Das muss in der Datenschutzerklärung stehen |
 
