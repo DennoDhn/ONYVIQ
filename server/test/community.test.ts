@@ -285,3 +285,15 @@ describe('first steps', () => {
     for (const k of ['passkeys', 'mitteilungen', 'anerkennung', 'erinnerungen', 'spiele', 'signalBeitraege']) expect(x).toHaveProperty(k);
   });
 });
+
+describe('terms', () => {
+  it('a new version asks everybody once, and the answer is recorded', async () => {
+    const m = await t.member('BedingungX');
+    expect((await m.get('bootstrap')).body.me.termsDue).toBe(false);
+    await t.sql(`update users set terms_version = 'alpha-0', terms_accepted_at = now() - interval '1 year' where id = $1`, [m.id]);
+    expect((await m.get('bootstrap')).body.me.termsDue).toBe(true);
+    expect((await m.post('terms')).status).toBe(200);
+    expect((await m.get('bootstrap')).body.me.termsDue).toBe(false);
+    expect((await t.sql(`select terms_version, terms_accepted_at > now() - interval '1 minute' as fresh from users where id = $1`, [m.id]))[0]).toEqual({ terms_version: 'alpha-1', fresh: true });
+  });
+});

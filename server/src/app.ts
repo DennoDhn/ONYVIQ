@@ -87,6 +87,25 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   const writes = new Buckets(6, 40);
   const anonymous = new Buckets(4, 40);
 
+  // What is being worked on. A restart lets it finish: otherwise a stored message would look failed to its author.
+  let busy = 0;
+  server.addHook('onRoute', (r) => {
+    const work = r.handler;
+    r.handler = async function (req, reply) {
+      busy++;
+      try {
+        return await work.call(this, req, reply);
+      } finally {
+        busy--;
+      }
+    };
+  });
+  server.addHook('onRequest', async (req, reply) => {
+    if (closing && req.url !== '/healthz') return reply.code(503).header('connection', 'close').send({ error: 'unavailable', message: 'Der Server startet gerade neu.' });
+    busy++;
+    reply.raw.once('close', () => busy--);
+  });
+
   server.addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff');
     if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
@@ -231,6 +250,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   route('POST', '/passkeys', { body: z.object({ id: b64(1400), clientDataJSON: b64(4000), authenticatorData: b64(4000), publicKey: b64(2000), algorithm: z.number().int(), label }) }, (me, { body }) => passkeys.finishCreate(ctx, me, body));
   route('PATCH', '/passkeys/:passkey', { body: z.object({ label }) }, (me, { p, body }) => passkeys.rename(ctx, me, p.passkey!, body.label));
   route('POST', '/passkeys/:passkey/remove', { body: z.object({ password }) }, (me, { p, body }) => passkeys.remove(ctx, me, p.passkey!, body.password));
+  route('POST', '/terms', {}, async (me) => void (await db.run('update users set terms_version = $2, terms_accepted_at = now() where id = $1', [me.id, cfg.TERMS_VERSION])));
   route('POST', '/welcomed', {}, async (me) => void (await db.run('update profiles set welcomed_at = coalesce(welcomed_at, now()) where user_id = $1', [me.id])));
   route('GET', '/notices', { query: z.object({ before: z.coerce.number().int().min(0).optional() }) }, (me, { query }) => notices.list(ctx, me, query.before));
   route('POST', '/notices/seen', { body: z.object({ id: z.number().int().min(0), channelId }).partial() }, (me, { body }) => notices.seen(ctx, me, body));
@@ -586,6 +606,9 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
       timers.forEach((t) => clearTimeout(t));
       loop.disable();
       hub.shutdown();
+      // Less than the ten seconds after which main.ts gives up.
+      for (const end = Date.now() + 6000; busy > 0 && Date.now() < end; ) await new Promise((r) => setTimeout(r, 10));
+      if (busy > 0) log.warn({ busy }, 'requests cut by the shutdown');
       await server.close();
       wss.close();
       await db.close();

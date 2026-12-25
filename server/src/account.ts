@@ -311,6 +311,8 @@ export async function bootstrap(c: Ctx, me: Me) {
       mfaNeeded: !!me.row.role_checked_at && !me.actor.roleChecked && me.actor.grants.length > 0,
       mfa: !!me.row.totp_enabled_at,
       welcome: !me.row.welcomed_at,
+      /** The terms changed since this person agreed. */
+      termsDue: me.row.terms_version !== c.cfg.TERMS_VERSION,
       suspended: me.sanctions.some((s) => s.kind === 'suspend'),
       restricted: !!me.actor.restricted,
       timeoutUntil: me.timeoutUntil,

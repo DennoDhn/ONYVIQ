@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, type ComponentType, type ReactNode }
 import { Bell, ImagePlus } from 'lucide-react';
 import type { Id, MessageImage, PublicProfile } from '../../../domain/types';
 import { useApp } from '../../../state/core';
-import { navigate } from '../../../app/router';
+import { navigate, useRoute } from '../../../app/router';
 import { Button, IconButton } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
 import { uploadImage } from '../actions';
@@ -19,6 +19,7 @@ export const RoomAdmin = lazy(() => import('./council').then((m) => ({ default: 
 
 export const RankBasis = lazy(() => account().then((m) => ({ default: m.RankBasis })));
 export const Games = lazy(() => import('./Games').then((m) => ({ default: m.Games })));
+const TermsSheet = lazy(() => import('./Welcome').then((m) => ({ default: m.TermsSheet })));
 const WelcomeSheet = lazy(() => import('./Welcome').then((m) => ({ default: m.WelcomeSheet })));
 /** Screens that exist only with a server. */
 export const SCREENS: Record<string, ComponentType<{ detail?: string }>> = {
@@ -87,10 +88,14 @@ export function TopBar() {
 export function Extras() {
   const fresh = useAccount((s) => s.account?.sanctions.filter((x) => (x.kind === 'warn' || x.kind === 'removal') && !x.appeal)[0]);
   const welcome = useAccount((s) => s.account?.welcome);
+  const termsDue = useAccount((s) => s.account?.termsDue);
+  // Own data stays reachable without agreeing: the profile holds export and deletion.
+  const inProfile = useRoute().parts[0] === 'profile';
+  if (termsDue && inProfile) return null;
   if (!fresh)
-    return welcome ? (
+    return termsDue || welcome ? (
       <Suspense fallback={null}>
-        <WelcomeSheet />
+        {termsDue ? <TermsSheet /> : <WelcomeSheet />}
       </Suspense>
     ) : null;
   return (

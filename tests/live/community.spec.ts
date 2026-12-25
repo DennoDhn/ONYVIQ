@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, addPasskey, newPerson, person, register, row, send, team, uniqueNick, virtualDevice } from './helpers';
+import pg from 'pg';
+import { PASSWORD, addPasskey, liveEnv, newPerson, person, register, row, send, team, uniqueNick, virtualDevice } from './helpers';
 
 const clean = async (page: Page, where: string) => {
   await page.waitForTimeout(350);
@@ -208,4 +209,26 @@ test('signal: an item needs a second person before anybody reads it', async ({ b
   await reader.goto('./#/signal');
   await expect(reader.getByRole('heading', { name: 'Bücherei öffnet länger' })).toBeVisible();
   await clean(reader, 'signal');
+});
+
+test('changed terms: agree to go on, own data stays reachable', async ({ browser }) => {
+  const nick = uniqueNick('Biber');
+  const page = await person(browser, nick);
+  const db = new pg.Client(liveEnv().ownerUrl);
+  await db.connect();
+  await db.query("update users set terms_version = 'alt' where email_key = $1", [`${nick.toLowerCase()}@example.org`]);
+  await db.end();
+  await page.reload();
+  const sheet = page.getByRole('dialog', { name: 'Neue Nutzungsbedingungen' });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Zu meinen Daten' }).click();
+  await expect(page.getByRole('button', { name: 'Konto löschen' })).toBeVisible();
+  await page.goto('./#/global');
+  await sheet.getByRole('button', { name: 'Ich stimme zu' }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.composer__input').first()).toBeVisible();
+  await expect(sheet).toHaveCount(0);
 });

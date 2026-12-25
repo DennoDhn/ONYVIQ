@@ -21,6 +21,8 @@ export interface Account {
   prefs: UserPreferences;
   /** Not greeted yet: the first steps are shown once. */
   welcome: boolean;
+  /** The terms changed since this person agreed. */
+  termsDue: boolean;
 }
 
 export interface ServerFeatures extends Features {

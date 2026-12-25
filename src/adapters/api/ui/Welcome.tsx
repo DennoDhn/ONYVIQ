@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MessageCircle, MessagesSquare, ShieldCheck } from 'lucide-react';
-import { setPrefs } from '../actions';
+import { attempt, setPrefs, signOut } from '../actions';
 import { useApp } from '../../../state/core';
 import { ui } from '../../../state/ui';
 import { navigate } from '../../../app/router';
@@ -9,6 +9,7 @@ import { Sheet } from '../../../design/components/Sheet';
 import { THEMES } from '../../../modules/identity/labels';
 import { api } from '../client';
 import { useAccount } from '../state';
+import { LegalLinks } from './parts';
 
 /** First steps, shown once after signing up: how it works here, how to stay safe, how it should look. */
 export function WelcomeSheet() {
@@ -61,6 +62,33 @@ export function WelcomeSheet() {
         </Button>
         <Button variant="ghost" onClick={() => (close(), ui.setRules(true))}>
           Regeln lesen
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** New version of the terms: agree or sign out. Data export and deletion stay possible, see the privacy notice. */
+export function TermsSheet() {
+  const [busy, setBusy] = useState(false);
+  const agree = async () => {
+    setBusy(true);
+    const done = await attempt(() => api('POST', '/terms').then(() => true));
+    setBusy(false);
+    if (done) useAccount.setState((s) => ({ account: s.account && { ...s.account, termsDue: false } }));
+  };
+  return (
+    <Sheet open onClose={() => {}} kind="dialog" size="sm" title="Neue Nutzungsbedingungen" subtitle="Die Bedingungen haben sich geändert. Bitte lies sie und stimme zu, um weiterzumachen." initialFocus=".btn--primary">
+      <LegalLinks />
+      <Button variant="primary" block disabled={busy} onClick={() => void agree()}>
+        Ich stimme zu
+      </Button>
+      <div className="row-wrap">
+        <Button variant="ghost" onClick={() => navigate('/profile')}>
+          Zu meinen Daten
+        </Button>
+        <Button variant="ghost" onClick={() => void signOut()}>
+          Abmelden
         </Button>
       </div>
     </Sheet>

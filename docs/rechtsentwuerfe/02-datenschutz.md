@@ -1,0 +1,81 @@
+# Datenschutzerklärung
+
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.7.0.
+
+## 1. Verantwortlich
+
+【Name, Anschrift, E-Mail wie im Impressum】
+Datenschutzbeauftragte Person: 【falls nötig】
+
+## 2. Das Wichtigste
+
+- Für ein Konto brauchst du E-Mail-Adresse, Passwort und Nickname. Nach deinem richtigen Namen fragen wir nicht.
+- Wir verwenden keine Werbung, keine Analysedienste und keine Cookies zur Wiedererkennung über andere Seiten.
+- Private Nachrichten sehen nur die Beteiligten. Sie sind auf dem Weg verschlüsselt, aber **nicht Ende-zu-Ende**: Wer den Server verwaltet, könnte technisch auf sie zugreifen. Das Moderationsteam sieht eine private Nachricht nur, wenn eine beteiligte Person sie meldet.
+- Du kannst deine Daten in der App herunterladen und dein Konto dort löschen.
+
+## 3. Welche Daten wir verarbeiten
+
+| Daten | Wofür | Rechtsgrundlage (zu prüfen) | Wie lange |
+|---|---|---|---|
+| E-Mail-Adresse, Passwort als Prüfwert (Argon2id) | Konto, Anmeldung, Zurücksetzen | Vertrag, Art. 6 Abs. 1 b DSGVO | bis zur Löschung des Kontos |
+| Geburtsdatum bei der Registrierung | Prüfung auf 18 Jahre | 【Art. 6 Abs. 1 b, c oder f】 | wird sofort geprüft und **nicht gespeichert**; gespeichert wird nur der Zeitpunkt der Bestätigung |
+| Version und Zeitpunkt der Zustimmung zu den Bedingungen | Nachweis | 【Art. 6 Abs. 1 b oder f】 | bis zur Löschung des Kontos |
+| Nickname, Status, Interessen, Text über dich, Rank, Titel | Profil für andere Mitglieder | Vertrag; für das Interesse „Flirt“ siehe offene Fragen | bis du sie änderst oder das Konto löschst |
+| Nachrichten und Reaktionen in Räumen | öffentliches Gespräch | Vertrag | 90 Tage |
+| Private Nachrichten, Anfragen, Lesestand | privates Gespräch | Vertrag | bis du sie löschst oder dein Konto löschst |
+| Geräte und Sitzungen: Browser und System in Kurzform, Beginn, letzte Nutzung | Anmeldung, Übersicht deiner Geräte | Vertrag, Sicherheit (Art. 6 Abs. 1 f) | 30 Tage nach letzter Nutzung |
+| Passkeys: öffentlicher Schlüssel, Name des Geräts | Anmeldung ohne Passwort, freiwillig | Vertrag | bis du sie entfernst |
+| Schlüssel der Authenticator-App (verschlüsselt), Wiederherstellungscodes als Prüfwert | zweiter Faktor, freiwillig | Vertrag | bis du ihn ausschaltest |
+| IP-Adresse | Verbindung, Schutz vor Missbrauch | Art. 6 Abs. 1 f | im Arbeitsspeicher während der Verbindung; Zähler gegen Missbrauch nur als verschlüsselter Prüfwert, höchstens bis zum Ablauf der Sperrfrist |
+| Protokoll des Webservers: **gekürzte** IP-Adresse, Zeit, Adresse des Aufrufs, Ergebnis | Fehlersuche, Sicherheit | Art. 6 Abs. 1 f | 14 Tage |
+| Meldungen mit dem Text der gemeldeten Nachricht, Notiz, Verlauf | Moderation | Art. 6 Abs. 1 c und f | 180 Tage nach Abschluss, länger nur bei laufender Maßnahme |
+| Maßnahmen und Widersprüche | Durchsetzung der Regeln | Art. 6 Abs. 1 b, c und f | siehe [Löschkonzept](07-loeschkonzept.md) |
+| Protokoll der Teamaktionen: wer, was, wann, Begründung | Nachvollziehbarkeit, Schutz vor Missbrauch durch das Team | Art. 6 Abs. 1 f | 【Frist festlegen, derzeit unbegrenzt】 |
+| Mitteilungen in der App | Hinweise auf Erwähnungen und Entscheidungen | Vertrag | 60 Tage |
+| Dank und geprüfte Beiträge | Rank im Profil, ohne Einfluss auf Rechte | Vertrag | bis zur Löschung des Kontos |
+| Erinnerungen an Termine | Hinweis vor Beginn, freiwillig | Vertrag | bis 30 Tage nach dem Termin |
+| Fehlerberichte der App: Fehlertext, Stelle im Programm, Version, Häufigkeit | Fehler beheben | Art. 6 Abs. 1 f | 30 Tage, ohne Bezug zu Konto oder IP-Adresse |
+
+**Nur wenn eingeschaltet:** Spielzüge gemeinsamer Spiele (7 Tage nach Spielende). Regionen in ONYVIQ Signal speichern wir nicht: Deine Auswahl bleibt auf deinem Gerät.
+
+## 4. Auf deinem Gerät
+
+| Was | Wofür | Wie lange |
+|---|---|---|
+| Cookie `__Host-onyviq` | Anmeldung, unbedingt nötig | 30 Tage nach letzter Nutzung oder bis zur Abmeldung |
+| Darstellung, zuletzt benutzte Emojis, Region | Bedienung | bis du sie löschst |
+| Entwürfe, noch nicht gesendete Nachrichten | kein Textverlust | bis der Tab geschlossen wird |
+| Dateien der App | schneller Start, Start ohne Netz | bis zur nächsten Version |
+
+## 5. Empfänger
+
+- **Hosting:** BlazingFast 【vollständige Firma und Anschrift】, Standort Niederlande. Vertrag zur Auftragsverarbeitung: 【abschließen, Datum】
+- **E-Mail-Versand:** 【Anbieter oder „wird nicht genutzt“】
+- **Ort der verschlüsselten Sicherungskopien:** 【Anbieter und Land】
+- **Push-Mitteilungen, nur wenn du sie einschaltest:** Der Hersteller deines Browsers stellt sie zu, zum Beispiel Google, Apple oder Mozilla, auch außerhalb der EU. Die Mitteilung ist verschlüsselt und enthält weder Nachrichtentext noch Namen.
+- **Behörden:** nur, wenn ein Gesetz uns verpflichtet.
+- Links in Nachrichten öffnen fremde Seiten. Die App fragt vorher nach.
+
+## 6. Sicherungskopien
+
+Täglich entsteht eine verschlüsselte Kopie, die 14 Tage bleibt. Gelöschte Daten verschwinden daraus mit Ablauf dieser Zeit. Spielen wir eine Kopie zurück, werden zwischenzeitliche Kontolöschungen sofort erneut ausgeführt.
+
+## 7. Deine Rechte
+
+Auskunft, Berichtigung, Löschung, Einschränkung, Übertragbarkeit und Widerspruch. In der App: Profil → Konto und Sicherheit → Daten herunterladen oder Konto löschen. Sonst: 【E-Mail-Adresse】.
+Du kannst dich bei einer Aufsichtsbehörde beschweren, etwa bei 【zuständige Behörde am Sitz des Betreibers】.
+
+Beim Löschen hast du 7 Tage Zeit, es dir anders zu überlegen. Danach entfernen wir E-Mail-Adresse, Profil, Nachrichtentexte und Einstellungen. Übrig bleiben ein anonymer Platzhalter und Moderationsvorgänge bis zum Ende ihrer Frist. War das Konto gesperrt, behalten wir ein Jahr lang einen Prüfwert der E-Mail-Adresse, damit die Sperre nicht umgangen wird.
+
+## 8. Automatische Entscheidungen
+
+Es gibt keine automatischen Sperren. Automatisch begrenzt werden nur Sendetempo, doppelte Nachrichten und Anmeldeversuche. Über Maßnahmen entscheidet immer ein Mensch.
+
+## Offene Fragen für die Prüfung
+
+- Das Interesse „Flirt“ und Angaben im Freitext können Rückschlüsse auf das Sexualleben erlauben (Art. 9 DSGVO). Reicht die freiwillige öffentliche Angabe oder braucht es eine ausdrückliche Einwilligung?
+- Rechtsgrundlagen und Interessenabwägungen je Zeile der Tabelle.
+- Frist für das Protokoll der Teamaktionen. Die Datenbank verhindert Änderungen daran, eine automatische Löschung gibt es noch nicht.
+- Datenschutz-Folgenabschätzung: für die geschlossene Phase nötig?
+- § 25 TDDDG: Sind alle Einträge in Abschnitt 4 unbedingt erforderlich?
