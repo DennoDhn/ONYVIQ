@@ -1,4 +1,4 @@
-import type { Conversation, Id, Message, PublicProfile, Room } from '../../domain/types';
+import type { CommunityEvent, Conversation, GameMatch, Id, Message, PublicProfile, Room } from '../../domain/types';
 import {
   GLOBAL_ROOM_ID,
   emptyChannel,
@@ -85,6 +85,9 @@ export function applyBootstrap(b: Bootstrap) {
     muted: b.muted!,
     openCases: b.openCases ?? null,
     features: b.features!,
+    events: b.events!,
+    reminders: b.reminders!,
+    notices: b.notices!,
     conversations: Object.fromEntries(b.conversations!.map((c) => [c.id, { ...c, peerTyping: get().conversations[c.id]?.peerTyping ?? false }])),
   });
   upsertProfiles([...b.people!, publicSelf(b)]);
@@ -143,8 +146,8 @@ export function forget() {
   readUpTo.clear();
   outbox = [];
   saveOutbox();
-  useAccount.setState({ account: null });
-  set({ ...signedOutState(), rooms: [], online: {} });
+  useAccount.setState({ account: null, games: {} });
+  set({ ...signedOutState(), rooms: [], online: {}, events: [] });
   window.dispatchEvent(new Event('onyviq:forget'));
 }
 
@@ -170,6 +173,10 @@ type ServerEvent =
   | { t: 'people'; people: PublicProfile[] }
   | { t: 'conv'; conversation: Conversation; people: PublicProfile[] }
   | { t: 'room'; room: Room }
+  | { t: 'notice'; c?: Id }
+  | { t: 'notices'; n: number }
+  | { t: 'game'; match: GameMatch }
+  | { t: 'events' | 'signal' }
   | { t: 'me' | 'case' | 'pong' | 'subscribed' };
 
 const PING_MS = 25_000;
@@ -294,6 +301,7 @@ export function watchDevice() {
 const typingTimers = new Map<Id, ReturnType<typeof setTimeout>>();
 let caseTimer: ReturnType<typeof setTimeout> | undefined;
 let meTimer: ReturnType<typeof setTimeout> | undefined;
+let eventsTimer: ReturnType<typeof setTimeout> | undefined;
 export const caseListeners = new Set<() => void>();
 
 /** Whoever has just sent something is no longer writing it. */
@@ -366,6 +374,29 @@ function handle(e: ServerEvent) {
         return { rooms: held ? s.rooms.map((r) => (r.id === room.id ? room : r)) : [...s.rooms, room] };
       });
       break;
+    case 'notice':
+      if (e.c && viewing(e.c)) {
+        seeNotices(e.c);
+        feedback('mention', location.hash.slice(1));
+      } else {
+        set((s) => ({ notices: s.notices + 1 }));
+        if (e.c) feedback('mention', '/notices');
+      }
+      break;
+    case 'notices':
+      set({ notices: e.n });
+      break;
+    case 'events':
+      // Everybody gets this at once: spread the requests over a few seconds.
+      clearTimeout(eventsTimer);
+      eventsTimer = setTimeout(() => void api<{ events: CommunityEvent[]; reminders: Id[] }>('GET', '/events').then(set, () => {}), Math.random() * 8000);
+      break;
+    case 'signal':
+      window.dispatchEvent(new Event('onyviq:signal'));
+      break;
+    case 'game':
+      useAccount.setState((s) => ({ games: { ...s.games, [e.match.conversationId]: e.match } }));
+      break;
     case 'me':
       clearTimeout(meTimer);
       meTimer = setTimeout(() => void refresh(), 300);
@@ -408,7 +439,6 @@ export function receive(c: Id, items: Message[], people: PublicProfile[] = []) {
       clearTimeout(st.gap);
       st.gap = setTimeout(() => void catchUp(c), 500);
     }
-    announce(c, items);
     mergeMessages(c, items);
   }
   if (isDirect(c)) touchConversation(c, items);
@@ -416,16 +446,13 @@ export function receive(c: Id, items: Message[], people: PublicProfile[] = []) {
   if (gone.length && get().saved.some((s) => gone.includes(s.messageId))) set((s) => ({ saved: s.saved.filter((x) => !gone.includes(x.messageId)) }));
 }
 
-/** Sound and vibration for new messages that concern this person. */
-function announce(c: Id, items: Message[]) {
-  const s = get();
-  const me = s.me?.id;
-  const held = s.channels[c]?.byId ?? {};
-  if (isDirect(c)) return;
-  if (items.some((m) => !held[m.id] && m.authorId !== me && !m.deleted && !s.blocked.includes(m.authorId) && !s.muted.includes(m.authorId) && (m.mentions.includes(me!) || m.replyTo?.authorId === me))) feedback('mention');
+/** What is on screen does not have to wait in the notices. */
+function seeNotices(c: Id) {
+  void api('POST', '/notices/seen', { channelId: c }).catch(() => {});
 }
 
-const viewing = (c: Id) => !document.hidden && (open.get(c) ?? 0) > 0;
+/** Global is always subscribed; only a second count means that it is on screen. */
+const viewing = (c: Id) => !document.hidden && (open.get(c) ?? 0) > (c === GLOBAL_ROOM_ID ? 1 : 0);
 
 /** Keeps the inbox current from messages alone: preview, order and unread count. */
 function touchConversation(c: Id, items: Message[]) {
@@ -529,6 +556,7 @@ export function openChannel(c: Id): () => void {
   const n = open.get(c) ?? 0;
   open.set(c, n + 1);
   if (!isDirect(c) && n === 0) emit({ t: 'sub', c });
+  if (get().notices && !isDirect(c)) seeNotices(c);
   const st = streams.get(c);
   if (!st) void load(c);
   else {

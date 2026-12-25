@@ -72,5 +72,8 @@ export const unseen = async (c: Ctx, me: Me): Promise<number> => (await c.db.one
 export async function seen(c: Ctx, me: Me, upTo: { id?: number; channelId?: Id }) {
   if (upTo.channelId) await c.db.run('update notices n set seen_at = now() from messages m where m.id = n.message_id and n.user_id = $1 and m.channel_id = $2 and n.seen_at is null', [me.id, upTo.channelId]);
   else await c.db.run('update notices set seen_at = now() where user_id = $1 and seen_at is null and id <= $2', [me.id, upTo.id ?? 0]);
-  return { unseen: await unseen(c, me) };
+  const n = await unseen(c, me);
+  // Other devices of the same person clear their mark as well.
+  c.hub.toUser(me.id, { t: 'notices', n });
+  return { unseen: n };
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Conversation, Id, PermissionGrant, PublicProfile, Room, Sanction, SavedMessage, TitleId, UserPreferences } from '../../domain/types';
+import type { CommunityEvent, Conversation, GameMatch, Id, PermissionGrant, PublicProfile, Room, Sanction, SavedMessage, TitleId, UserPreferences } from '../../domain/types';
 import type { Features } from '../../state/core';
 
 /** Account details that only the live build knows. */
@@ -19,6 +19,8 @@ export interface Account {
   deletionAt: number | null;
   sanctions: (Sanction & { seen?: boolean })[];
   prefs: UserPreferences;
+  /** Not greeted yet: the first steps are shown once. */
+  welcome: boolean;
 }
 
 export interface ServerFeatures extends Features {
@@ -39,6 +41,9 @@ export interface Bootstrap {
   muted?: Id[];
   conversations?: Conversation[];
   openCases?: number | null;
+  events?: CommunityEvent[];
+  reminders?: Id[];
+  notices?: number;
   people?: PublicProfile[];
   features?: ServerFeatures;
 }
@@ -47,6 +52,8 @@ interface LiveState {
   account: Account | null;
   env: string;
   serverVersion: string | null;
+  /** Current game per private conversation (module `games`). */
+  games: Record<Id, GameMatch>;
 }
 
-export const useAccount = create<LiveState>(() => ({ account: null, env: '', serverVersion: null }));
+export const useAccount = create<LiveState>(() => ({ account: null, env: '', serverVersion: null, games: {} }));

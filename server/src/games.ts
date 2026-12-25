@@ -48,11 +48,11 @@ export async function invite(c: Ctx, me: Me, conversationId: Id, game: GameId): 
   }
 }
 
-async function change(c: Ctx, me: Me, id: Id, fn: (q: Q, r: Row) => Promise<Row | undefined>): Promise<GameMatch> {
+async function change(c: Ctx, me: Me, id: Id, fn: (q: Q, r: Row) => Promise<Row | undefined>, always = false): Promise<GameMatch> {
   const m = await c.db.tx(async (q) => {
     const r = await q.one('select * from game_matches where id = $1 and $2 in (player_a, player_b) for update', [id, me.id]);
     if (!r) throw notFound('Dieses Spiel gibt es nicht.');
-    await openConversation(q, me, r.conversation_id);
+    if (!always) await openConversation(q, me, r.conversation_id);
     return view((await fn(q, r)) ?? r);
   });
   publish(c, m);
@@ -84,7 +84,7 @@ export const leave = (c: Ctx, me: Me, id: Id) =>
   change(c, me, id, async (q, r) => {
     if (r.status !== 'invited' && r.status !== 'active') return undefined;
     return q.one(`update game_matches set status = 'cancelled', updated_at = now() where id = $1 returning *`, [id]);
-  });
+  }, true);
 
 export async function tidyGames(c: Ctx): Promise<number> {
   await c.db.run(`update game_matches set status = 'cancelled' where status in ('invited', 'active') and updated_at < now() - interval '7 days'`);

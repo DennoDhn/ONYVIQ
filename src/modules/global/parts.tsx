@@ -1,4 +1,5 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
+import { CalendarDays } from 'lucide-react';
 import type { Id, PublicProfile, Room } from '../../domain/types';
 import { LogoMark } from '../../design/Logo';
 import { TEXT } from '#adapter/ui';
@@ -18,6 +19,29 @@ export const RoomEmblem = memo(function RoomEmblem({ room, size = 40 }: { room: 
     </span>
   );
 });
+
+const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
+
+/** A fixed time to meet in this room: shown from one hour before until it is over. */
+export function NextEvent({ channelId }: { channelId: Id }) {
+  const events = useApp((s) => s.events);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!events.length) return;
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, [events]);
+  const e = events.find((x) => x.roomId === channelId && x.endsAt && x.startsAt - 3_600_000 < now && x.endsAt > now);
+  if (!e) return null;
+  return (
+    <div className="banner banner--accent" role="status">
+      <CalendarDays size={15} aria-hidden="true" />
+      <span>
+        {e.startsAt <= now ? `Jetzt: ${e.title}, bis ${clock.format(e.endsAt)} Uhr` : `Um ${clock.format(e.startsAt)} Uhr: ${e.title}`} · Host {e.hostNick}
+      </span>
+    </div>
+  );
+}
 
 function typingText(ids: Id[], profiles: Record<Id, PublicProfile>): string {
   const names = ids.map((id) => profiles[id]?.nick).filter(Boolean) as string[];

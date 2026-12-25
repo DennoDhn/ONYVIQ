@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, Filter, MoreHorizontal, Search } from 'lucide-react';
 import type { Id, Interest, Message, MessageImage } from '../../domain/types';
 import { INTERESTS } from '../../domain/types';
@@ -23,16 +23,24 @@ import {
   useApp,
   useMe,
 } from '../../state/store';
-import { ui } from '../../state/ui';
-import { IconButton } from '../../design/components/primitives';
+import { ui, useUi } from '../../state/ui';
+import { Button, IconButton } from '../../design/components/primitives';
 import { Sheet } from '../../design/components/Sheet';
 import { LitLogoMark } from '../../design/Logo';
 import { EclipseHeader, EclipseSegmented, EclipseWordmark } from '../../design/eclipse/Eclipse';
 import { MessageList, type MessageListHandle } from './MessageList';
 import { Composer } from './Composer';
 import type { RowAction } from './MessageRow';
-import { ActionsSheet, EMPTY_FILTER, FilterSheet, SearchSheet, filterCount, type ChatFilter } from './sheets';
+import { EMPTY_FILTER, filterCount, type ChatFilter } from './filter';
 import { INTEREST_LABEL } from '../identity/labels';
+import { NoticeBell } from '#adapter/ui';
+import { NextEvent } from './parts';
+
+/** Not needed to show the chat, so they follow right after it. */
+const sheets = () => import('./sheets');
+const ActionsSheet = lazy(() => sheets().then((m) => ({ default: m.ActionsSheet })));
+const SearchSheet = lazy(() => sheets().then((m) => ({ default: m.SearchSheet })));
+const FilterSheet = lazy(() => sheets().then((m) => ({ default: m.FilterSheet })));
 
 const filters = new Map<Id, ChatFilter>();
 window.addEventListener('onyviq:forget', () => filters.clear());
@@ -158,6 +166,15 @@ export function ChatView(p: Props) {
     if (jump && listRef.current?.jumpTo(jump)) setJump(null);
   }, [jump, visible]);
 
+  // Coming from a notice: go to the message once this chat is there.
+  const target = useUi((s) => (s.jump?.channelId === p.channelId ? s.jump.messageId : null));
+  const ready = !!channel;
+  useEffect(() => {
+    if (!target || !ready) return;
+    ui.jumpTo(null);
+    void goTo(target);
+  }, [target, ready, goTo]);
+
   const onAction = useCallback(
     (m: Message, a: RowAction) => {
       switch (a.type) {
@@ -229,6 +246,7 @@ export function ChatView(p: Props) {
                 <EclipseWordmark />
               </span>
               <div className="chat-head__actions">
+                {NoticeBell && <NoticeBell />}
                 <IconButton label="Suchen" icon={<Search size={22} strokeWidth={1.6} />} onClick={() => setSearchOpen(true)} />
                 <IconButton label={fc ? `Filter (${fc} aktiv)` : 'Filter'} icon={<Filter size={20} strokeWidth={1.6} />} onClick={() => setFilterOpen(true)} active={fc > 0} badge={fc} />
                 {p.menu && p.menu.length > 0 && <IconButton label="Mehr" icon={<MoreHorizontal size={24} strokeWidth={1.8} />} onClick={() => setMoreOpen(true)} />}
@@ -275,6 +293,7 @@ export function ChatView(p: Props) {
       )}
 
       {p.banner}
+      {p.kind === 'room' && <NextEvent channelId={p.channelId} />}
       {showFilterBar && (
         <div className="filter-bar" role="status">
           <span className="filter-bar__label">
@@ -310,6 +329,17 @@ export function ChatView(p: Props) {
         allowLinks
         animate={prefs.motion !== 'reduced'}
         emptyLabel={p.emptyLabel ?? (fc ? 'Keine Nachrichten passen zu deinem Filter.' : 'Noch keine Nachrichten. Schreib die erste!')}
+        emptyAction={
+          fc ? (
+            <Button size="sm" onClick={() => setFilter(EMPTY_FILTER)}>
+              Alle Nachrichten zeigen
+            </Button>
+          ) : p.footer || p.composerDisabled ? undefined : (
+            <Button size="sm" onClick={() => document.querySelector<HTMLElement>('.composer__input')?.focus()}>
+              Nachricht schreiben
+            </Button>
+          )
+        }
         onRendered={reportRendered}
         handleRef={listRef}
         readingControl={p.kind === 'room' && fast}
@@ -341,46 +371,48 @@ export function ChatView(p: Props) {
         />
       )}
 
-      <ActionsSheet
-        message={actionsFor}
-        author={actionsFor ? profiles[actionsFor.authorId] : undefined}
-        own={actionsFor?.authorId === meId}
-        saved={!!actionsFor && saved.some((s) => s.messageId === actionsFor.id)}
-        meId={meId}
-        onClose={() => setActionsFor(null)}
-        onReact={(k) => actionsFor && toggleReaction(p.channelId, actionsFor.id, k)}
-        onReply={() => {
-          setEditing(null);
-          setReplyTo(actionsFor);
-        }}
-        onCopy={() => {
-          if (!actionsFor) return;
-          navigator.clipboard?.writeText(actionsFor.text).then(
-            () => toast('Text kopiert', 'positive'),
-            () => toast('Kopieren nicht möglich', 'danger'),
-          );
-        }}
-        onSave={() => actionsFor && toggleSave(p.channelId, actionsFor.id)}
-        onEdit={() => {
-          setReplyTo(null);
-          setEditing(actionsFor);
-        }}
-        onDelete={() => actionsFor && void deleteMessage(p.channelId, actionsFor.id)}
-        onDiscard={() => actionsFor && discardMessage(p.channelId, actionsFor.id)}
-        onRemove={p.kind === 'room' && permit('message.remove', { scope: { kind: 'room', id: p.channelId } }).allowed ? (reason) => actionsFor && void removeByTeam(p.channelId, actionsFor.id, reason) : undefined}
-        onProfile={() => actionsFor && ui.openProfile(actionsFor.authorId)}
-        onMute={() => actionsFor && toggleMute(actionsFor.authorId)}
-        onReport={() => actionsFor && ui.openReport({ subjectId: actionsFor.authorId, messageId: actionsFor.id, channelId: p.channelId })}
-      />
-      <SearchSheet
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-        channelId={p.channelId}
-        hidden={(id) => blocked.has(id) || muted.has(id)}
-        profiles={profiles}
-        saved={saved.filter((s) => s.channelId === p.channelId)}
-        onJump={(id) => void goTo(id)}
-      />
+      <Suspense fallback={null}>
+        <ActionsSheet
+          message={actionsFor}
+          author={actionsFor ? profiles[actionsFor.authorId] : undefined}
+          own={actionsFor?.authorId === meId}
+          saved={!!actionsFor && saved.some((s) => s.messageId === actionsFor.id)}
+          meId={meId}
+          onClose={() => setActionsFor(null)}
+          onReact={(k) => actionsFor && toggleReaction(p.channelId, actionsFor.id, k)}
+          onReply={() => {
+            setEditing(null);
+            setReplyTo(actionsFor);
+          }}
+          onCopy={() => {
+            if (!actionsFor) return;
+            navigator.clipboard?.writeText(actionsFor.text).then(
+              () => toast('Text kopiert', 'positive'),
+              () => toast('Kopieren nicht möglich', 'danger'),
+            );
+          }}
+          onSave={() => actionsFor && toggleSave(p.channelId, actionsFor.id)}
+          onEdit={() => {
+            setReplyTo(null);
+            setEditing(actionsFor);
+          }}
+          onDelete={() => actionsFor && void deleteMessage(p.channelId, actionsFor.id)}
+          onDiscard={() => actionsFor && discardMessage(p.channelId, actionsFor.id)}
+          onRemove={p.kind === 'room' && permit('message.remove', { scope: { kind: 'room', id: p.channelId } }).allowed ? (reason) => actionsFor && void removeByTeam(p.channelId, actionsFor.id, reason) : undefined}
+          onProfile={() => actionsFor && ui.openProfile(actionsFor.authorId)}
+          onMute={() => actionsFor && toggleMute(actionsFor.authorId)}
+          onReport={() => actionsFor && ui.openReport({ subjectId: actionsFor.authorId, messageId: actionsFor.id, channelId: p.channelId })}
+        />
+        <SearchSheet
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          channelId={p.channelId}
+          hidden={(id) => blocked.has(id) || muted.has(id)}
+          profiles={profiles}
+          saved={saved.filter((s) => s.channelId === p.channelId)}
+          onJump={(id) => void goTo(id)}
+        />
+      </Suspense>
       {p.menu && (
         <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Mehr" size="sm">
           <ul className="menu">
@@ -401,7 +433,7 @@ export function ChatView(p: Props) {
           </ul>
         </Sheet>
       )}
-      {p.kind === 'room' && <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} filter={filter} onChange={setFilter} interests={interests} recentAuthors={recentAuthors} />}
+      <Suspense fallback={null}>{p.kind === 'room' && <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} filter={filter} onChange={setFilter} interests={interests} recentAuthors={recentAuthors} />}</Suspense>
     </div>
   );
 }

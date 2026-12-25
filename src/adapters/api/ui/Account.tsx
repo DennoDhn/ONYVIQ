@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, Download, KeyRound, LogOut, MonitorSmartphone, ShieldCheck, Trash2 } from 'lucide-react';
+import { BellRing, Download, Fingerprint, KeyRound, LogOut, MonitorSmartphone, ShieldCheck, Trash2 } from 'lucide-react';
 import { PASSWORD_MIN } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';
 import { BUILD } from '../../../app/build';
@@ -8,9 +8,12 @@ import { Sheet } from '../../../design/components/Sheet';
 import { attempt, signOut } from '../actions';
 import { api, messageOf } from '../client';
 import { refresh, signedOut } from '../live';
+import { RANK_META } from '../../../domain/reputation';
+import type { Rank } from '../../../domain/types';
+import { addPasskey, passkeysSupported } from '../passkey';
 import { currentPush, disablePush, enablePush, pushSupported } from '../push';
 import { useAccount } from '../state';
-import { Field, Problem, dateTime, useSubmit } from './form';
+import { Field, PasswordField, Problem, dateTime, useSubmit } from './form';
 import { LegalLinks, SanctionCard } from './parts';
 
 interface SessionRow {
@@ -21,7 +24,7 @@ interface SessionRow {
   current: boolean;
 }
 
-type Panel = 'password' | 'mfa' | 'sessions' | 'delete' | null;
+type Panel = 'password' | 'passkeys' | 'mfa' | 'sessions' | 'delete' | null;
 
 export function AccountSection() {
   const a = useAccount((s) => s.account);
@@ -49,6 +52,9 @@ export function AccountSection() {
         <Button icon={<KeyRound size={16} />} onClick={() => setPanel('password')}>
           Passwort ändern
         </Button>
+        <Button icon={<Fingerprint size={16} />} onClick={() => setPanel('passkeys')}>
+          Passkeys
+        </Button>
         <Button icon={<ShieldCheck size={16} />} onClick={() => setPanel('mfa')}>
           Zweiter Faktor: {a.mfa ? 'an' : 'aus'}
         </Button>
@@ -75,6 +81,7 @@ export function AccountSection() {
         Version {BUILD.version} · {BUILD.commit}
       </p>
       {panel === 'password' && <PasswordSheet onClose={close} />}
+      {panel === 'passkeys' && <PasskeySheet onClose={close} />}
       {panel === 'mfa' && <MfaSheet onClose={close} enabled={a.mfa} />}
       {panel === 'sessions' && <SessionsSheet onClose={close} />}
       {panel === 'delete' && <DeleteSheet onClose={close} />}
@@ -97,14 +104,140 @@ function PasswordSheet({ onClose }: { onClose: () => void }) {
           onClose();
         }}
       >
-        <Field label="Aktuelles Passwort" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-        <Field label="Neues Passwort" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={failure?.fields.password} hint={`Mindestens ${PASSWORD_MIN} Zeichen.`} />
+        <PasswordField label="Aktuelles Passwort" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        <PasswordField label="Neues Passwort" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={failure?.fields.password} hint={`Mindestens ${PASSWORD_MIN} Zeichen.`} />
         <Problem failure={failure} />
         <Button variant="primary" block type="submit" disabled={busy || !current || password.length < PASSWORD_MIN}>
           Speichern
         </Button>
       </form>
     </Sheet>
+  );
+}
+
+interface PasskeyRow {
+  id: string;
+  label: string;
+  synced: boolean;
+  createdAt: number;
+  usedAt?: number;
+}
+
+const DEVICE = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android-Gerät' : /Mac/.test(navigator.userAgent) ? 'Mac' : /Windows/.test(navigator.userAgent) ? 'Windows-Gerät' : 'Mein Gerät';
+
+/** Sign in with fingerprint, face or PIN. Every change needs the password, which also stays the way back. */
+function PasskeySheet({ onClose }: { onClose: () => void }) {
+  const [list, setList] = useState<PasskeyRow[] | null>(null);
+  const [step, setStep] = useState<{ remove?: PasskeyRow } | null>(null);
+  const [password, setPassword] = useState('');
+  const [label, setLabel] = useState(DEVICE);
+  const { busy, failure, setFailure, run } = useSubmit();
+  const load = useCallback(() => void attempt(() => api<PasskeyRow[]>('GET', '/passkeys')).then((r) => setList(r ?? [])), []);
+  useEffect(load, [load]);
+  const begin = (s: typeof step) => (setPassword(''), setFailure(null), setStep(s));
+  if (step) {
+    const { remove } = step;
+    return (
+      <Sheet open onClose={() => begin(null)} kind="dialog" size="sm" title={remove ? 'Passkey entfernen' : 'Passkey einrichten'} subtitle={remove ? `„${remove.label}“ kann sich danach nicht mehr anmelden. Seine Sitzungen enden sofort.` : 'Danach fragt dein Gerät nach Fingerabdruck, Gesicht oder PIN.'} initialFocus="input">
+        <form
+          className="reg-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!(await run(() => (remove ? api('POST', `/passkeys/${remove.id}/remove`, { password }) : addPasskey(password, label.trim()))))) return;
+            toast(remove ? 'Passkey entfernt' : 'Passkey eingerichtet', 'positive');
+            begin(null);
+            load();
+          }}
+        >
+          {!remove && <Field label="Name des Geräts" value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} />}
+          <PasswordField label="Passwort" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Problem failure={failure} />
+          <Button variant={remove ? 'danger' : 'primary'} block type="submit" disabled={busy || !password || !label.trim()}>
+            {remove ? 'Entfernen' : 'Weiter'}
+          </Button>
+        </form>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet open onClose={onClose} title="Passkeys" subtitle="Anmelden ohne Passwort, mit Fingerabdruck, Gesicht oder PIN deines Geräts. Ein Passkey zählt auch als zweiter Faktor.">
+      {!list ? (
+        <p className="hint">Wird geladen …</p>
+      ) : list.length ? (
+        <ul className="blocklist">
+          {list.map((k) => (
+            <li key={k.id}>
+              <span className="truncate">
+                {k.label}
+                <small className="hint"> · {k.usedAt ? `zuletzt ${dateTime(k.usedAt)}` : `seit ${dateTime(k.createdAt)}`}</small>
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => begin({ remove: k })}>
+                Entfernen
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="hint">Noch kein Passkey eingerichtet.</p>
+      )}
+      {passkeysSupported() ? (
+        <Button variant="primary" block icon={<Fingerprint size={16} />} disabled={!list} onClick={() => begin({})}>
+          Passkey einrichten
+        </Button>
+      ) : (
+        <p className="hint">Dieser Browser kann keine Passkeys einrichten.</p>
+      )}
+      <p className="hint">Gerät verloren? Melde dich mit deinem Passwort an und entferne den Passkey hier. Dein Fingerabdruck oder Gesicht verlässt dein Gerät nie.</p>
+    </Sheet>
+  );
+}
+
+interface Basis {
+  score: number;
+  next: { rank: Rank; at: number } | null;
+  people: number;
+  reviewed: number;
+  hosted: number;
+  sanctions: number;
+  months: number;
+}
+
+/** What the own rank rests on. Only visible to the person. */
+export function RankBasis() {
+  const [b, setB] = useState<Basis | null>(null);
+  useEffect(() => void api<Basis>('GET', '/recognition').then(setB, () => {}), []);
+  if (!b) return null;
+  return (
+    <div className="setting-block">
+      <span className="field-label">Worauf dein Rank beruht</span>
+      <dl className="facts">
+        <div>
+          <dt>Dank von</dt>
+          <dd className="num">{b.people === 1 ? '1 Person' : `${b.people} Personen`}</dd>
+        </div>
+        <div>
+          <dt>Geprüfte Beiträge</dt>
+          <dd className="num">{b.reviewed}</dd>
+        </div>
+        <div>
+          <dt>Veranstaltungen als Host</dt>
+          <dd className="num">{b.hosted}</dd>
+        </div>
+        <div>
+          <dt>Monate dabei</dt>
+          <dd className="num">{b.months}</dd>
+        </div>
+      </dl>
+      {b.next && (
+        <>
+          <progress className="meter" value={Math.min(b.score, b.next.at)} max={b.next.at} aria-label={`Fortschritt bis ${RANK_META[b.next.rank].label}`} />
+          <p className="hint num">
+            {b.score} von {b.next.at} Punkten bis {RANK_META[b.next.rank].label}. Dank erhältst du über „Hilfreich“ und „Respekt“ an deinen Nachrichten. Pro Person zählt er begrenzt, und die Zahl deiner Nachrichten zählt nie.
+          </p>
+        </>
+      )}
+      {b.sanctions > 0 && <p className="hint">Maßnahmen des letzten Jahres verringern die Punkte.</p>}
+    </div>
   );
 }
 
@@ -151,7 +284,7 @@ function MfaSheet({ onClose, enabled }: { onClose: () => void; enabled: boolean 
         }}
       >
         {!setup ? (
-          <Field label="Passwort" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordField label="Passwort" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         ) : (
           <>
             <p>
@@ -218,7 +351,7 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
           toast('Dein Konto ist zur Löschung vorgemerkt.');
         }}
       >
-        <Field label="Passwort zur Bestätigung" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Passwort zur Bestätigung" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         <Problem failure={failure} />
         <Button variant="danger" block type="submit" disabled={busy || !password}>
           Konto löschen

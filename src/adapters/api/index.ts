@@ -1,6 +1,7 @@
 import type { Id } from '../../domain/types';
 import { sanitizePrefs } from '../../domain/prefs';
 import { deviceFx, isDirect, useApp } from '../../state/core';
+import { watchFaults } from './faults';
 import { boot, loadDevicePrefs, sendTypingState, watchDevice } from './live';
 
 /** Live adapter: talks to the ONYVIQ server. Same names as `adapters/demo`. */
@@ -9,6 +10,7 @@ export { loadOlder, openChannel } from './live';
 
 export function init() {
   useApp.setState((s) => ({ prefs: sanitizePrefs(loadDevicePrefs(), { ...s.prefs, fx: deviceFx() }) }));
+  watchFaults();
   watchDevice();
   void boot();
 }

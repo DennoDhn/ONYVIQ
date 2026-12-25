@@ -6,6 +6,7 @@ import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, Chip, EmptyState, Toggle } from '../../design/components/primitives';
 import { TEXT } from '#adapter/ui';
 import { searchMessages } from '../../state/store';
+import { EMPTY_FILTER, filterCount, type ChatFilter } from './filter';
 import { INTEREST_LABEL } from '../identity/labels';
 
 /* ----------------------------------------------------------- message actions */
@@ -319,13 +320,6 @@ export function SearchSheet({
 
 /* --------------------------------------------------------------- filter */
 
-export interface ChatFilter {
-  interests: Interest[];
-  personal: boolean;
-  people: Id[];
-}
-export const EMPTY_FILTER: ChatFilter = { interests: [], personal: false, people: [] };
-export const filterCount = (f: ChatFilter) => f.interests.length + (f.personal ? 1 : 0) + f.people.length;
 
 export function FilterSheet({
   open,

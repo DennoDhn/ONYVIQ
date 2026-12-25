@@ -10,6 +10,8 @@ interface UiState {
   link: string | null;
   installHelp: boolean;
   composerFocused: boolean;
+  /** A message to show as soon as its chat is open. */
+  jump: { channelId: Id; messageId: Id } | null;
 }
 
 export const useUi = create<UiState>(() => ({
@@ -20,6 +22,7 @@ export const useUi = create<UiState>(() => ({
   link: null,
   installHelp: false,
   composerFocused: false,
+  jump: null,
 }));
 
 export const ui = {
@@ -31,5 +34,6 @@ export const ui = {
   setRules: (rules: boolean) => useUi.setState({ rules }),
   openLink: (link: string | null) => useUi.setState({ link }),
   setInstallHelp: (installHelp: boolean) => useUi.setState({ installHelp }),
+  jumpTo: (jump: UiState['jump']) => useUi.setState({ jump }),
   setComposerFocused: (composerFocused: boolean) => useUi.setState({ composerFocused }),
 };

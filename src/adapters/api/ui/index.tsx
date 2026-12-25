@@ -1,9 +1,9 @@
-import { lazy, useEffect, useRef, type ReactNode } from 'react';
-import { ImagePlus } from 'lucide-react';
+import { Suspense, lazy, useEffect, useRef, type ComponentType, type ReactNode } from 'react';
+import { Bell, ImagePlus } from 'lucide-react';
 import type { Id, MessageImage, PublicProfile } from '../../../domain/types';
 import { useApp } from '../../../state/core';
 import { navigate } from '../../../app/router';
-import { Button } from '../../../design/components/primitives';
+import { Button, IconButton } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
 import { uploadImage } from '../actions';
 import { useAccount } from '../state';
@@ -16,6 +16,32 @@ export const Entry = lazy(() => import('./Entry').then((m) => ({ default: m.Entr
 export const AccountSection = lazy(() => account().then((m) => ({ default: m.AccountSection })));
 export const NotifyExtra = lazy(() => account().then((m) => ({ default: m.NotifyExtra })));
 export const RoomAdmin = lazy(() => import('./council').then((m) => ({ default: m.RoomAdmin })));
+
+export const RankBasis = lazy(() => account().then((m) => ({ default: m.RankBasis })));
+export const Games = lazy(() => import('./Games').then((m) => ({ default: m.Games })));
+const WelcomeSheet = lazy(() => import('./Welcome').then((m) => ({ default: m.WelcomeSheet })));
+/** Screens that exist only with a server. */
+export const SCREENS: Record<string, ComponentType<{ detail?: string }>> = {
+  notices: lazy(() => import('./Notices').then((m) => ({ default: m.NoticesScreen }))),
+  signal: lazy(() => import('./Signal').then((m) => ({ default: m.SignalScreen }))),
+};
+
+/** How to the notices: a bell with the number of new ones. */
+export function NoticeBell({ rail, active }: { rail?: boolean; active?: boolean }) {
+  const n = useApp((s) => s.notices);
+  const label = n ? `Mitteilungen, ${n} neu` : 'Mitteilungen';
+  const go = () => navigate('/notices');
+  if (!rail) return <IconButton className="bell" label={label} icon={<Bell size={21} strokeWidth={1.6} />} badge={n} onClick={go} />;
+  return (
+    <li>
+      <button className={`rail__item ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} aria-label={label} onClick={go}>
+        <Bell size={19} aria-hidden="true" />
+        <span>Mitteilungen</span>
+        {n > 0 && <span className="rail__badge num">{n > 99 ? '99+' : n}</span>}
+      </button>
+    </li>
+  );
+}
 
 export const TEXT = {
   lead: undefined as string | undefined,
@@ -60,7 +86,13 @@ export function TopBar() {
 /** New decisions about the own account are shown once, right away. */
 export function Extras() {
   const fresh = useAccount((s) => s.account?.sanctions.filter((x) => (x.kind === 'warn' || x.kind === 'removal') && !x.appeal)[0]);
-  if (!fresh) return null;
+  const welcome = useAccount((s) => s.account?.welcome);
+  if (!fresh)
+    return welcome ? (
+      <Suspense fallback={null}>
+        <WelcomeSheet />
+      </Suspense>
+    ) : null;
   return (
     <Sheet open onClose={() => {}} kind="dialog" size="sm" title="Nachricht vom Team" initialFocus="button">
       <SanctionCard s={fresh} />

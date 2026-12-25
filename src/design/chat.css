@@ -223,7 +223,9 @@
 }
 .mlist__empty {
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s-3);
   height: 100%;
   padding: 24px;
   text-align: center;

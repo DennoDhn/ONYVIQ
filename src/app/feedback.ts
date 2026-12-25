@@ -35,11 +35,11 @@ const NOTE = { mention: 'Jemand hat dich erwähnt', private: 'Neue private Nachr
 const PATH = { mention: '/global', private: '/private', request: '/private' };
 
 let last = 0;
-export function feedback(kind: FeedbackKind) {
+export function feedback(kind: FeedbackKind, path = PATH[kind]) {
   const { prefs } = useApp.getState();
   if (!prefs[PREF[kind]] || (prefs.quietHours && isQuiet(new Date()))) return;
   // A short note only where the person cannot see the message anyway.
-  if (!document.hidden && !location.hash.startsWith(`#${PATH[kind]}`)) toast(NOTE[kind], 'neutral', { label: 'Ansehen', run: () => navigate(PATH[kind]) });
+  if (!document.hidden && !location.hash.startsWith(`#${path}`)) toast(NOTE[kind], 'neutral', { label: 'Ansehen', run: () => navigate(path) });
   if (Date.now() - last < 1500) return;
   last = Date.now();
   if (prefs.sound && !document.hidden) chime();

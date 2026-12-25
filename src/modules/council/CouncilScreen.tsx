@@ -262,10 +262,16 @@ function Audit() {
   const [outcome, setOutcome] = useState<'all' | AuditEvent['outcome']>('all');
   const [q, setQ] = useState('');
   const [more, setMore] = useState(false);
-  useEffect(() => void loadAudit().then((r) => setMore(r.more)), []);
+  const [searched, setSearched] = useState(false);
+  const filter = { q: q.trim() || undefined, outcome: outcome === 'all' ? undefined : outcome };
+  useEffect(() => {
+    const t = setTimeout(() => void loadAudit(filter).then((r) => (setMore(r.more), setSearched(r.searched))), 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, outcome]);
   const list = useMemo(
-    () => events.filter((e) => (outcome === 'all' || e.outcome === outcome) && (!q || `${e.action} ${e.objectId} ${profiles[e.actorId]?.nick ?? e.actorId}`.toLowerCase().includes(q.toLowerCase()))),
-    [events, outcome, q, profiles],
+    () => events.filter((e) => searched || (outcome === 'all' || e.outcome === outcome) && (!q || `${e.action} ${e.objectId} ${profiles[e.actorId]?.nick ?? e.actorId}`.toLowerCase().includes(q.toLowerCase()))),
+    [events, outcome, q, profiles, searched],
   );
   if (!canRead) {
     return (
@@ -346,7 +352,7 @@ function Audit() {
         </table>
       </TableWrap>
       {more && (
-        <Button variant="ghost" onClick={() => void loadAudit(true).then((r) => setMore(r.more))}>
+        <Button variant="ghost" onClick={() => void loadAudit({ ...filter, more: true }).then((r) => setMore(r.more))}>
           Ältere Einträge
         </Button>
       )}

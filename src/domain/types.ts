@@ -152,6 +152,8 @@ export interface Room {
   /** Visual identity, a hue in degrees for the room's emblem. */
   hue: number;
   glyph: string;
+  /** Order in the list, set by the administration. */
+  position?: number;
   hostId?: Id;
   moderatorIds: Id[];
   rules: string[];

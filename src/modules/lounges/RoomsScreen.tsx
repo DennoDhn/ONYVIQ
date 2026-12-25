@@ -3,7 +3,7 @@ import { Info, Lightbulb, Lock, LogOut, MoreHorizontal, Settings2, Star } from '
 import type { Room } from '../../domain/types';
 import { permit, proposeRoom, setMembership, slowModeFor, toggleFavoriteRoom, useApp, useRoom, writeBlock } from '../../state/store';
 import { navigate } from '../../app/router';
-import { RoomAdmin } from '#adapter/ui';
+import { NoticeBell, RoomAdmin } from '#adapter/ui';
 import { Sheet } from '../../design/components/Sheet';
 import { Button, EmptyState, IconButton } from '../../design/components/primitives';
 import { ChatView } from '../global/ChatView';
@@ -53,6 +53,7 @@ function RoomList({ activeId }: { activeId?: string }) {
         top={
           <>
             <h1 className="page-head__title ec-page__title">Räume</h1>
+            {NoticeBell && <NoticeBell />}
             <IconButton label="Raum vorschlagen" icon={<Lightbulb size={21} strokeWidth={1.6} />} onClick={() => setProposeOpen(true)} />
           </>
         }

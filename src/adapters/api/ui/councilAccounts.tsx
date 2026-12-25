@@ -1,0 +1,303 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import type { Id, Role, TitleId } from '../../../domain/types';
+import { REPORT_CATEGORIES } from '../../../domain/types';
+import { TITLE_META } from '../../../domain/reputation';
+import { ACTION_LABEL, GLOBAL_ROOM_ID, permit, roleLabel, toast, useApp } from '../../../state/core';
+import { Avatar, Button, EmptyState, Segmented } from '../../../design/components/primitives';
+import { Sheet } from '../../../design/components/Sheet';
+import { council, roomName, type AccountFilter, type AccountHistory, type CouncilAccount } from '../actions';
+import { Nick, ReasonSheet } from './councilParts';
+import { dateTime } from './form';
+import { SANCTION_LABEL } from './parts';
+
+const TEAM_ROLES: Role[] = ['supporter', 'host', 'eventmanager', 'communitymanager', 'reporter', 'factchecker', 'editor', 'moderator', 'senior-moderator', 'administrator'];
+const STATUS: Record<string, string> = { active: 'Aktiv', deletion_pending: 'Löschung vorgemerkt' };
+const FILTERS: { value: AccountFilter; label: string }[] = [
+  { value: 'all', label: 'Alle' },
+  { value: 'new', label: 'Neu' },
+  { value: 'sanctioned', label: 'Mit Maßnahme' },
+  { value: 'team', label: 'Team' },
+];
+
+export function Accounts() {
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<AccountFilter>('all');
+  const [list, setList] = useState<CouncilAccount[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState<Id | null>(null);
+  const load = useCallback(
+    async (offset = 0) => {
+      const r = await council.accounts(q.trim(), filter, offset);
+      setFailed(!r);
+      if (!r) return;
+      setList((old) => (offset ? [...(old ?? []), ...r.accounts] : r.accounts));
+      setMore(r.more);
+    },
+    [q, filter],
+  );
+  useEffect(() => {
+    const t = setTimeout(() => void load(), 250);
+    return () => clearTimeout(t);
+  }, [load]);
+  const profiles = useApp((s) => s.profiles);
+  const current = list?.find((a) => a.id === open);
+  return (
+    <>
+      <div className="toolbar">
+        <input className="input input--sm" type="search" value={q} placeholder="Nickname" aria-label="Konten durchsuchen" onChange={(e) => setQ(e.target.value)} />
+        <Segmented size="sm" label="Auswahl" value={filter} onChange={setFilter} options={FILTERS} />
+      </div>
+      {failed ? (
+        <EmptyState title="Nicht geladen" action={<Button onClick={() => void load()}>Erneut versuchen</Button>}>
+          Die Konten konnten nicht geladen werden.
+        </EmptyState>
+      ) : !list ? (
+        <p className="hint" role="status">
+          Wird geladen …
+        </p>
+      ) : (
+        !list.length && <EmptyState title="Kein Konto gefunden">{q ? 'Suche nach einem Teil des Nicknames.' : 'In dieser Auswahl gibt es keine Konten.'}</EmptyState>
+      )}
+      <ul className="case-list">
+        {list?.map((a) => (
+          <li key={a.id}>
+            <button className="case-row" onClick={() => setOpen(a.id)}>
+              <Avatar profile={profiles[a.id]} size={32} plain />
+              <span className="case-row__main">
+                <span className="case-row__title">{profiles[a.id]?.nick}</span>
+                <span className="case-row__excerpt truncate">{a.grants.map((g) => roleLabel(g.role) + (g.scopeId ? ` (${roomName(g.scopeId)})` : '')).join(', ') || `Mitglied seit ${dateTime(a.createdAt)}`}</span>
+              </span>
+              <span className="status">{a.sanctions[0] ? SANCTION_LABEL[a.sanctions[0].kind] : (STATUS[a.status] ?? a.status)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {more && list && (
+        <Button variant="ghost" onClick={() => void load(list.length)}>
+          Weitere anzeigen
+        </Button>
+      )}
+      {current && <AccountSheet a={current} onClose={() => setOpen(null)} reload={() => load()} />}
+    </>
+  );
+}
+
+type Step = { title: string; action: string; danger?: boolean; run: (reason: string) => Promise<boolean>; form?: 'hours' | 'title'; hint?: ReactNode };
+
+function AccountSheet({ a, onClose, reload }: { a: CouncilAccount; onClose: () => void; reload: () => Promise<void> }) {
+  const me = useApp((s) => s.me?.id);
+  const rooms = useApp((s) => s.rooms);
+  const [step, setStep] = useState<Step | null>(null);
+  const [role, setRole] = useState<Role>('host');
+  const [room, setRoom] = useState('');
+  const [hours, setHours] = useState(24);
+  const [title, setTitle] = useState<TitleId | ''>('');
+  const [link, setLink] = useState<string | null>(null);
+  const [history, setHistory] = useState<AccountHistory | null>(null);
+  const self = a.id === me;
+  const loadHistory = useCallback(async () => {
+    if (!self) setHistory((await council.history(a.id)) ?? null);
+  }, [a.id, self]);
+  useEffect(() => void loadHistory(), [loadHistory]);
+  const mayRoles = permit('role.assign').allowed && !self;
+  const mayManage = permit('user.manage').allowed && !self;
+  const maySuspend = permit('user.suspend').allowed;
+  const done = (p: Promise<boolean>) => p.then(async (ok) => (ok && (toast('Gespeichert', 'positive'), await Promise.all([reload(), loadHistory()])), ok));
+  const past = history?.sanctions.filter((s) => !a.sanctions.some((x) => x.id === s.id)) ?? [];
+  return (
+    <Sheet open onClose={onClose} title={<Nick id={a.id} />} subtitle={`${STATUS[a.status] ?? a.status} · seit ${dateTime(a.createdAt)}${a.mfa === undefined ? '' : ` · zweiter Faktor ${a.mfa ? 'an' : 'aus'}`}`} size="lg">
+      <h3 className="field-label">Maßnahmen</h3>
+      {a.sanctions.length === 0 && <p className="hint">Keine aktive Maßnahme.</p>}
+      <ul className="blocklist">
+        {a.sanctions.map((s) => (
+          <li key={s.id}>
+            <span>
+              <strong>{SANCTION_LABEL[s.kind]}</strong> · {s.reason}
+              <small className="hint"> {s.expiresAt ? `bis ${dateTime(s.expiresAt)}` : 'ohne festes Ende'}</small>
+            </span>
+            {!self && permit(s.kind === 'suspend' ? 'user.suspend' : 'user.timeout').allowed && (
+              <Button size="sm" variant="ghost" onClick={() => setStep({ title: 'Maßnahme aufheben', action: 'Aufheben', run: (r) => done(council.revokeSanction(s.id, r)) })}>
+                Aufheben
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!self && (
+        <div className="row-wrap">
+          {permit('user.warn').allowed && <Button onClick={() => setStep({ title: 'Verwarnen', action: 'Verwarnen', run: (r) => done(council.sanction(a.id, 'warn', r)) })}>Verwarnen</Button>}
+          {permit('user.timeout').allowed && <Button onClick={() => setStep({ title: 'Schreibpause', action: 'Schreibpause verhängen', form: 'hours', run: () => Promise.resolve(false) })}>Schreibpause</Button>}
+          {maySuspend && (
+            <>
+              <Button onClick={() => setStep({ title: 'Konto einschränken', action: 'Einschränken', hint: 'Die Person kann lesen, aber nicht mehr schreiben.', run: (r) => done(council.sanction(a.id, 'restrict', r)) })}>Einschränken</Button>
+              <Button variant="danger" onClick={() => setStep({ title: 'Konto sperren', action: 'Sperren', danger: true, hint: 'Beendet sofort alle Sitzungen. Die Person kann einmal Widerspruch einlegen.', run: (r) => done(council.sanction(a.id, 'suspend', r)) })}>
+                Sperren
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {history && (past.length > 0 || history.cases.length > 0) && (
+        <>
+          <h3 className="field-label">Verlauf</h3>
+          <ol className="timeline">
+            {[
+              ...past.map((s) => ({ at: s.createdAt, text: `${SANCTION_LABEL[s.kind]}: ${s.reason}${s.revokedAt ? ' (aufgehoben)' : ' (abgelaufen)'}` })),
+              ...history.cases.map((c) => ({ at: c.createdAt, text: `Meldung Nr. ${c.number}: ${REPORT_CATEGORIES.find((x) => x.id === c.category)?.label ?? c.category}, ${c.status === 'resolved' ? (c.action ? ACTION_LABEL[c.action] : 'abgeschlossen') : 'offen'}` })),
+            ]
+              .sort((x, y) => y.at - x.at)
+              .map((x, i) => (
+                <li key={i}>
+                  <span className="num">{dateTime(x.at)}</span> {x.text}
+                </li>
+              ))}
+          </ol>
+        </>
+      )}
+      {mayManage && (
+        <>
+          <h3 className="field-label">Hilfe beim Zugang</h3>
+          <p className="hint">Prüfe zuerst auf einem anderen Weg, dass wirklich diese Person fragt. Sie wird über beides benachrichtigt.</p>
+          <div className="row-wrap">
+            <Button
+              onClick={() =>
+                setStep({
+                  title: 'Link für neues Passwort',
+                  action: 'Link erstellen',
+                  hint: 'Der Link gilt eine Stunde und einmal. Ein zweiter Faktor bleibt bestehen.',
+                  run: async (r) => {
+                    const x = await council.passwordLink(a.id, r);
+                    if (x?.url) setLink(x.url);
+                    else if (x) toast('Der Link wurde per E-Mail gesendet', 'positive');
+                    return !!x;
+                  },
+                })
+              }
+            >
+              Neues Passwort
+            </Button>
+            <Button onClick={() => setStep({ title: 'Zweiten Faktor zurücksetzen', action: 'Zurücksetzen', danger: true, hint: 'Entfernt Authenticator-App, Wiederherstellungscodes und Passkeys und meldet alle Geräte ab.', run: (r) => done(council.resetSecondFactor(a.id, r)) })}>Zweiten Faktor zurücksetzen</Button>
+          </div>
+          {link && (
+            <p className="banner banner--accent" role="status">
+              <span>Link erstellt. Er wird nur jetzt angeboten: Gib ihn direkt an die Person weiter.</span>
+              <button className="text-link" onClick={() => void navigator.clipboard?.writeText(link).then(() => toast('Link kopiert', 'positive'))}>
+                Kopieren
+              </button>
+            </p>
+          )}
+          <h3 className="field-label">Anerkennung</h3>
+          <p className="hint">Ein geprüfter Beitrag zählt für den Rank, ein Titel ist reine Zierde. Beides verleiht keine Rechte.</p>
+          <div className="row-wrap">
+            <Button onClick={() => setStep({ title: 'Beitrag würdigen', action: 'Danken', hint: 'Die Person sieht deine Begründung.', run: (r) => done(council.recognise(a.id, undefined, r)) })}>Beitrag würdigen</Button>
+            <Button onClick={() => (setTitle(''), setStep({ title: 'Titel vergeben', action: 'Vergeben', form: 'title', run: () => Promise.resolve(false) }))}>Titel vergeben</Button>
+          </div>
+        </>
+      )}
+      <h3 className="field-label">Rollen</h3>
+      {!a.grants.length && <p className="hint">Keine Teamrolle.</p>}
+      <ul className="blocklist">
+        {a.grants.map((g) => (
+          <li key={g.id}>
+            <span>
+              {roleLabel(g.role)}
+              {g.scopeId && ` · ${roomName(g.scopeId)}`}
+            </span>
+            {mayRoles && (
+              <Button size="sm" variant="ghost" onClick={() => setStep({ title: 'Rolle entziehen', action: 'Entziehen', run: (r) => done(council.revokeRole(g.id, r)) })}>
+                Entziehen
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {mayRoles && (
+        <>
+          <p className="hint">Rollenprüfung: {a.roleChecked ? 'bestanden' : 'offen'}. Teamrechte wirken erst nach Prüfung und mit zweitem Faktor oder Passkey.</p>
+          <div className="row-wrap">
+            <Button variant="ghost" onClick={() => setStep({ title: a.roleChecked ? 'Rollenprüfung zurücknehmen' : 'Rollenprüfung bestätigen', action: 'Speichern', run: (r) => done(council.roleCheck(a.id, !a.roleChecked, r)) })}>
+              {a.roleChecked ? 'Prüfung zurücknehmen' : 'Prüfung bestätigen'}
+            </Button>
+          </div>
+          {a.roleChecked && (
+            <div className="row-wrap">
+              <select className="input input--sm" aria-label="Rolle" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                {TEAM_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {roleLabel(r)}
+                  </option>
+                ))}
+              </select>
+              {role === 'host' && (
+                <select className="input input--sm" aria-label="Raum" value={room} onChange={(e) => setRoom(e.target.value)}>
+                  <option value="">Raum wählen</option>
+                  {rooms
+                    .filter((r) => r.id !== GLOBAL_ROOM_ID)
+                    .map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                </select>
+              )}
+              <Button disabled={role === 'host' && !room} onClick={() => setStep({ title: `Rolle vergeben: ${roleLabel(role)}`, action: 'Vergeben', run: (r) => done(council.grant(a.id, role, role === 'host' ? room : undefined, r)) })}>
+                Rolle vergeben
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {step && (
+        <ReasonSheet
+          title={step.title}
+          action={step.action}
+          danger={step.danger}
+          onSubmit={(r) => {
+            if (step.form === 'hours') return done(council.sanction(a.id, 'timeout', r, hours));
+            if (step.form === 'title') return title ? done(council.recognise(a.id, title, r)) : (toast('Bitte wähle einen Titel.'), Promise.resolve(false));
+            return step.run(r);
+          }}
+          onClose={() => setStep(null)}
+        >
+          {step.hint && <p className="hint">{step.hint}</p>}
+          {step.form === 'hours' && <Hours value={hours} onChange={setHours} />}
+          {step.form === 'title' && (
+            <label className="field">
+              <span className="field-label">Titel</span>
+              <select className="input" value={title} onChange={(e) => setTitle(e.target.value as TitleId)}>
+                <option value="">Bitte wählen</option>
+                {(Object.keys(TITLE_META) as TitleId[])
+                  .filter((x) => !TITLE_META[x].restricted && !history?.titles.includes(x))
+                  .map((x) => (
+                    <option key={x} value={x}>
+                      {TITLE_META[x].label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+        </ReasonSheet>
+      )}
+    </Sheet>
+  );
+}
+
+const Hours = ({ value, onChange }: { value: number; onChange: (h: number) => void }) => (
+  <label className="field">
+    <span className="field-label">Dauer</span>
+    <select className="input" value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      {[
+        [1, '1 Stunde'],
+        [24, '24 Stunden'],
+        [72, '3 Tage'],
+        [168, '7 Tage'],
+        [720, '30 Tage'],
+      ].map(([h, l]) => (
+        <option key={h} value={h}>
+          {l}
+        </option>
+      ))}
+    </select>
+  </label>
+);

@@ -1,4 +1,4 @@
-import type { AuditEvent, Conversation, Id, Message, MessageImage, ModerationActionKind, ModerationCase, PublicProfile, ReactionKind, ReportCategory, Role, SanctionKind, Sanction, UserPreferences } from '../../domain/types';
+import type { AuditEvent, CommunityEvent, Conversation, Id, Message, MessageImage, ModerationActionKind, ModerationCase, PublicProfile, ReactionKind, ReportCategory, Role, SanctionKind, Sanction, TitleId, UserPreferences } from '../../domain/types';
 import { excerpt, normalizeInput, validateNick } from '../../domain/text';
 import { uid } from '../../domain/random';
 import { ACTION_LABEL, checkOutgoing, dropMessage, noteSent, resolveMentions, roomById, toast, updateMessage, upsertProfiles, useApp, type MePatch, type SendOptions } from '../../state/core';
@@ -232,6 +232,9 @@ export interface RoomPatch {
   announcement?: string;
   slowModeSeconds?: number;
   status?: 'active' | 'closed' | 'archived';
+  category?: 'lounge' | 'topic';
+  position?: number;
+  maxLength?: number;
 }
 export const updateRoom = (roomId: Id, patch: RoomPatch, reason?: string) => ok(() => api('PATCH', `/rooms/${encodeURIComponent(roomId)}`, { ...patch, reason }));
 
@@ -239,8 +242,12 @@ export async function setRoomSlowMode(roomId: Id, seconds: number, reason = 'Akt
   if (await updateRoom(roomId, { slowModeSeconds: seconds }, reason)) toast(seconds ? `Slow Mode: ${seconds} s` : 'Slow Mode aus', 'positive');
 }
 
-/** There are no community events on the server yet; the interface hides them when the list is empty. */
-export async function toggleReminder(_eventId: Id) {}
+export async function toggleReminder(eventId: Id) {
+  const on = !get().reminders.includes(eventId);
+  if (!(await ok(() => api('PUT', `/events/${eventId}/reminder`, { on })))) return;
+  set((s) => ({ reminders: on ? [...s.reminders, eventId] : s.reminders.filter((x) => x !== eventId) }));
+  toast(on ? 'Wir erinnern dich 15 Minuten vorher' : 'Erinnerung aus', on ? 'positive' : 'neutral');
+}
 
 /* ----------------------------------------------------------- conversations */
 
@@ -324,21 +331,29 @@ export async function resolveCase(id: Id, r: Resolution): Promise<boolean> {
   return done;
 }
 
-export async function loadAudit(more = false): Promise<{ more: boolean }> {
+export interface AuditFilter {
+  more?: boolean;
+  q?: string;
+  outcome?: AuditEvent['outcome'];
+}
+/** `searched`: the server has already filtered the whole log. */
+export async function loadAudit({ more, q, outcome }: AuditFilter = {}): Promise<{ more: boolean; searched: boolean }> {
   const last = get().audit.at(-1)?.id;
-  const r = await attempt(() => api<{ items: AuditEvent[]; more: boolean; people: PublicProfile[] }>('GET', `/council/audit${more && last ? `?before=${last}` : ''}`));
-  if (!r) return { more: false };
+  const query = new URLSearchParams({ ...(more && last ? { before: last } : {}), ...(q ? { q } : {}), ...(outcome ? { outcome } : {}) });
+  const r = await attempt(() => api<{ items: AuditEvent[]; more: boolean; people: PublicProfile[] }>('GET', `/council/audit?${query}`));
+  if (!r) return { more: false, searched: true };
   people(r.people);
   set((s) => ({ audit: more ? [...s.audit, ...r.items] : r.items }));
-  return { more: r.more };
+  return { more: r.more, searched: true };
 }
 
 export interface CouncilAccount {
   id: Id;
   status: string;
   createdAt: number;
-  roleChecked: boolean;
-  mfa: boolean;
+  /** Only for those who may suspend accounts. */
+  roleChecked?: boolean;
+  mfa?: boolean;
   grants: { id: Id; role: Role; scopeKind: string; scopeId: Id | null }[];
   sanctions: Sanction[];
 }
@@ -361,6 +376,31 @@ export interface Invite {
   expiresAt: number | null;
   createdAt: number;
 }
+export type AccountFilter = 'all' | 'team' | 'sanctioned' | 'new';
+export interface AccountHistory {
+  sanctions: { id: Id; kind: SanctionKind; reason: string; by?: Id; createdAt: number; expiresAt?: number; revokedAt?: number; appeal?: string }[];
+  cases: { number: number; category: ReportCategory; status: string; action?: ModerationActionKind; createdAt: number }[];
+  titles: TitleId[];
+}
+export type PlannedEvent = CommunityEvent & { status: 'submitted' | 'approved'; own: boolean };
+export interface ServerStatus {
+  version: string;
+  uptimeSeconds: number;
+  connections: number;
+  online: number;
+  rssMb: number;
+  loopP99Ms: number;
+  members: number;
+  openCases: number;
+  dbMb: number;
+  messages: number;
+  errors: number;
+  dropped: number;
+  registration: string;
+  modules: Record<string, boolean>;
+  course: { at: number; rssMb: number; connections: number; loopP99Ms: number; messages: number; errors: number }[];
+  faults: { id: string; source: 'app' | 'server'; message: string; place: string; version: string; count: number; lastAt: number }[];
+}
 export interface Proposal {
   id: Id;
   name: string;
@@ -375,7 +415,15 @@ async function withPeople<T extends { people: PublicProfile[] }>(path: string): 
   return r;
 }
 export const council = {
-  accounts: async (q: string) => (await withPeople<{ accounts: CouncilAccount[]; people: PublicProfile[] }>(`/council/accounts?q=${encodeURIComponent(q)}`))?.accounts,
+  accounts: (q: string, filter: AccountFilter, offset = 0) => withPeople<{ accounts: CouncilAccount[]; more: boolean; people: PublicProfile[] }>(`/council/accounts?q=${encodeURIComponent(q)}&filter=${filter}&offset=${offset}`),
+  history: (user: Id) => withPeople<AccountHistory & { people: PublicProfile[] }>(`/council/accounts/${user}/history`),
+  resetSecondFactor: (user: Id, reason: string) => ok(() => api('POST', `/council/accounts/${user}/reset-2fa`, { reason })),
+  passwordLink: (user: Id, reason: string) => attempt(() => api<{ url: string | null }>('POST', `/council/accounts/${user}/password-link`, { reason })),
+  recognise: (user: Id, title: TitleId | undefined, reason: string) => ok(() => api('POST', `/council/accounts/${user}/recognition`, { title, reason })),
+  events: () => attempt(() => api<{ events: PlannedEvent[]; approve: boolean }>('GET', '/council/events')),
+  submitEvent: (e: { title: string; description: string; roomId: Id; startsAt: number; hours: number }) => attempt(() => api<{ status: string }>('POST', '/council/events', e)),
+  decideEvent: (id: Id, approve: boolean, reason: string) => ok(() => api('POST', `/council/events/${id}`, { approve, reason })),
+  createRoom: (name: string, description: string, category: 'lounge' | 'topic') => ok(() => api('POST', '/rooms', { name, description, category })),
   sanction: (user: Id, action: 'warn' | 'timeout' | 'restrict' | 'suspend', reason: string, hours?: number) => ok(() => api('POST', `/council/accounts/${user}/sanctions`, { action, reason, hours })),
   revokeSanction: (id: Id, reason: string) => ok(() => api('POST', `/council/sanctions/${id}/revoke`, { reason })),
   roleCheck: (user: Id, on: boolean, reason: string) => ok(() => api('PUT', `/council/accounts/${user}/role-check`, { on, reason })),
@@ -388,7 +436,7 @@ export const council = {
   revokeInvite: (id: Id) => ok(() => api('DELETE', `/council/invites/${id}`)),
   proposals: async () => (await withPeople<{ proposals: Proposal[]; people: PublicProfile[] }>('/council/proposals'))?.proposals,
   decideProposal: (id: Id, approve: boolean, category: 'lounge' | 'topic', answer: string) => ok(() => api('POST', `/council/proposals/${id}`, { approve, category, answer })),
-  status: () => attempt(() => api<Record<string, number | string>>('GET', '/council/status')),
+  status: () => attempt(() => api<ServerStatus>('GET', '/council/status')),
 };
 
 export const roomName = (id: Id) => roomById(id)?.name ?? id;

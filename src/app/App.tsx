@@ -7,11 +7,11 @@ import { ui, useUi } from '../state/ui';
 import { Brand } from '../design/Logo';
 import { EclipseMaterial, EclipseNavEdge } from '../design/eclipse/Eclipse';
 import { installFx } from '../design/eclipse/fx';
-import { Avatar, Button, EmptyState } from '../design/components/primitives';
+import { Avatar, Button } from '../design/components/primitives';
 import { Sheet } from '../design/components/Sheet';
 import { Toasts } from '../design/components/Toasts';
 import { GlobalScreen } from '../modules/global/GlobalScreen';
-import { Entry, Extras, InstallNote, RailExtra, TopBar } from '#adapter/ui';
+import { Entry, Extras, InstallNote, NoticeBell, RailExtra, SCREENS, TopBar } from '#adapter/ui';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConnectionBar } from './ConnectionBar';
 
@@ -91,8 +91,9 @@ export function App() {
 
   useEffect(() => {
     if (linked) return;
-    if (phase === 'guest' && route.parts[0] !== 'welcome') navigate('/welcome');
-    else if (phase === 'in' && (route.parts.length === 0 || route.parts[0] === 'welcome')) navigate('/global');
+    const entry = route.parts[0] === 'welcome' || route.parts[0] === 'join';
+    if (phase === 'guest' && !entry) navigate('/welcome');
+    else if (phase === 'in' && (route.parts.length === 0 || entry)) navigate('/global');
   }, [phase, route.parts, linked]);
 
   if (phase === 'loading' && !linked) return <div className="welcome grain" aria-busy="true" />;
@@ -122,6 +123,9 @@ function Shell() {
   const signal = useApp((s) => s.features.signal);
   const NAV = signal ? NAV_ALL : NAV_WITHOUT_SIGNAL;
 
+  // Switched off, the module's address shows Global.
+  const Extra = section !== 'signal' || signal ? SCREENS[section] : undefined;
+
   let screen: React.ReactNode;
   switch (section) {
     case 'rooms':
@@ -136,23 +140,11 @@ function Shell() {
     case 'council':
       screen = <CouncilScreen tab={detail} />;
       break;
-    case 'signal':
-      // Prepared slot only: there is no feed yet. Switched off, the route shows Global.
-      screen = signal ? (
-        <div className="screen screen--page">
-          <div className="page">
-            <EmptyState title="ONYVIQ Signal">In Vorbereitung.</EmptyState>
-          </div>
-        </div>
-      ) : (
-        <GlobalScreen />
-      );
-      break;
     default:
-      screen = <GlobalScreen />;
+      screen = Extra ? <Extra detail={detail} /> : <GlobalScreen />;
   }
   const nested = (section === 'rooms' || section === 'private') && !!detail;
-  const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section) && !(section === 'signal' && signal);
+  const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section) && !Extra;
   const navIndex = Math.max(
     0,
     NAV.findIndex((n) => section === n.id || (n.id === 'profile' && section === 'council')),
@@ -169,7 +161,7 @@ function Shell() {
           <ul className="rail__nav">
             {NAV.map((n) => {
               const Icon = n.icon;
-              const active = section === n.id || (n.id === 'global' && !NAV.some((x) => x.id === section) && section !== 'council');
+              const active = section === n.id || (n.id === 'global' && isGlobal);
               return (
                 <li key={n.id}>
                   <button className={`rail__item ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(n.path)}>
@@ -180,6 +172,7 @@ function Shell() {
                 </li>
               );
             })}
+            {NoticeBell && <NoticeBell rail active={section === 'notices'} />}
             {councilAccess && (
               <li className="rail__sep">
                 <button className={`rail__item ${section === 'council' ? 'is-active' : ''}`} aria-current={section === 'council' ? 'page' : undefined} onClick={() => navigate('/council')}>
@@ -215,7 +208,7 @@ function Shell() {
         <span className="tabbar__glow" aria-hidden="true" />
         {NAV.map((n) => {
           const Icon = n.icon;
-          const active = section === n.id || (n.id === 'profile' && section === 'council') || (n.id === 'global' && !NAV.some((x) => x.id === section) && section !== 'council');
+          const active = section === n.id || (n.id === 'profile' && section === 'council') || (n.id === 'global' && isGlobal);
           return (
             <button key={n.id} className={`tabbar__item ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(n.path)}>
               <span className="tabbar__icon">

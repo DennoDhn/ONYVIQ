@@ -40,6 +40,8 @@ const env = {
   APP_SECRET: readFileSync(secretFile, 'utf8'),
   REGISTRATION: 'invite',
   FEATURE_PRIVATE_IMAGES: 'true',
+  FEATURE_SIGNAL: 'true',
+  FEATURE_GAMES: 'true',
   MEDIA_DIR: `${tmp}media`,
   ERASURE_LOG: `${tmp}erasures.log`,
   WEB_ROOT: new URL('../dist-live', import.meta.url).pathname,

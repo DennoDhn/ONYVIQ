@@ -1534,3 +1534,138 @@
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+/* ---------------------------------------------------------- live additions */
+
+.council-body .reg-form .field {
+  margin: 0 0 var(--s-3);
+}
+.council-tabs .segmented {
+  max-width: 100%;
+  width: fit-content;
+}
+.case-row:has(> .avatar) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.ec-page .bell {
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .ops-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.field__line {
+  position: relative;
+  display: flex;
+}
+.field__line > .input {
+  flex: 1;
+  min-width: 0;
+}
+.field__eye {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--touch);
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+.field__line > .input:has(+ .field__eye) {
+  padding-right: var(--touch);
+}
+.entry-or {
+  margin: var(--s-4) 0 var(--s-3);
+  text-align: center;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.notice {
+  align-items: flex-start;
+}
+.notice.is-new {
+  background: var(--surface-2);
+}
+.notice__icon {
+  width: 32px;
+  flex: none;
+  color: var(--text-3);
+}
+.notice .case-row__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+.notice__text,
+.signal-item__body,
+.fault {
+  overflow-wrap: anywhere;
+}
+.signal-item__body {
+  white-space: pre-line;
+}
+.fault {
+  display: grid;
+  gap: 2px;
+}
+.first-steps {
+  display: grid;
+  gap: var(--s-4);
+  margin-bottom: var(--s-4);
+}
+.first-steps li {
+  display: flex;
+  gap: var(--s-3);
+  line-height: var(--lh-msg);
+}
+.first-steps svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.meter {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 5px;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto var(--s-3);
+  padding: var(--s-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+.board--three {
+  max-width: 240px;
+}
+.board__cell {
+  aspect-ratio: 1;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: var(--surface-0);
+}
+.board__cell:not(:disabled):hover {
+  border-color: var(--accent);
+}
+/* Two shapes as well as two colours: full and ring. */
+.board__cell.is-mine {
+  background: var(--accent);
+}
+.board__cell.is-theirs {
+  border: 6px solid var(--text-2);
+}
+.board__cell.is-line {
+  outline: 2px solid var(--text-1);
+  outline-offset: 1px;
+}
+.game-state {
+  text-align: center;
+  margin-bottom: var(--s-3);
+}

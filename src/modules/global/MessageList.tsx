@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type ReactNode } from 'react';
 import { ArrowDown, AtSign, Pause, Play } from 'lucide-react';
 import type { Density, Id, Message, PublicProfile } from '../../domain/types';
 import { Button } from '../../design/components/primitives';
@@ -52,6 +52,7 @@ interface Props {
   allowLinks: boolean;
   animate: boolean;
   emptyLabel: string;
+  emptyAction?: ReactNode;
   onRendered?: (n: number) => void;
   handleRef?: Ref<MessageListHandle>;
   /** Show the reading-mode control (public rooms). */
@@ -426,7 +427,10 @@ export function MessageList(p: Props) {
             </div>
           </div>
         ) : n === 0 && !p.loadingOlder ? (
-          <div className="mlist__empty">{p.emptyLabel}</div>
+          <div className="mlist__empty">
+            {p.emptyLabel}
+            {p.emptyAction}
+          </div>
         ) : (
           <div className={`mlist__content mlist__content--${p.density}`} ref={content}>
             {rows}

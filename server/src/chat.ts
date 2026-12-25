@@ -352,6 +352,7 @@ export const toRoom = (r: Row): Room => ({
   policy: { slowModeSeconds: r.slow_mode, maxLength: r.max_length, textOnly: true },
   hue: r.hue,
   glyph: r.glyph,
+  position: r.position,
   hostId: r.host_id ?? undefined,
   moderatorIds: [],
   rules: r.rules,

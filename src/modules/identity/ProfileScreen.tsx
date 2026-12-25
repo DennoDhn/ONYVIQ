@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Bookmark, Check, Download, Pencil, RotateCcw, ShieldBan } from 'lucide-react';
 import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceState, TitleId } from '../../domain/types';
 import { INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 import { RANK_ORDER } from '../../domain/types';
-import { AccountSection, NotifyExtra, PersonNote, TEXT } from '#adapter/ui';
+import { AccountSection, NotifyExtra, PersonNote, RankBasis, TEXT } from '#adapter/ui';
 import { checkNick, loadProfile, setMe, setPrefs, toast, toggleBlock, useApp, useMe } from '../../state/store';
 import { ui } from '../../state/ui';
 import { useInstall } from '../../app/pwa';
@@ -283,6 +283,11 @@ export function ProfileScreen() {
                 </li>
               ))}
             </ol>
+            {RankBasis && (
+              <Suspense fallback={null}>
+                <RankBasis />
+              </Suspense>
+            )}
             <span className="field-label">Angezeigter Titel</span>
             <div className="chips">
               <Chip selected={!me.title} onClick={() => setMe({ title: null })}>

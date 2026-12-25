@@ -1,4 +1,4 @@
-import { forwardRef, memo, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, memo, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { portraitFor } from '#portraits';
 import type { PresenceState, PublicProfile, Rank, TitleId } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
@@ -296,8 +296,15 @@ export function Toggle({ checked, onChange, label, description, id }: { checked:
 /* ------------------------------------------------------------- Segmented */
 
 export function Segmented<T extends string>({ value, options, onChange, label, size = 'md' }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; size?: 'sm' | 'md' }) {
+  const box = useRef<HTMLDivElement>(null);
+  // A long row scrolls sideways: keep the chosen entry in view.
+  useEffect(() => {
+    const el = box.current;
+    const on = el?.querySelector<HTMLElement>('.is-on');
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [value, options.length]);
   return (
-    <div className={`segmented segmented--${size}`} role="radiogroup" aria-label={label}>
+    <div ref={box} className={`segmented segmented--${size}`} role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} role="radio" aria-checked={value === o.value} className={`segmented__item ${value === o.value ? 'is-on' : ''}`} onClick={() => onChange(o.value)}>
           {o.label}

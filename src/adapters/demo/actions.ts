@@ -164,8 +164,8 @@ export function audit(entry: Omit<AuditEvent, 'id' | 'at' | 'actorId' | 'actorRo
   return ev;
 }
 
-export async function loadAudit(_more?: boolean): Promise<{ more: boolean }> {
-  return { more: false };
+export async function loadAudit(_filter?: { more?: boolean; q?: string; outcome?: AuditEvent['outcome'] }): Promise<{ more: boolean; searched: boolean }> {
+  return { more: false, searched: false };
 }
 
 /* ----------------------------------------------------------------- sending */

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import { FlaskConical, LogOut, RotateCcw, Trash2 } from 'lucide-react';
 import type { Id, MessageImage, PublicProfile, Room } from '../../../domain/types';
 import { hasCouncil, toast, useApp } from '../../../state/core';
@@ -91,6 +91,12 @@ export const ImagePicker = ({ onPick }: { channelId: Id; onPick: (img: MessageIm
 
 /** Joining and managing rooms is part of the live build. */
 export const RoomAdmin = null as null | ((p: { room: Room; onClose: () => void }) => ReactNode);
+
+/** Notices, games and the basis of a rank need a server. */
+export const SCREENS: Record<string, ComponentType<{ detail?: string }>> = {};
+export const NoticeBell = null as null | ((p: { rail?: boolean; active?: boolean }) => ReactNode);
+export const RankBasis = null as null | (() => ReactNode);
+export const Games = null as null | ((p: { conversationId: Id; open: boolean; onOpen: () => void; onClose: () => void }) => ReactNode);
 
 export const NotifyExtra = () => <p className="hint">In der Demo gibt es keine echten Push-Nachrichten. Die Schalter wirken auf Ton, Vibration und kurze Hinweise in der App.</p>;
 

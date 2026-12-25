@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import pg from 'pg';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { totp } from '../../server/src/crypto';
 
@@ -24,11 +25,12 @@ export async function newPerson(browser: Browser, size?: { width: number; height
   return ctx.newPage();
 }
 
-export async function register(page: Page, nick: string) {
-  const invite = cli(['invite', '--uses', '1', '--label', 'E2E']);
-  await page.goto('./');
-  await page.getByRole('button', { name: 'Mit Einladung registrieren' }).click();
-  await page.getByLabel('Einladungscode').fill(invite);
+export const newInvite = () => cli(['invite', '--uses', '1', '--label', 'E2E']);
+
+/** Signs up through an invitation link and closes the first steps. */
+export async function register(page: Page, nick: string, { welcome = false } = {}) {
+  await page.goto(`./#/join/${newInvite()}`);
+  await expect(page.getByText('Der Code ist gültig.')).toBeVisible();
   await page.getByLabel('Nickname').fill(nick);
   await page.getByLabel('E-Mail-Adresse').fill(`${nick.toLowerCase()}@example.org`);
   await page.getByLabel('Passwort').fill(PASSWORD);
@@ -36,6 +38,10 @@ export async function register(page: Page, nick: string) {
   await page.getByRole('checkbox', { name: /mindestens 18 Jahre/ }).check();
   await page.getByRole('checkbox', { name: /Nutzungsbedingungen/ }).check();
   await page.getByRole('button', { name: 'Konto anlegen' }).click();
+  await expect(page.getByRole('dialog', { name: `Willkommen, ${nick}` })).toBeVisible();
+  if (welcome) return;
+  await page.getByRole('button', { name: 'Zum Chat' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.composer__input').first()).toBeVisible();
 }
 
@@ -43,6 +49,41 @@ export async function person(browser: Browser, nick: string) {
   const page = await newPerson(browser);
   await register(page, nick);
   return page;
+}
+
+/** A person with a team role and a passkey as second factor. The role is set directly in the test database. */
+export async function team(browser: Browser, nick: string, role: string) {
+  const page = await newPerson(browser, { width: 1280, height: 900 });
+  const device = await virtualDevice(page);
+  await register(page, nick);
+  const db = new pg.Client(liveEnv().ownerUrl);
+  await db.connect();
+  const { rows } = await db.query('update users set role_checked_at = now() where email_key = $1 returning id', [`${nick.toLowerCase()}@example.org`]);
+  await db.query('insert into role_grants (user_id, role) values ($1, $2)', [rows[0].id, role]);
+  await db.end();
+  await addPasskey(page, 'Teamgerät');
+  await page.reload();
+  await expect(page.locator('#sec-account, .identity').first()).toBeVisible();
+  return { page, device };
+}
+
+/** Chromium's own simulated authenticator: real browser code, no finger needed. */
+export async function virtualDevice(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  return { cdp, authenticatorId, keys: async () => (await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials };
+}
+
+export async function addPasskey(page: Page, label: string) {
+  await page.goto('./#/profile');
+  await page.getByRole('button', { name: 'Passkeys' }).click();
+  await page.getByRole('button', { name: 'Passkey einrichten' }).click();
+  await page.getByLabel('Name des Geräts').fill(label);
+  await page.getByLabel('Passwort').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await expect(page.getByRole('dialog').getByText(label)).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
 }
 
 export async function send(page: Page, text: string) {

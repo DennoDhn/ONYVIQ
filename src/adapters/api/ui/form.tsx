@@ -1,22 +1,46 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { ApiError, messageOf } from '../client';
 
 /** Small form pieces shared by the account screens. */
 
-export function Field({ label, error, hint, ...input }: { label: string; error?: string; hint?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
+type FieldProps = { label: string; error?: string; hint?: ReactNode; aside?: ReactNode } & InputHTMLAttributes<HTMLInputElement>;
+
+export function Field({ label, error, hint, aside, ...input }: FieldProps) {
   const id = useId();
   return (
     <div className="field">
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
-      <input id={id} className="input" aria-invalid={!!error || undefined} aria-describedby={error || hint ? `${id}-d` : undefined} {...input} />
+      <span className="field__line">
+        <input id={id} className="input" aria-invalid={!!error || undefined} aria-describedby={error || hint ? `${id}-d` : undefined} {...input} />
+        {aside}
+      </span>
       {(error || hint) && (
         <span id={`${id}-d`} className={`hint ${error ? 'is-error' : ''}`}>
           {error ?? hint}
         </span>
       )}
     </div>
+  );
+}
+
+/** Typing errors are the usual reason why a password is refused, so it can be made visible. */
+export function PasswordField(p: FieldProps) {
+  const [shown, setShown] = useState(false);
+  return (
+    <Field
+      {...p}
+      type={shown ? 'text' : 'password'}
+      autoCapitalize="none"
+      spellCheck={false}
+      aside={
+        <button type="button" className="field__eye" aria-pressed={shown} aria-label="Eingabe anzeigen" onClick={() => setShown(!shown)}>
+          {shown ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+        </button>
+      }
+    />
   );
 }
 

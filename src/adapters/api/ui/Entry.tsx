@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
-import { ChevronLeft, LogIn, UserPlus, WifiOff } from 'lucide-react';
+import { ChevronLeft, Fingerprint, LogIn, UserPlus, WifiOff } from 'lucide-react';
 import { INTERESTS, type Interest } from '../../../domain/types';
 import { PASSWORD_MIN, UNDER_AGE_MESSAGE, isUnderAge, validateAccount, type AccountInput } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';
@@ -11,9 +11,10 @@ import { INTEREST_LABEL } from '../../../modules/identity/labels';
 import { api } from '../client';
 import { boot, refresh } from '../live';
 import { checkNick } from '../actions';
+import { passkeysSupported, signInWithPasskey } from '../passkey';
 import { Locked } from './Locked';
 import { LegalLinks } from './parts';
-import { Field, Problem, useSubmit } from './form';
+import { Field, PasswordField, Problem, useSubmit } from './form';
 
 type Mode = 'start' | 'login' | 'register' | 'forgot' | 'refused';
 
@@ -21,9 +22,15 @@ type Mode = 'start' | 'login' | 'register' | 'forgot' | 'refused';
 export function Entry() {
   const phase = useApp((s) => s.phase);
   const route = useRoute();
-  const [mode, setMode] = useState<Mode>('start');
-  useLayoutEffect(() => void document.querySelector('.welcome')?.scrollTo(0, 0), [mode, phase]);
   const [action, token] = route.parts;
+  // An invitation link leads straight to the form.
+  const invited = action === 'join' ? token : undefined;
+  const [mode, setMode] = useState<Mode>(invited ? 'register' : 'start');
+  useEffect(() => {
+    if (invited) setMode('register');
+  }, [invited]);
+  const back = () => (navigate('/welcome'), setMode('start'));
+  useLayoutEffect(() => void document.querySelector('.welcome')?.scrollTo(0, 0), [mode, phase]);
 
   let body: ReactNode;
   if (action === 'verify' && token) body = <Verify token={token} />;
@@ -32,9 +39,9 @@ export function Entry() {
   else if (phase === 'unreachable') body = <Unreachable />;
   else if (phase === 'locked') body = <Locked />;
   else if (mode === 'login') body = <Login onBack={() => setMode('start')} onForgot={() => setMode('forgot')} />;
-  else if (mode === 'register') body = <Register onBack={() => setMode('start')} onRefused={() => setMode('refused')} />;
+  else if (mode === 'register') body = <Register code={invited} onBack={back} onRefused={() => setMode('refused')} />;
   else if (mode === 'forgot') body = <Forgot onBack={() => setMode('login')} />;
-  else if (mode === 'refused') body = <Refused onBack={() => setMode('start')} />;
+  else if (mode === 'refused') body = <Refused onBack={back} />;
   else body = <Start onMode={setMode} />;
 
   return (
@@ -115,7 +122,7 @@ function Login({ onBack, onForgot }: { onBack: () => void; onForgot: () => void 
         }}
       >
         <Field label="E-Mail-Adresse" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="none" />
-        <Field label="Passwort" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Passwort" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         {needsCode && <Field label="Code aus deiner Authenticator-App" hint="Oder einer deiner Wiederherstellungscodes." inputMode="text" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />}
         {failure?.code !== 'code_required' && <Problem failure={failure} />}
         <Button variant="primary" size="lg" block type="submit" disabled={busy || !email || !password}>
@@ -129,7 +136,23 @@ function Login({ onBack, onForgot }: { onBack: () => void; onForgot: () => void 
           <p className="hint">Passwort vergessen? Wende dich an das Team, das dich eingeladen hat.</p>
         )}
       </form>
+      <PasskeyLogin />
     </Panel>
+  );
+}
+
+/** Sign-in without a password. Absent where the browser cannot do it. */
+function PasskeyLogin() {
+  const { busy, failure, run } = useSubmit();
+  if (!passkeysSupported()) return null;
+  return (
+    <>
+      <p className="entry-or">oder</p>
+      <Button size="lg" block icon={<Fingerprint size={18} />} disabled={busy} onClick={async () => (await run(signInWithPasskey)) && void refresh()}>
+        Mit Passkey
+      </Button>
+      <Problem failure={failure} />
+    </>
   );
 }
 
@@ -177,7 +200,7 @@ function Reset({ token }: { token: string }) {
           }
         }}
       >
-        <Field label="Neues Passwort" type="password" autoComplete="new-password" minLength={PASSWORD_MIN} required value={password} onChange={(e) => setPassword(e.target.value)} error={failure?.fields.password} hint={`Mindestens ${PASSWORD_MIN} Zeichen.`} />
+        <PasswordField label="Neues Passwort" autoComplete="new-password" minLength={PASSWORD_MIN} required value={password} onChange={(e) => setPassword(e.target.value)} error={failure?.fields.password} hint={`Mindestens ${PASSWORD_MIN} Zeichen.`} />
         <Problem failure={failure} />
         <Button variant="primary" size="lg" block type="submit" disabled={busy || password.length < PASSWORD_MIN}>
           Passwort speichern
@@ -216,10 +239,20 @@ function Verify({ token }: { token: string }) {
 
 const EMPTY: AccountInput = { nick: '', birthDate: '', email: '', password: '', adultConfirmed: false, termsAccepted: false };
 
-function Register({ onBack, onRefused }: { onBack: () => void; onRefused: () => void }) {
+function Register({ code, onBack, onRefused }: { code?: string; onBack: () => void; onRefused: () => void }) {
   const features = useApp((s) => s.features);
   const [form, setForm] = useState(EMPTY);
-  const [invite, setInvite] = useState('');
+  const [invite, setInvite] = useState(code ?? '');
+  const [inviteState, setInviteState] = useState<'ok' | 'bad' | null>(null);
+  // Better to learn at the start than after filling in everything that a code no longer works.
+  const checkInvite = async (value: string) => {
+    if (value.trim().length < 6) return;
+    const r = await api<{ valid: boolean }>('POST', '/invite', { code: value.trim() }).catch(() => null);
+    setInviteState(r && (r.valid ? 'ok' : 'bad'));
+  };
+  useEffect(() => {
+    if (code) void checkInvite(code);
+  }, [code]);
   const [interests, setInterests] = useState<Interest[]>([]);
   const [tried, setTried] = useState(false);
   const [nickIssue, setNickIssue] = useState<string | null>(null);
@@ -235,7 +268,11 @@ function Register({ onBack, onRefused }: { onBack: () => void; onRefused: () => 
       setForm(EMPTY);
       return onRefused();
     }
-    if (Object.keys(local).length) return;
+    if (Object.keys(local).length) {
+      // The first field that needs attention, not a silent button.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.reg-form [aria-invalid="true"], .reg-checks .is-error input')?.focus());
+      return;
+    }
     if (await run(() => api('POST', '/register', { ...form, nick: form.nick.trim(), email: form.email.trim(), invite: invite.trim() || undefined, interests }))) {
       setForm(EMPTY);
       await refresh();
@@ -245,7 +282,7 @@ function Register({ onBack, onRefused }: { onBack: () => void; onRefused: () => 
   return (
     <Panel title="Konto anlegen" text="Nur für Personen ab 18 Jahren. Öffentlich sind allein dein Nickname und deine Interessen." onBack={onBack}>
       <form className="reg-form" noValidate onSubmit={submit}>
-        {features.registration === 'invite' && <Field label="Einladungscode" value={invite} onChange={(e) => setInvite(e.target.value)} error={failure?.fields.invite} autoCapitalize="characters" autoComplete="off" spellCheck={false} />}
+        {features.registration === 'invite' && <Field label="Einladungscode" value={invite} onChange={(e) => (setInvite(e.target.value), setInviteState(null))} onBlur={() => void checkInvite(invite)} error={failure?.fields.invite ?? (inviteState === 'bad' ? 'Dieser Code gilt nicht (mehr). Bitte prüfe ihn oder frag die Person, die dich eingeladen hat.' : undefined)} hint={inviteState === 'ok' ? 'Der Code ist gültig.' : undefined} autoCapitalize="characters" autoComplete="off" spellCheck={false} />}
         <fieldset className="reg-group">
           <legend className="reg-group__legend">
             Öffentlich <span className="reg-group__tag reg-group__tag--public">sichtbar für alle</span>
@@ -276,7 +313,7 @@ function Register({ onBack, onRefused }: { onBack: () => void; onRefused: () => 
             Persönlich <span className="reg-group__tag">nie öffentlich</span>
           </legend>
           <Field label="E-Mail-Adresse" type="email" autoComplete="email" value={form.email} onChange={(e) => change('email', e.target.value)} error={err('email')} />
-          <Field label="Passwort" type="password" autoComplete="new-password" value={form.password} onChange={(e) => change('password', e.target.value)} error={err('password')} hint={`Mindestens ${PASSWORD_MIN} Zeichen. Am besten von einem Passwortmanager.`} />
+          <PasswordField label="Passwort" autoComplete="new-password" value={form.password} onChange={(e) => change('password', e.target.value)} error={err('password')} hint={`Mindestens ${PASSWORD_MIN} Zeichen. Am besten von einem Passwortmanager.`} />
           <Field label="Geburtsdatum" type="date" autoComplete="bday" value={form.birthDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => change('birthDate', e.target.value)} error={err('birthDate')} hint="Wird einmal geprüft und danach nicht gespeichert. Es ist deine eigene Angabe." />
         </fieldset>
         <div className="reg-checks">

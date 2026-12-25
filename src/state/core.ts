@@ -73,6 +73,7 @@ export interface Features {
   mail: boolean;
   privateImages: boolean;
   signal: boolean;
+  games: boolean;
   pushKey: string | null;
   imprint: string | null;
   privacy: string | null;
@@ -104,6 +105,8 @@ export interface AppState {
   blocked: Id[];
   muted: Id[];
   reminders: Id[];
+  /** Notices nobody has looked at yet. */
+  notices: number;
   sendLog: Record<Id, number[]>;
   recentOwn: Record<Id, string[]>;
   /** End of a writing pause. */
@@ -119,7 +122,7 @@ export interface AppState {
   toasts: Toast[];
 }
 
-export const NO_FEATURES: Features = { registration: 'closed', mail: false, privateImages: false, signal: false, pushKey: null, imprint: null, privacy: null, terms: null };
+export const NO_FEATURES: Features = { registration: 'closed', mail: false, privateImages: false, signal: false, games: false, pushKey: null, imprint: null, privacy: null, terms: null };
 
 /** Everything that belongs to one person. Applied on sign-out, so nothing leaks to the next one. */
 export const signedOutState = () => ({
@@ -136,6 +139,7 @@ export const signedOutState = () => ({
   blocked: [],
   muted: [],
   reminders: [],
+  notices: 0,
   sendLog: {},
   recentOwn: {},
   pausedUntil: null,

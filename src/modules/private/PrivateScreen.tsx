@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 
-import { Archive, ArchiveRestore, BellOff, EyeOff, Flag, ImageOff, ImagePlus, Inbox, MessageCircle, MoreHorizontal, ShieldBan, Star } from 'lucide-react';
+import { Archive, ArchiveRestore, BellOff, EyeOff, Flag, Gamepad2, ImageOff, ImagePlus, Inbox, MessageCircle, MoreHorizontal, ShieldBan, Star } from 'lucide-react';
 import type { Conversation, Id } from '../../domain/types';
 import {
   askImageConsent,
@@ -15,6 +15,7 @@ import {
   useApp,
 } from '../../state/store';
 import { ui } from '../../state/ui';
+import { Games, NoticeBell } from '#adapter/ui';
 import { navigate } from '../../app/router';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, EmptyState, IconButton, PRESENCE_LABEL } from '../../design/components/primitives';
@@ -57,7 +58,15 @@ function InboxList({ activeId }: { activeId?: string }) {
   const shown = tab === 'requests' ? requests : tab === 'archive' ? list.filter((c) => c.archived) : list.filter((c) => !c.archived && !(c.state === 'pending' && c.requestedBy !== meId) && c.state !== 'declined' && !(c.state === 'ended' && !c.last));
   return (
     <section className="split-list" aria-label="Private Nachrichten">
-      <EclipseHeader className="ec-page" top={<h1 className="page-head__title ec-page__title">Privat</h1>} />
+      <EclipseHeader
+        className="ec-page"
+        top={
+          <>
+            <h1 className="page-head__title ec-page__title">Privat</h1>
+            {NoticeBell && <NoticeBell />}
+          </>
+        }
+      />
       <div className="split-list__tabs">
         <EclipseSegmented<Tab>
           label="Ansicht"
@@ -136,6 +145,8 @@ function ConversationView({ id }: { id: Id }) {
   const blocked = useApp((s) => (c ? s.blocked.includes(c.peerId) : false));
   const receiveImages = useApp((s) => s.prefs.receiveImages);
   const [menu, setMenu] = useState(false);
+  const [play, setPlay] = useState(false);
+  const games = useApp((s) => s.features.games) && c?.state === 'accepted' && !blocked;
   const privateImages = useApp((s) => s.features.privateImages);
   const known = !!c;
   const lastSeq = c?.last?.seq;
@@ -235,7 +246,16 @@ function ConversationView({ id }: { id: Id }) {
         onBack={() => navigate('/private')}
         placeholder={`Nachricht an ${peer.nick}`}
         allowImages={privateImages && c.peerAllowsImages}
-        banner={imageOffer}
+        banner={
+          <>
+            {imageOffer}
+            {games && Games && (
+              <Suspense fallback={null}>
+                <Games conversationId={c.id} open={play} onOpen={() => setPlay(true)} onClose={() => setPlay(false)} />
+              </Suspense>
+            )}
+          </>
+        }
         footer={footer}
         emptyLabel={incoming ? 'Nachrichtenanfrage' : 'Schreib die erste Nachricht.'}
         actions={<IconButton label="Gesprächsoptionen" icon={<MoreHorizontal size={20} />} onClick={() => setMenu(true)} />}
@@ -264,6 +284,13 @@ function ConversationView({ id }: { id: Id }) {
               {c.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />} {c.archived ? 'Aus Archiv holen' : 'Archivieren'}
             </button>
           </li>
+          {games && (
+            <li>
+              <button className="menu__item" onClick={() => (setMenu(false), setPlay(true))}>
+                <Gamepad2 size={18} aria-hidden="true" /> Zusammen spielen
+              </button>
+            </li>
+          )}
           {c.state === 'accepted' && privateImages && (
             <>
               <li>

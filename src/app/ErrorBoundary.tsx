@@ -10,6 +10,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
   }
   componentDidCatch(error: Error) {
     console.error(error);
+    window.dispatchEvent(new CustomEvent('onyviq:fault', { detail: error }));
   }
   componentDidUpdate(prev: { resetKey?: string }) {
     if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false });
