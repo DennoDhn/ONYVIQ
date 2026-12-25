@@ -1,0 +1,9 @@
+[Unit]
+Description=ONYVIQ backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/onyviq/current/deploy/bin/backup.sh
+Nice=10
+IOSchedulingClass=idle

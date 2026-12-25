@@ -1,0 +1,6 @@
+[Unit]
+Description=ONYVIQ health check
+
+[Service]
+Type=oneshot
+ExecStart=/opt/onyviq/current/deploy/bin/health.sh
