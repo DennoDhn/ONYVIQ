@@ -6,8 +6,11 @@ import { audit, refuse, requirePermission } from './audit';
 import { blank, publishIds, toRoom } from './chat';
 import { codeHash, readableCode } from './crypto';
 import type { Ctx } from './ctx';
+import { mailToken } from './account';
 import { isUniqueViolation, type Q, type Row } from './db';
 import { conflict, forbidden, invalid, notFound } from './errors';
+import { note, ring } from './notices';
+import { contribution } from './reputation';
 import { loadGrants, may, type Me } from './session';
 import { throttle } from './throttle';
 
@@ -189,9 +192,12 @@ export async function resolve(c: Ctx, me: Me, id: Id, input: ResolveInput) {
     }
     await q.run(`update cases set status = 'resolved', action = $2, reason = $3, resolved_at = now(), assignee_id = coalesce(assignee_id, $4) where id = $1`, [id, input.action, input.reason, me.id]);
     await q.run('insert into case_events (case_id, actor_id, text) values ($1, $2, $3)', [id, me.id, `Abgeschlossen: ${ACTION_LABEL[input.action]}`]);
+    // The person who reported learns that it was looked at, not what happened to somebody else.
+    await note(q, r.reporter_id, { kind: 'report', text: input.action === 'none' ? `Deine Meldung Nr. ${r.number} wurde geprüft. Wir haben keinen Verstoß festgestellt.` : `Deine Meldung Nr. ${r.number} wurde geprüft. Das Team hat gehandelt. Danke für deinen Hinweis.` });
     await audit(q, me, { ...entry, diff: [{ field: 'status', before: r.status, after: 'resolved' }] });
     return removedMessage;
   });
+  ring(c, current.reporter_id);
   if (removed) await publishIds(c, current.channel_id, [current.message_id]);
   if (input.action !== 'none') applySanction(c, current.subject_id, input.action, current.channel_id);
   c.hub.toAll({ t: 'case' }, (x) => x.team);
@@ -217,8 +223,10 @@ export async function revokeSanction(c: Ctx, me: Me, id: Id, reason: string) {
   if (s.user_id === me.id) await refuse(c.db, me, entry, 'Eigene Maßnahmen hebt eine andere Person auf');
   await c.db.tx(async (q) => {
     await q.run('update sanctions set revoked_at = now(), revoked_by = $2 where id = $1', [id, me.id]);
+    await note(q, s.user_id, { kind: 'sanction', text: `Eine Maßnahme gegen dein Konto wurde aufgehoben: ${reason}` });
     await audit(q, me, entry);
   });
+  ring(c, s.user_id);
   c.hub.toUser(s.user_id, { t: 'me' });
 }
 
@@ -258,21 +266,36 @@ export async function decideAppeal(c: Ctx, me: Me, id: Id, overturn: boolean, an
     const n = await q.run(`update appeals set status = $2, answer = $3, decided_by = $4, decided_at = now() where id = $1 and status = 'open'`, [id, overturn ? 'overturned' : 'upheld', answer, me.id]);
     if (!n) throw conflict('Darüber wurde schon entschieden.');
     if (overturn) await q.run('update sanctions set revoked_at = now(), revoked_by = $2 where id = $1', [a.sanction_id, me.id]);
+    await note(q, a.user_id, { kind: 'appeal', text: `${overturn ? 'Dein Widerspruch hatte Erfolg. Die Maßnahme ist aufgehoben.' : 'Dein Widerspruch wurde geprüft. Die Entscheidung bleibt bestehen.'} ${answer}` });
     await audit(q, me, entry);
   });
+  ring(c, a.user_id);
   c.hub.toUser(a.user_id, { t: 'me' });
 }
 
 /* ------------------------------------------------------- people and roles */
 
-export async function findAccounts(c: Ctx, me: Me, query: string) {
+export type AccountFilter = 'all' | 'team' | 'sanctioned' | 'new';
+const FILTER: Record<AccountFilter, string> = {
+  all: 'true',
+  team: 'exists (select 1 from role_grants g where g.user_id = u.id and g.revoked_at is null)',
+  sanctioned: 'exists (select 1 from sanctions s where s.user_id = u.id and s.revoked_at is null and (s.expires_at is null or s.expires_at > now()))',
+  new: `u.created_at > now() - interval '7 days'`,
+};
+const ACCOUNT_PAGE = 50;
+
+export async function findAccounts(c: Ctx, me: Me, query: string, filter: AccountFilter = 'all', offset = 0) {
   const entry = { action: 'user.search', objectType: 'account', objectId: '*' };
-  await requirePermission(c.db, me, 'user.suspend', entry);
+  await requirePermission(c.db, me, 'user.warn', entry);
+  // Moderation sees what it needs to decide; the state of roles and security only those who manage them.
+  const full = may(me, 'user.suspend');
   const rows = await c.db.rows(
-    `select u.id, u.status, u.created_at, u.role_checked_at, u.totp_enabled_at is not null as mfa from users u join profiles p on p.user_id = u.id
-      where u.status <> 'deleted' and ($1 = '' or p.nick ilike $2) order by p.nick limit 50`,
-    [query, `%${query.replace(/[\\%_]/g, '\\$&')}%`],
+    `select u.id, u.status, u.created_at, u.role_checked_at, (u.totp_enabled_at is not null or exists (select 1 from passkeys k where k.user_id = u.id)) as mfa from users u join profiles p on p.user_id = u.id
+      where u.status <> 'deleted' and ($1 = '' or p.nick ilike $2) and ${FILTER[filter]} order by ${filter === 'new' ? 'u.created_at desc' : 'p.nick'} limit $3 offset $4`,
+    [query, `%${query.replace(/[\\%_]/g, '\\$&')}%`, ACCOUNT_PAGE + 1, offset],
   );
+  const more = rows.length > ACCOUNT_PAGE;
+  rows.length = Math.min(rows.length, ACCOUNT_PAGE);
   const ids = rows.map((r) => r.id);
   const grants = await c.db.rows('select * from role_grants where user_id = any($1) and revoked_at is null', [ids]);
   const sanctions = await c.db.rows('select * from sanctions where user_id = any($1) and revoked_at is null and (expires_at is null or expires_at > now()) order by created_at desc', [ids]);
@@ -282,13 +305,73 @@ export async function findAccounts(c: Ctx, me: Me, query: string) {
       id: r.id as Id,
       status: r.status as string,
       createdAt: r.created_at as number,
-      roleChecked: !!r.role_checked_at,
-      mfa: r.mfa as boolean,
+      roleChecked: full ? !!r.role_checked_at : undefined,
+      mfa: full ? (r.mfa as boolean) : undefined,
       grants: grants.filter((g) => g.user_id === r.id).map((g) => ({ id: g.id as Id, role: g.role as Role, scopeKind: g.scope_kind as string, scopeId: (g.scope_id ?? undefined) as Id | undefined })),
       sanctions: sanctions.filter((s) => s.user_id === r.id).map((s) => ({ id: s.id as Id, kind: s.kind as string, reason: s.reason as string, createdAt: s.created_at as number, expiresAt: (s.expires_at ?? undefined) as number | undefined })),
     })),
     people: await c.people.views(ids),
+    more,
   };
+}
+
+/** Course of an account: decisions, reports about it and recognition. Never messages or addresses. */
+export async function accountHistory(c: Ctx, me: Me, userId: Id) {
+  await requirePermission(c.db, me, 'user.warn', { action: 'user.history', objectType: 'account', objectId: userId });
+  if (userId === me.id) throw forbidden('Über dich selbst entscheidet eine andere Person.');
+  const [sanctions, cases, profile] = await Promise.all([
+    c.db.rows('select s.*, a.status as appeal from sanctions s left join appeals a on a.sanction_id = s.id where s.user_id = $1 order by s.created_at desc limit 50', [userId]),
+    c.db.rows('select number, category, status, action, created_at from cases where subject_id = $1 and reporter_id <> $2 order by created_at desc limit 50', [userId, me.id]),
+    c.db.one('select titles from profiles where user_id = $1', [userId]),
+  ]);
+  if (!profile) throw notFound('Dieses Profil gibt es nicht.');
+  return {
+    sanctions: sanctions.map((s) => ({ id: s.id as Id, kind: s.kind as string, reason: s.reason as string, by: (s.created_by ?? undefined) as Id | undefined, createdAt: s.created_at as number, expiresAt: (s.expires_at ?? undefined) as number | undefined, revokedAt: (s.revoked_at ?? undefined) as number | undefined, appeal: (s.appeal ?? undefined) as string | undefined })),
+    cases: cases.map((r) => ({ number: r.number as number, category: r.category as ReportCategory, status: r.status as string, action: (r.action ?? undefined) as ModerationActionKind | undefined, createdAt: r.created_at as number })),
+    titles: profile.titles as string[],
+    people: await c.people.views(sanctions.map((s) => s.created_by).filter(Boolean)),
+  };
+}
+
+/** Lost phone: removes authenticator, recovery codes and passkeys. The password stays necessary. */
+export async function resetSecondFactor(c: Ctx, me: Me, userId: Id, reason: string) {
+  const entry = { permission: 'user.manage' as const, action: 'account.2fa-reset', objectType: 'account', objectId: userId, reason };
+  await requirePermission(c.db, me, 'user.manage', entry);
+  if (userId === me.id) await refuse(c.db, me, entry, 'Für dich selbst: im eigenen Profil');
+  await assertBelow(c, me, userId, entry);
+  await c.db.tx(async (q) => {
+    const n = await q.run(`update users set totp_enabled_at = null, totp_secret = null, totp_last_step = null, recovery_hashes = '{}' where id = $1 and status <> 'deleted'`, [userId]);
+    if (!n) throw notFound('Dieses Profil gibt es nicht.');
+    await q.run('delete from sessions where user_id = $1', [userId]);
+    await q.run('delete from passkeys where user_id = $1', [userId]);
+    await note(q, userId, { kind: 'security', text: 'Das Team hat deinen zweiten Faktor und deine Passkeys zurückgesetzt. Richte sie bitte neu ein.', url: '/profile' });
+    await audit(q, me, entry);
+  });
+  c.hub.closeWhere((x) => x.userId === userId);
+}
+
+/**
+ * Forgotten password. With mail the link goes to the person only; without mail the team passes it
+ * on. It works once and for one hour, the second factor stays in force, and the person is told.
+ */
+export async function passwordLink(c: Ctx, me: Me, userId: Id, reason: string): Promise<{ url: string | null }> {
+  const entry = { permission: 'user.manage' as const, action: 'account.password-link', objectType: 'account', objectId: userId, reason };
+  await requirePermission(c.db, me, 'user.manage', entry);
+  if (userId === me.id) await refuse(c.db, me, entry, 'Für dich selbst: im eigenen Profil');
+  await assertBelow(c, me, userId, entry);
+  const u = await c.db.one(`select email from users where id = $1 and status <> 'deleted'`, [userId]);
+  if (!u) throw notFound('Dieses Profil gibt es nicht.');
+  const token = await c.db.tx(async (q) => {
+    const t = await mailToken(q, userId, 'reset', 1);
+    await note(q, userId, { kind: 'security', text: 'Das Team hat einen Link für ein neues Passwort erstellt. Du hast nicht darum gebeten? Melde dich beim Team.', url: '/profile' });
+    await audit(q, me, entry);
+    return t;
+  });
+  ring(c, userId);
+  const url = `${c.cfg.APP_ORIGIN}/#/reset/${token}`;
+  if (!c.mail.enabled) return { url };
+  await c.mail.send(u.email, 'Neues Passwort festlegen', `Das Team hat dir einen Link für ein neues Passwort erstellt (1 Stunde gültig):\n${url}`);
+  return { url: null };
 }
 
 export async function sanctionDirectly(c: Ctx, me: Me, userId: Id, action: 'warn' | 'timeout' | 'restrict' | 'suspend', reason: string, hours?: number) {
@@ -343,6 +426,7 @@ export async function grantRole(c: Ctx, me: Me, userId: Id, role: Role, roomId: 
         if (!n) throw notFound('Diesen Raum gibt es nicht.');
         await q.run('insert into room_members (room_id, user_id) values ($1, $2) on conflict do nothing', [roomId, userId]);
       }
+      await note(q, userId, { kind: 'role', text: 'Du hast eine neue Aufgabe im Team. Sie wirkt mit zweitem Faktor oder Passkey.', url: '/council' });
       await audit(q, me, entry);
     });
   } catch (e) {
@@ -404,9 +488,14 @@ export async function revokeInvite(c: Ctx, me: Me, id: Id) {
 
 /* ------------------------------------------------------------------ audit */
 
-export async function listAudit(c: Ctx, me: Me, before?: number) {
+export async function listAudit(c: Ctx, me: Me, o: { before?: number; q?: string; outcome?: 'success' | 'denied' | 'error' } = {}) {
   await requirePermission(c.db, me, 'audit.read', { action: 'audit.read', objectType: 'audit', objectId: '*' });
-  const rows = await c.db.rows('select * from audit_events where ($1::bigint is null or id < $1) order by id desc limit 101', [before ?? null]);
+  const rows = await c.db.rows(
+    `select * from audit_events where ($1::bigint is null or id < $1) and ($2::text is null or outcome = $2)
+       and ($3::text is null or action ilike $3 or object_id ilike $3 or reason ilike $3 or actor_id in (select user_id from profiles where nick ilike $3))
+     order by id desc limit 101`,
+    [o.before ?? null, o.outcome ?? null, o.q ? `%${o.q.replace(/[\\%_]/g, '\\$&')}%` : null],
+  );
   const items: AuditEvent[] = rows.slice(0, 100).map((r) => ({
     id: String(r.id),
     at: new Date(r.at).toISOString(),
@@ -434,6 +523,9 @@ export interface RoomPatch {
   announcement?: string | null;
   slowModeSeconds?: number;
   status?: 'active' | 'closed' | 'archived';
+  category?: 'lounge' | 'topic';
+  position?: number;
+  maxLength?: number;
 }
 
 const ROOM_ROW = 'select r.*, true as joined from rooms r where id = $1';
@@ -444,14 +536,17 @@ export async function updateRoom(c: Ctx, me: Me, id: Id, p: RoomPatch, reason: s
   const own = room?.host_id === me.id;
   const entry = (permission: Permission, action: string) => ({ permission, scope, action, objectType: 'room', objectId: id, reason });
   const text = p.name !== undefined || p.description !== undefined || p.rules !== undefined || p.announcement !== undefined;
+  const layout = p.category !== undefined || p.position !== undefined || p.maxLength !== undefined;
   const editPermission: Permission = own && !may(me, 'room.update', { scope }) ? 'room.update.own' : 'room.update';
   if (text) await requirePermission(c.db, me, editPermission, entry(editPermission, 'room.update'), { scope, ownerId: room?.host_id });
+  // Order, area and length concern all rooms, so they are not a host's decision.
+  if (layout) await requirePermission(c.db, me, 'room.update', entry('room.update', 'room.update'));
   // A host may calm down their own room.
   const slowPermission: Permission = own && !may(me, 'room.slowmode', { scope }) ? 'room.update.own' : 'room.slowmode';
   if (p.slowModeSeconds !== undefined) await requirePermission(c.db, me, slowPermission, entry(slowPermission, 'room.slowmode'), { scope, ownerId: room?.host_id });
   if (p.status !== undefined) await requirePermission(c.db, me, 'room.close', entry('room.close', 'room.status'));
   if (!room) throw notFound('Diesen Raum gibt es nicht.');
-  if (id === 'global' && (p.status !== undefined || p.name !== undefined)) throw invalid('Der Global Chat bleibt bestehen.');
+  if (id === 'global' && (p.status !== undefined || p.name !== undefined || p.category !== undefined || p.position !== undefined)) throw invalid('Der Global Chat bleibt bestehen.');
   const diff = (
     [
       ['name', room.name, p.name],
@@ -460,6 +555,9 @@ export async function updateRoom(c: Ctx, me: Me, id: Id, p: RoomPatch, reason: s
       ['rules', room.rules.length, p.rules && p.rules.length],
       ['slowModeSeconds', room.slow_mode, p.slowModeSeconds],
       ['status', room.status, p.status],
+      ['category', room.category, p.category],
+      ['position', room.position, p.position],
+      ['maxLength', room.max_length, p.maxLength],
     ] as const
   )
     .filter(([, b, a]) => a !== undefined && a !== b)
@@ -468,10 +566,11 @@ export async function updateRoom(c: Ctx, me: Me, id: Id, p: RoomPatch, reason: s
   await c.db.tx(async (q) => {
     await q.run(
       `update rooms set name = coalesce($2, name), description = coalesce($3, description), rules = coalesce($4, rules),
-         announcement = case when $5 then $6 else announcement end, slow_mode = coalesce($7, slow_mode), status = coalesce($8, status) where id = $1`,
-      [id, p.name ?? null, p.description ?? null, p.rules ?? null, p.announcement !== undefined, p.announcement || null, p.slowModeSeconds ?? null, p.status ?? null],
+         announcement = case when $5 then $6 else announcement end, slow_mode = coalesce($7, slow_mode), status = coalesce($8, status),
+         category = coalesce($9, category), position = coalesce($10, position), max_length = coalesce($11, max_length) where id = $1`,
+      [id, p.name ?? null, p.description ?? null, p.rules ?? null, p.announcement !== undefined, p.announcement || null, p.slowModeSeconds ?? null, p.status ?? null, p.category ?? null, p.position ?? null, p.maxLength ?? null],
     );
-    await audit(q, me, { ...entry(text ? editPermission : p.status !== undefined ? 'room.close' : slowPermission, p.status !== undefined ? 'room.status' : text ? 'room.update' : 'room.slowmode'), diff });
+    await audit(q, me, { ...entry(layout ? 'room.update' : text ? editPermission : p.status !== undefined ? 'room.close' : slowPermission, p.status !== undefined ? 'room.status' : text || layout ? 'room.update' : 'room.slowmode'), diff });
   });
   await roomChanged(c, id);
 }
@@ -496,15 +595,20 @@ export async function listProposals(c: Ctx, me: Me) {
 export async function decideProposal(c: Ctx, me: Me, id: Id, approve: boolean, category: 'lounge' | 'topic', answer: string) {
   const entry = { permission: 'room.create' as const, action: approve ? 'room.approve' : 'room.reject', objectType: 'proposal', objectId: id, reason: answer };
   await requirePermission(c.db, me, 'room.create', entry);
+  let proposer: Id | null = null;
   const roomId = await c.db.tx(async (q) => {
     const p = await q.one(`select * from room_proposals where id = $1 and status = 'submitted' for update`, [id]);
     if (!p) throw notFound('Dieser Vorschlag ist schon erledigt.');
     let created: Id | null = null;
     if (approve) created = await insertRoom(q, p.name, p.description, category);
     await q.run('update room_proposals set status = $2, room_id = $3, answer = $4, decided_by = $5, decided_at = now() where id = $1', [id, approve ? 'approved' : 'rejected', created, answer, me.id]);
+    if (approve && p.user_id !== me.id) await contribution(q, p.user_id, `proposal:${id}`, me.id, 'Raumvorschlag umgesetzt');
+    await note(q, p.user_id, { kind: 'proposal', text: `${approve ? `Dein Raum „${p.name}“ ist eröffnet.` : `Dein Vorschlag „${p.name}“ wird nicht umgesetzt.`} ${answer}`, url: created ? `/rooms/${created}` : '/rooms' });
+    proposer = p.user_id;
     await audit(q, me, entry);
     return created;
   });
+  if (proposer) ring(c, proposer);
   if (roomId) await roomChanged(c, roomId);
 }
 

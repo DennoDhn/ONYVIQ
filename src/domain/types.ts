@@ -364,4 +364,34 @@ export interface CommunityEvent {
   roomId: Id;
   hostNick: string;
   startsAt: Millis;
+  endsAt?: Millis;
+}
+
+/** A small game for two inside a private conversation (module `games`). */
+export interface GameMatch {
+  id: Id;
+  conversationId: Id;
+  game: 'four' | 'three';
+  /** Begins. */
+  playerA: Id;
+  playerB: Id;
+  status: 'invited' | 'active' | 'finished' | 'declined' | 'cancelled';
+  moves: number[];
+  winnerId?: Id;
+  updatedAt: Millis;
+}
+
+export type NoticeKind = 'mention' | 'reply' | 'report' | 'proposal' | 'appeal' | 'sanction' | 'security' | 'rank' | 'event' | 'game' | 'role';
+/** Something that concerns this person and waits until they look. */
+export interface Notice {
+  id: number;
+  kind: NoticeKind;
+  actorId?: Id;
+  text: string;
+  /** Where it leads inside the app. */
+  url?: string;
+  channelId?: Id;
+  messageId?: Id;
+  at: Millis;
+  seen: boolean;
 }

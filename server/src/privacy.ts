@@ -14,7 +14,7 @@ import type { Me } from './session';
 export async function exportData(c: Ctx, me: Me) {
   const q = c.db;
   const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
-  const [profile, sessions, messages, reactions, rooms, favorites, saved, blocks, mutes, reports, sanctions, grants, proposals] = await Promise.all([
+  const [profile, sessions, messages, reactions, rooms, favorites, saved, blocks, mutes, reports, sanctions, grants, proposals, passkeys, notices, thanks, reminders, games, signal] = await Promise.all([
     q.one('select * from profiles where user_id = $1', [me.id]),
     q.rows('select device, created_at, seen_at, expires_at from sessions where user_id = $1', [me.id]),
     q.rows('select channel_id, text, created_at, edited_at, deleted from messages where author_id = $1 order by created_at', [me.id]),
@@ -27,7 +27,13 @@ export async function exportData(c: Ctx, me: Me) {
     q.rows('select category, note, created_at, status from cases where reporter_id = $1', [me.id]),
     q.rows('select s.kind, s.reason, s.created_at, s.expires_at, s.revoked_at, a.text as appeal, a.answer from sanctions s left join appeals a on a.sanction_id = s.id where s.user_id = $1', [me.id]),
     q.rows('select role, scope_kind, scope_id, granted_at, revoked_at from role_grants where user_id = $1', [me.id]),
-    q.rows('select name, description, status, created_at from room_proposals where user_id = $1', [me.id]),
+    q.rows('select name, description, status, answer, created_at from room_proposals where user_id = $1', [me.id]),
+    q.rows('select label, synced, created_at, used_at from passkeys where user_id = $1', [me.id]),
+    q.rows('select n.kind, n.text, p.nick as von, n.created_at, n.seen_at from notices n left join profiles p on p.user_id = n.actor_id where n.user_id = $1 order by n.id', [me.id]),
+    q.rows(`select kind, day::text as tag, reason from reputation_events where user_id = $1 order by day`, [me.id]),
+    q.rows('select e.title, e.starts_at from event_reminders r join community_events e on e.id = r.event_id where r.user_id = $1', [me.id]),
+    q.rows('select game, status, winner_id = $1 as gewonnen, created_at from game_matches where $1 in (player_a, player_b)', [me.id]),
+    q.rows('select kind, status, title, body, created_at from signal_items where author_id = $1', [me.id]),
   ]);
   const conversations = await listConversations(q, me.id);
   const nicks = await c.people.load(conversations.map((x) => x.peerId));
@@ -49,6 +55,12 @@ export async function exportData(c: Ctx, me: Me) {
     massnahmen: times(sanctions),
     rollen: times(grants),
     raumvorschlaege: times(proposals),
+    passkeys: times(passkeys),
+    mitteilungen: times(notices),
+    anerkennung: thanks,
+    erinnerungen: reminders.map((r) => ({ termin: r.title, beginn: iso(r.starts_at) })),
+    spiele: times(games),
+    signalBeitraege: times(signal),
   };
 }
 
@@ -80,10 +92,15 @@ export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'>, userId: Id)
     const touched = (await q.rows('select distinct channel_id from messages where author_id = $1 order by channel_id', [userId])).map((r) => r.channel_id as Id);
     for (const ch of touched) await blankAll(q, ch, userId);
     await q.run('update messages set mentions = array_remove(mentions, $1) where mentions @> array[$1::uuid]', [userId]);
-    for (const t of ['reactions', 'saved_messages', 'room_favorites', 'room_members', 'sessions', 'email_tokens', 'push_subscriptions', 'mutes', 'blocks', 'room_proposals']) await q.run(`delete from ${t} where user_id = $1`, [userId]);
+    for (const t of ['reactions', 'saved_messages', 'room_favorites', 'room_members', 'sessions', 'email_tokens', 'push_subscriptions', 'mutes', 'blocks', 'room_proposals', 'passkeys', 'notices', 'reputation_events', 'event_reminders']) await q.run(`delete from ${t} where user_id = $1`, [userId]);
     await q.run('delete from mutes where target_id = $1', [userId]);
     await q.run('delete from blocks where target_id = $1', [userId]);
     await q.run(`update conversations set state = 'ended', note = case when requested_by = $1 then null else note end where user_a = $1 or user_b = $1`, [userId]);
+    // What this person told others goes as well: thanks they gave, notices that name them, games.
+    await q.run(`delete from reputation_events where kind = 'helpful-thanks' and source = $1::text`, [userId]);
+    await q.run('delete from notices where actor_id = $1', [userId]);
+    await q.run('delete from game_matches where player_a = $1 or player_b = $1', [userId]);
+    await q.run('update community_events set host_id = null where host_id = $1', [userId]);
     await q.run('update role_grants set revoked_at = now() where user_id = $1 and revoked_at is null', [userId]);
     await q.run('update rooms set host_id = null where host_id = $1', [userId]);
     await q.run('update media set removed_at = now() where owner_id = $1', [userId]);

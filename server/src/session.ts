@@ -44,9 +44,9 @@ export function deviceLabel(ua = ''): string {
   return `${b} · ${o}`;
 }
 
-export async function createSession(q: Q, userId: Id, ua: string | undefined, mfa: boolean): Promise<string> {
+export async function createSession(q: Q, userId: Id, ua: string | undefined, mfa: boolean, passkeyId?: Id): Promise<string> {
   const token = newToken();
-  await q.run(`insert into sessions (token_hash, user_id, mfa, device, expires_at) values ($1, $2, $3, $4, now() + make_interval(days => $5))`, [sha256(token), userId, mfa, deviceLabel(ua), SESSION_DAYS]);
+  await q.run(`insert into sessions (token_hash, user_id, mfa, device, passkey_id, expires_at) values ($1, $2, $3, $4, $5, now() + make_interval(days => $6))`, [sha256(token), userId, mfa, deviceLabel(ua), passkeyId ?? null, SESSION_DAYS]);
   return token;
 }
 
@@ -90,7 +90,7 @@ export async function loadGrants(q: Q, userId: Id): Promise<PermissionGrant[]> {
 export async function authenticate(c: Ctx, token: string | undefined): Promise<Me | null> {
   if (!token || token.length > 100) return null;
   const row = await c.db.one(
-    `select s.id as session_id, s.mfa, s.seen_at, s.expires_at, u.*, p.nick, p.presence, p.interests, p.prefs
+    `select s.id as session_id, s.mfa, s.seen_at, s.expires_at, u.*, p.nick, p.presence, p.interests, p.prefs, p.welcomed_at
        from sessions s join users u on u.id = s.user_id join profiles p on p.user_id = u.id
       where s.token_hash = $1 and s.expires_at > now() and u.status <> 'deleted'`,
     [sha256(token)],

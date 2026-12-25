@@ -4,6 +4,7 @@ import { LIMITS, excerpt, extractMentionNicks, nickKey, normalizeInput, tokenize
 import { audit, requirePermission } from './audit';
 import type { Ctx } from './ctx';
 import { isUniqueViolation, type Q, type Row } from './db';
+import { onMessage } from './notices';
 import { conflict, forbidden, invalid, limited, notFound } from './errors';
 import { assertMayWrite, isNewcomerRow, may, type Me } from './session';
 
@@ -174,6 +175,7 @@ export async function send(c: Ctx, me: Me, input: SendInput): Promise<Message> {
   }
   c.counters.messages++;
   const [msg] = await publish(c, ch, [id]);
+  void onMessage(c, msg!, ch).catch((e: Error) => c.log.warn({ err: e.message }, 'notice failed'));
   void c.push.onMessage(msg!, ch).catch((e: Error) => c.log.warn({ err: e.message }, 'push failed'));
   return msg!;
 }

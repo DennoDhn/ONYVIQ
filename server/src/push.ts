@@ -26,13 +26,14 @@ export function inQuietHours(timeZone: string, now = new Date()): boolean {
   return h >= 22 || h < 7;
 }
 
-type Kind = 'mention' | 'private' | 'request' | 'case';
+type Kind = 'mention' | 'private' | 'request' | 'case' | 'event';
 /** Neutral texts: neither names nor message contents reach a push service or a lock screen. */
 const TEXT: Record<Kind, { title: string; url: string }> = {
   mention: { title: 'Jemand hat dich erwähnt oder dir geantwortet', url: '#/global' },
   private: { title: 'Neue private Nachricht', url: '#/private' },
   request: { title: 'Neue Nachrichtenanfrage', url: '#/private' },
   case: { title: 'Dringende Meldung im Council', url: '#/council' },
+  event: { title: 'Ein Termin, an den du erinnert werden wolltest, beginnt gleich', url: '#/global' },
 };
 const PREF: Partial<Record<Kind, keyof UserPreferences>> = { mention: 'notifyMentions', private: 'notifyPrivate', request: 'notifyRequests' };
 

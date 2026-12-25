@@ -22,10 +22,12 @@ const schema = z.object({
   REQUIRE_TEAM_MFA: bool(true),
   FEATURE_PRIVATE_IMAGES: bool(false),
   FEATURE_SIGNAL: bool(false),
+  FEATURE_GAMES: bool(false),
   MAX_CONNECTIONS: int(400, 1, 20000),
   MAX_CONNECTIONS_PER_USER: int(6, 1, 50),
   ROOM_RETENTION_DAYS: int(90, 0, 3650),
   CASE_RETENTION_DAYS: int(180, 30, 3650),
+  NOTICE_RETENTION_DAYS: int(60, 7, 365),
   DELETION_GRACE_DAYS: int(7, 0, 30),
   SMTP_URL: z.string().default(''),
   MAIL_FROM: z.string().default(''),
@@ -61,6 +63,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (live && c.REGISTRATION === 'open' && !c.PUBLIC_RELEASE_APPROVED) problems.push('Offene Registrierung erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
   if (live && c.REGISTRATION === 'open' && !c.SMTP_URL) problems.push('Offene Registrierung braucht E-Mail-Bestätigung (SMTP_URL)');
   if (live && c.FEATURE_PRIVATE_IMAGES && !c.PUBLIC_RELEASE_APPROVED) problems.push('Private Bilder erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
+  if (live && c.FEATURE_SIGNAL && !c.PUBLIC_RELEASE_APPROVED) problems.push('ONYVIQ Signal erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
   if (live && !c.REQUIRE_TEAM_MFA) problems.push('Teamrollen brauchen in Alpha und Produktion eine Zwei-Faktor-Anmeldung');
   if (c.APP_ENV === 'production' && (!c.IMPRINT_URL || !c.PRIVACY_URL || !c.TERMS_URL)) problems.push('IMPRINT_URL, PRIVACY_URL und TERMS_URL fehlen');
   if (c.FEATURE_PRIVATE_IMAGES && !c.MEDIA_DIR) problems.push('MEDIA_DIR fehlt');

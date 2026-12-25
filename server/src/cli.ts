@@ -18,7 +18,7 @@ const HELP = `ONYVIQ-Verwaltung
   create-owner --email <a> --nick <n>     Erstes Owner-Konto anlegen (fragt nach dem Passwort)
   invite [--uses 1] [--days 14] [--label] Einladungscode erzeugen
   set-password --email <a>                Passwort neu setzen und alle Sitzungen beenden
-  reset-2fa --email <a>                   Zwei-Faktor-Anmeldung entfernen (verlorenes Gerät)
+  reset-2fa --email <a>                   Zweiten Faktor und Passkeys entfernen (verlorenes Gerät)
   reapply-erasures                        Nach einer Wiederherstellung: Kontolöschungen erneut ausführen
   check-config                            Konfiguration prüfen
   vapid                                   Schlüsselpaar für Push-Nachrichten erzeugen`;
@@ -110,6 +110,7 @@ async function run() {
         const u = await userByMail(db, need('email'));
         await db.tx(async (q) => {
           await q.run(`update users set totp_enabled_at = null, totp_secret = null, recovery_hashes = '{}' where id = $1`, [u.id]);
+          await q.run('delete from passkeys where user_id = $1', [u.id]);
           await q.run('delete from sessions where user_id = $1', [u.id]);
           await audit(q, null, { permission: 'user.manage', action: 'account.2fa-reset', objectType: 'account', objectId: u.id });
         });

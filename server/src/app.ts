@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { INTERESTS, REACTIONS, REPORT_CATEGORIES, type Role } from '../../src/domain/types';
 import { ROLE_PERMISSIONS } from '../../src/domain/permissions';
 import { TITLE_META } from '../../src/domain/reputation';
+import { GAME_IDS } from '../../src/domain/games';
+import { SIGNAL_KINDS } from '../../src/domain/signal';
 import * as account from './account';
 import { requirePermission } from './audit';
 import * as chat from './chat';
@@ -17,14 +19,21 @@ import type { Ctx, Log } from './ctx';
 import { Db } from './db';
 import * as direct from './direct';
 import { AppError, forbidden, invalid, notFound, unauthorized } from './errors';
+import * as events from './events';
+import * as games from './games';
 import { housekeeping } from './housekeeping';
 import { Hub, type Conn } from './hub';
 import { createMailer, type Mailer } from './mail';
 import * as media from './media';
+import * as monitor from './monitor';
+import * as notices from './notices';
+import * as passkeys from './passkeys';
 import { People } from './people';
 import * as privacy from './privacy';
 import { assertEndpoint, Pusher } from './push';
 import { assertMayWrite, authenticate, may, readCookie, requestToken, setCookie, cookieName, type Me } from './session';
+import * as reputation from './reputation';
+import * as signal from './signal';
 import { Buckets } from './throttle';
 
 export interface App {
@@ -66,7 +75,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
         .catch((e: Error) => log.warn({ err: e.message }, 'presence update failed')),
   });
   const people = new People(db, hub.isOnline);
-  const ctx: Ctx = { cfg, db, hub, people, log, counters, keys: new Keys(cfg.APP_SECRET), mail: opts.mailer ?? createMailer(cfg), push: new Pusher(cfg, db, hub, people, opts.push) };
+  const ctx: Ctx = { cfg, db, hub, people, log, counters, challenges: new Map(), keys: new Keys(cfg.APP_SECRET), mail: opts.mailer ?? createMailer(cfg), push: new Pusher(cfg, db, hub, people, opts.push) };
 
   const loop = monitorEventLoopDelay({ resolution: 20 });
   loop.enable();
@@ -93,6 +102,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     counters.errors++;
     // Route pattern instead of the address, message instead of the data.
     log.error({ route: req.routeOptions.url, method: req.method, err: err.message, code: (err as { code?: string }).code, stack: err.stack?.split('\n').slice(0, 6) }, 'request failed');
+    void monitor.recordFault(ctx, 'server', { message: `${req.method} ${req.routeOptions.url ?? '?'}: ${err.message}`, version: opts.version }).catch(() => {});
     return reply.code(503).send({ error: 'unavailable', message: 'Gerade nicht erreichbar. Bitte versuche es gleich noch einmal.' });
   });
 
@@ -180,6 +190,15 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   open('POST', '/login', { body: z.object({ email: z.string().max(254), password, code: z.string().max(30).optional() }) }, async ({ body, req, reply }) => start(reply, await account.login(ctx, body, req.ip, req.headers['user-agent'])));
   open('POST', '/password/forgot', { body: z.object({ email: z.string().max(254) }) }, ({ body, req }) => account.requestReset(ctx, body.email, req.ip));
   open('POST', '/password/reset', { body: z.object({ token: z.string().max(100), password }) }, ({ body }) => account.resetPassword(ctx, body.token, body.password));
+  open('POST', '/invite', { body: z.object({ code: z.string().trim().min(1).max(40) }) }, ({ body, req }) => account.checkInvite(ctx, body.code, req.ip));
+  const b64 = (max: number) => z.string().max(max).regex(/^[\w-]+$/);
+  open('POST', '/passkeys/login/start', {}, () => passkeys.startLogin(ctx));
+  open('POST', '/passkeys/login', { body: z.object({ id: b64(1400), clientDataJSON: b64(4000), authenticatorData: b64(4000), signature: b64(2000) }) }, async ({ body, req, reply }) => start(reply, await passkeys.login(ctx, body, req.ip, req.headers['user-agent'])));
+  // Faults of the app. No sign-in needed: some happen before it. Counted without any reference to a person.
+  const faults = new Buckets(0.2, 20);
+  open('POST', '/faults', { body: z.object({ message: z.string().max(500), place: z.string().max(200).default(''), version: z.string().max(40).default('') }) }, async ({ body, req }) => {
+    if (faults.take(req.ip)) await monitor.recordFault(ctx, 'app', body);
+  });
   open('POST', '/verify', { body: z.object({ token: z.string().max(100) }) }, ({ body }) => account.verifyEmail(ctx, body.token));
 
   /* ------------------------------------------------------------- account */
@@ -206,6 +225,16 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   route('POST', '/2fa/start', { body: z.object({ password }) }, (me, { body }) => account.startTotp(ctx, me, body.password));
   route('POST', '/2fa/enable', { body: z.object({ code: z.string().max(30) }) }, (me, { body }) => account.enableTotp(ctx, me, body.code));
   route('POST', '/2fa/disable', { body: z.object({ password }) }, (me, { body }) => account.disableTotp(ctx, me, body.password));
+  route('GET', '/passkeys', {}, (me) => passkeys.list(ctx, me));
+  const label = z.string().trim().min(1).max(40);
+  route('POST', '/passkeys/start', { body: z.object({ password }) }, (me, { body }) => passkeys.startCreate(ctx, me, body.password));
+  route('POST', '/passkeys', { body: z.object({ id: b64(1400), clientDataJSON: b64(4000), authenticatorData: b64(4000), publicKey: b64(2000), algorithm: z.number().int(), label }) }, (me, { body }) => passkeys.finishCreate(ctx, me, body));
+  route('PATCH', '/passkeys/:passkey', { body: z.object({ label }) }, (me, { p, body }) => passkeys.rename(ctx, me, p.passkey!, body.label));
+  route('POST', '/passkeys/:passkey/remove', { body: z.object({ password }) }, (me, { p, body }) => passkeys.remove(ctx, me, p.passkey!, body.password));
+  route('POST', '/welcomed', {}, async (me) => void (await db.run('update profiles set welcomed_at = coalesce(welcomed_at, now()) where user_id = $1', [me.id])));
+  route('GET', '/notices', { query: z.object({ before: z.coerce.number().int().min(0).optional() }) }, (me, { query }) => notices.list(ctx, me, query.before));
+  route('POST', '/notices/seen', { body: z.object({ id: z.number().int().min(0), channelId }).partial() }, (me, { body }) => notices.seen(ctx, me, body));
+  route('GET', '/recognition', {}, (me) => reputation.basisOf(ctx, me.id));
   route('GET', '/export', { evenIfLocked: true }, (me, { reply }) => {
     reply.header('content-disposition', 'attachment; filename="onyviq-meine-daten.json"');
     return privacy.exportData(ctx, me);
@@ -307,6 +336,9 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
         announcement: z.string().trim().max(200).nullable().optional(),
         slowModeSeconds: z.number().int().min(0).max(3600).optional(),
         status: z.enum(['active', 'closed', 'archived']).optional(),
+        category: z.enum(['lounge', 'topic']).optional(),
+        position: z.number().int().min(1).max(999).optional(),
+        maxLength: z.number().int().min(50).max(2000).optional(),
         reason,
       }),
     },
@@ -314,6 +346,43 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   );
   route('POST', '/rooms', { body: z.object({ name: roomName, description: roomText, category: z.enum(['lounge', 'topic']) }) }, async (me, { body }) => ({ id: await council.createRoom(ctx, me, body.name, body.description, body.category) }));
   route('POST', '/proposals', { body: z.object({ name: roomName, description: roomText }) }, (me, { body }) => council.propose(ctx, me, body.name, body.description));
+
+  /* -------------------------------------------------------------- events */
+
+  route('GET', '/events', {}, (me) => events.upcoming(ctx, me));
+  route('PUT', '/events/:event/reminder', { body: onOff }, (me, { p, body }) => events.remind(ctx, me, p.event!, body.on));
+  route('GET', '/council/events', {}, (me) => events.manage(ctx, me));
+  route('POST', '/council/events', { body: z.object({ title: z.string().trim().min(3).max(60), description: z.string().trim().max(280).default(''), roomId: channelId, startsAt: z.number().int(), hours: z.number().int().min(1).max(24).default(2) }) }, (me, { body }) => events.submit(ctx, me, body));
+  route('POST', '/council/events/:event', { body: z.object({ approve: z.boolean(), reason }) }, (me, { p, body }) => events.decide(ctx, me, p.event!, body.approve, body.reason));
+
+  /* ------------------------------------------- modules, off by default */
+
+  if (cfg.FEATURE_SIGNAL) {
+    const when = z.number().int().min(0).max(8.64e12).optional();
+    const item = z.object({
+      kind: z.enum(SIGNAL_KINDS),
+      title: z.string().trim().min(5).max(120),
+      body: z.string().trim().min(1).max(4000),
+      region: z.string().max(40).optional(),
+      place: z.string().trim().max(80).optional(),
+      sources: z.array(z.object({ name: z.string().trim().min(1).max(80), url: z.string().max(500).regex(/^https:\/\//, 'Quellen brauchen eine https-Adresse.').optional() })).max(5).default([]),
+      startsAt: when,
+      expiresAt: when,
+    });
+    route('GET', '/signal', { query: z.object({ region: z.string().max(40).optional(), kind: z.enum(SIGNAL_KINDS).optional(), before: z.coerce.number().int().min(0).optional() }) }, (_me, { query }) => signal.feed(ctx, query));
+    route('GET', '/signal/desk', {}, (me) => signal.desk(ctx, me));
+    route('POST', '/signal/items', { body: item }, (me, { body }) => signal.saveDraft(ctx, me, body));
+    route('PUT', '/signal/items/:item', { body: item }, (me, { p, body }) => signal.saveDraft(ctx, me, body, p.item));
+    route('POST', '/signal/items/:item/step', { body: z.object({ step: z.enum(['submit', 'publish', 'return', 'correct', 'retract', 'discard']), reason: z.string().trim().max(300).optional(), body: z.string().max(4000).optional() }) }, (me, { p, body }) => signal.step(ctx, me, p.item!, body.step, body));
+    route('PUT', '/signal/regions', { body: z.object({ regions: z.array(z.object({ id: z.string().regex(/^[a-z0-9-]{2,40}$/), name: z.string().trim().min(2).max(60) })).max(60) }) }, (me, { body }) => signal.saveRegions(ctx, me, body.regions));
+  }
+  if (cfg.FEATURE_GAMES) {
+    route('GET', '/conversations/:conv/game', {}, (me, { p }) => games.current(ctx, me, p.conv!));
+    route('POST', '/conversations/:conv/game', { body: z.object({ game: z.enum(GAME_IDS) }) }, (me, { p, body }) => games.invite(ctx, me, p.conv!, body.game));
+    route('POST', '/games/:match/respond', { body: z.object({ accept: z.boolean() }) }, (me, { p, body }) => games.respond(ctx, me, p.match!, body.accept));
+    route('POST', '/games/:match/move', { body: z.object({ at: z.number().int().min(0).max(100), count: z.number().int().min(0).max(100) }) }, (me, { p, body }) => games.move(ctx, me, p.match!, body.at, body.count));
+    route('POST', '/games/:match/leave', {}, (me, { p }) => games.leave(ctx, me, p.match!));
+  }
 
   /* ------------------------------------------------------- conversations */
 
@@ -342,7 +411,11 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   );
   route('GET', '/council/appeals', {}, (me) => council.listAppeals(ctx, me));
   route('POST', '/council/appeals/:appeal', { body: z.object({ overturn: z.boolean(), answer: reason }) }, (me, { p, body }) => council.decideAppeal(ctx, me, p.appeal!, body.overturn, body.answer));
-  route('GET', '/council/accounts', { query: z.object({ q: z.string().trim().max(20).default('') }) }, (me, { query }) => council.findAccounts(ctx, me, query.q));
+  route('GET', '/council/accounts', { query: z.object({ q: z.string().trim().max(20).default(''), filter: z.enum(['all', 'team', 'sanctioned', 'new']).default('all'), offset: z.coerce.number().int().min(0).max(100_000).default(0) }) }, (me, { query }) => council.findAccounts(ctx, me, query.q, query.filter, query.offset));
+  route('GET', '/council/accounts/:user/history', {}, (me, { p }) => council.accountHistory(ctx, me, p.user!));
+  route('POST', '/council/accounts/:user/reset-2fa', { body: z.object({ reason }) }, (me, { p, body }) => council.resetSecondFactor(ctx, me, p.user!, body.reason));
+  route('POST', '/council/accounts/:user/password-link', { body: z.object({ reason }) }, (me, { p, body }) => council.passwordLink(ctx, me, p.user!, body.reason));
+  route('POST', '/council/accounts/:user/recognition', { body: z.object({ title: z.enum(Object.keys(TITLE_META) as (keyof typeof TITLE_META)[]).optional(), reason }) }, (me, { p, body }) => reputation.recognise(ctx, me, p.user!, body));
   route('POST', '/council/accounts/:user/sanctions', { body: z.object({ action: z.enum(['warn', 'timeout', 'restrict', 'suspend']), reason, hours: z.number().int().min(1).max(24 * 90).optional() }) }, (me, { p, body }) => council.sanctionDirectly(ctx, me, p.user!, body.action, body.reason, body.hours));
   route('POST', '/council/sanctions/:sanction/revoke', { body: z.object({ reason }) }, (me, { p, body }) => council.revokeSanction(ctx, me, p.sanction!, body.reason));
   route('PUT', '/council/accounts/:user/role-check', { body: z.object({ on: z.boolean(), reason }) }, (me, { p, body }) => council.setRoleCheck(ctx, me, p.user!, body.on, body.reason));
@@ -354,12 +427,12 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     return db.tx((q) => council.createInvite(q, me, body.label, body.maxUses, body.days));
   });
   route('DELETE', '/council/invites/:invite', {}, (me, { p }) => council.revokeInvite(ctx, me, p.invite!));
-  route('GET', '/council/audit', { query: z.object({ before: cursor.optional() }) }, (me, { query }) => council.listAudit(ctx, me, query.before));
+  route('GET', '/council/audit', { query: z.object({ before: cursor.optional(), q: z.string().trim().max(60).optional(), outcome: z.enum(['success', 'denied', 'error']).optional() }) }, (me, { query }) => council.listAudit(ctx, me, query));
   route('GET', '/council/proposals', {}, (me) => council.listProposals(ctx, me));
   route('POST', '/council/proposals/:proposal', { body: z.object({ approve: z.boolean(), category: z.enum(['lounge', 'topic']).default('topic'), answer: reason }) }, (me, { p, body }) => council.decideProposal(ctx, me, p.proposal!, body.approve, body.category, body.answer));
   route('GET', '/council/status', {}, async (me) => {
     if (!may(me, 'user.suspend')) throw forbidden();
-    return metrics();
+    return { ...(await metrics()), ...(await monitor.overview(ctx)), registration: cfg.REGISTRATION, modules: { signal: cfg.FEATURE_SIGNAL, games: cfg.FEATURE_GAMES, privateImages: cfg.FEATURE_PRIVATE_IMAGES, mail: ctx.mail.enabled, push: ctx.push.enabled } };
   });
 
   /* ----------------------------------------------------------- operation */
@@ -490,7 +563,18 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   /* ----------------------------------------------------------- lifecycle */
 
   const tidy = () => housekeeping(ctx).then((r) => log.info(r, 'housekeeping')).catch((e: Error) => log.error({ err: e.message }, 'housekeeping failed'));
-  const timers = cfg.APP_ENV === 'test' ? [] : [setInterval(tidy, 3600_000), setTimeout(tidy, 30_000)];
+  const remind = () => events.sendReminders(ctx).catch((e: Error) => log.warn({ err: e.message }, 'reminders failed'));
+  // Five-minute samples: counts are differences, so a restart does not distort them.
+  let last = { ...counters };
+  const sample = async () => {
+    const m = await metrics();
+    const now = { ...counters };
+    await monitor.saveSample(ctx, { ...m, messages: now.messages - last.messages, errors: now.errors - last.errors, dropped: now.dropped - last.dropped });
+    last = now;
+    loop.reset();
+  };
+  const observe = () => sample().catch((e: Error) => log.warn({ err: e.message }, 'sample failed'));
+  const timers = cfg.APP_ENV === 'test' ? [] : [setInterval(tidy, 3600_000), setTimeout(tidy, 30_000), setInterval(remind, 60_000), setInterval(observe, 300_000), setTimeout(observe, 20_000)];
   timers.forEach((t) => t.unref());
 
   return {

@@ -8,11 +8,19 @@ import { openCaseCount } from './council';
 import { base32, burnPassword, codeHash, hashPassword, matchTotp, newToken, readableCode, sha256, verifyPassword } from './crypto';
 import type { Ctx } from './ctx';
 import { isUniqueViolation, type Q, type Row } from './db';
+import { upcoming } from './events';
 import { listConversations, pushConversation } from './direct';
 import { AppError, conflict, forbidden, invalid, notFound } from './errors';
+import { note, ring, unseen } from './notices';
 import { createSession, type Me } from './session';
 import { clearThrottle, throttle } from './throttle';
 import { randomBytes, randomInt } from 'node:crypto';
+
+/** Tells a person before they fill in the whole form that a code no longer works. */
+export async function checkInvite(c: Ctx, code: string, ip: string): Promise<{ valid: boolean }> {
+  await throttle(c.db, `invite:${c.keys.pseudonym('ip', ip).toString('base64url')}`, 20, 3600);
+  return { valid: !!(await c.db.one('select 1 from invites where code_hash = $1 and revoked_at is null and expires_at > now() and uses < max_uses', [codeHash(code)])) };
+}
 
 export const emailKey = (email: string) => email.trim().toLowerCase().normalize('NFKC');
 
@@ -70,7 +78,7 @@ export async function nickAvailable(c: Ctx, nick: string, selfId?: Id): Promise<
 
 /* ------------------------------------------------------------ mail tokens */
 
-async function mailToken(q: Q, userId: Id, purpose: 'verify' | 'reset', hours: number) {
+export async function mailToken(q: Q, userId: Id, purpose: 'verify' | 'reset', hours: number) {
   const token = newToken();
   await q.run('delete from email_tokens where user_id = $1 and purpose = $2', [userId, purpose]);
   await q.run('insert into email_tokens (token_hash, user_id, purpose, expires_at) values ($1, $2, $3, now() + make_interval(hours => $4))', [sha256(token), userId, purpose, hours]);
@@ -128,7 +136,9 @@ export async function setPassword(c: Ctx, userId: Id, password: string, keepSess
     await q.run('update users set password_hash = $2 where id = $1', [userId, hash]);
     await q.run('delete from sessions where user_id = $1 and id is distinct from $2', [userId, keepSession ?? null]);
     await q.run('delete from email_tokens where user_id = $1', [userId]);
+    await note(q, userId, { kind: 'security', text: 'Dein Passwort wurde geändert. Das warst nicht du? Setze es zurück und prüfe deine Passkeys.', url: '/profile' });
   });
+  ring(c, userId);
   c.hub.closeWhere((x) => x.userId === userId && x.sessionId !== keepSession);
 }
 
@@ -205,7 +215,9 @@ export async function enableTotp(c: Ctx, me: Me, code: string): Promise<{ recove
     await q.run('update sessions set mfa = true where id = $1', [me.sessionId]);
     // Other devices signed in without the second factor.
     await q.run('delete from sessions where user_id = $1 and id <> $2', [me.id, me.sessionId]);
+    await note(q, me.id, { kind: 'security', text: 'Zweiter Faktor eingeschaltet.', url: '/profile' });
   });
+  ring(c, me.id);
   c.hub.closeWhere((x) => x.userId === me.id && x.sessionId !== me.sessionId);
   c.hub.closeWhere((x) => x.sessionId === me.sessionId, 4000, 'rights changed');
   return { recovery };
@@ -215,8 +227,11 @@ export async function disableTotp(c: Ctx, me: Me, password: string) {
   await confirmPassword(c, me, password);
   await c.db.tx(async (q) => {
     await q.run(`update users set totp_enabled_at = null, totp_secret = null, recovery_hashes = '{}' where id = $1`, [me.id]);
-    await q.run('update sessions set mfa = false where user_id = $1', [me.id]);
+    // Sessions opened with a passkey keep their second factor.
+    await q.run('update sessions set mfa = false where user_id = $1 and passkey_id is null', [me.id]);
+    await note(q, me.id, { kind: 'security', text: 'Zweiter Faktor ausgeschaltet. Das warst nicht du? Ändere sofort dein Passwort.', url: '/profile' });
   });
+  ring(c, me.id);
   c.hub.closeWhere((x) => x.userId === me.id, 4000, 'rights changed');
 }
 
@@ -295,6 +310,7 @@ export async function bootstrap(c: Ctx, me: Me) {
       /** Team roles exist but this session has no second factor yet. */
       mfaNeeded: !!me.row.role_checked_at && !me.actor.roleChecked && me.actor.grants.length > 0,
       mfa: !!me.row.totp_enabled_at,
+      welcome: !me.row.welcomed_at,
       suspended: me.sanctions.some((s) => s.kind === 'suspend'),
       restricted: !!me.actor.restricted,
       timeoutUntil: me.timeoutUntil,
@@ -306,7 +322,7 @@ export async function bootstrap(c: Ctx, me: Me) {
     serverTime: Date.now(),
   };
   if (locked) return { ...base, locked: true as const };
-  const [rooms, favorites, saved, blocks, mutes, conversations, openCases] = await Promise.all([
+  const [rooms, favorites, saved, blocks, mutes, conversations, openCases, events, notices] = await Promise.all([
     c.db.rows('select r.*, m.user_id is not null as joined from rooms r left join room_members m on m.room_id = r.id and m.user_id = $1 order by r.position, r.name', [me.id]),
     c.db.rows('select room_id from room_favorites where user_id = $1', [me.id]),
     listSaved(c, me.id),
@@ -314,6 +330,8 @@ export async function bootstrap(c: Ctx, me: Me) {
     c.db.rows('select target_id from mutes where user_id = $1', [me.id]),
     listConversations(c.db, me.id),
     openCaseCount(c, me),
+    upcoming(c, me),
+    unseen(c, me),
   ]);
   const blocked = blocks.map((r) => r.target_id as Id);
   const muted = mutes.map((r) => r.target_id as Id);
@@ -329,6 +347,8 @@ export async function bootstrap(c: Ctx, me: Me) {
     muted,
     conversations,
     openCases,
+    ...events,
+    notices,
     people: await c.people.views([...blocked, ...muted, ...hosts, ...conversations.map((x) => x.peerId)]),
     features: features(c),
     council: canSomewhere(me.actor, 'council.access'),
@@ -341,6 +361,7 @@ export const features = (c: Ctx) => ({
   mail: c.mail.enabled,
   privateImages: c.cfg.FEATURE_PRIVATE_IMAGES,
   signal: c.cfg.FEATURE_SIGNAL,
+  games: c.cfg.FEATURE_GAMES,
   pushKey: c.cfg.VAPID_PUBLIC_KEY || null,
   imprint: c.cfg.IMPRINT_URL || null,
   privacy: c.cfg.PRIVACY_URL || null,

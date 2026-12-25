@@ -1,7 +1,10 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Ctx } from './ctx';
+import { tidyGames } from './games';
 import { eraseUser } from './privacy';
+import { updateReputation } from './reputation';
+import { tidySignal } from './signal';
 
 /** Deadlines and retention. Runs hourly in the service; every step is safe to repeat. */
 export async function housekeeping(c: Ctx) {
@@ -41,6 +44,14 @@ export async function housekeeping(c: Ctx) {
        and not exists (select 1 from sanctions s where s.case_id = c.id and s.revoked_at is null and (s.expires_at is null or s.expires_at > now()) and s.kind in ('timeout', 'room-ban', 'restrict', 'suspend'))`,
     [cfg.CASE_RETENTION_DAYS],
   );
+
+  report.notices = await db.run('delete from notices where created_at < now() - make_interval(days => $1)', [cfg.NOTICE_RETENTION_DAYS]);
+  await db.run(`delete from error_reports where day < current_date - 30`);
+  await db.run(`delete from ops_samples where at < now() - interval '14 days'`);
+  await db.run(`delete from community_events where ends_at < now() - interval '30 days'`);
+  report.ranks = await updateReputation(c);
+  report.games = await tidyGames(c);
+  report.signal = await tidySignal(c);
 
   if (cfg.MEDIA_DIR) {
     const gone = await db.rows(`select id from media where removed_at is not null or (created_at < now() - interval '1 day' and not exists (select 1 from messages m where m.media_id = media.id)) limit 500`);

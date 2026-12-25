@@ -3,6 +3,7 @@ import type { Keys } from './crypto';
 import type { Db } from './db';
 import type { Hub } from './hub';
 import type { Mailer } from './mail';
+import type { Challenges } from './passkeys';
 import type { People } from './people';
 import type { Pusher } from './push';
 
@@ -21,6 +22,8 @@ export interface Ctx {
   hub: Hub;
   people: People;
   push: Pusher;
+  /** Open passkey questions, see `passkeys.ts`. */
+  challenges: Challenges;
   log: Log;
   counters: { messages: number; errors: number; rejected: number; dropped: number };
 }

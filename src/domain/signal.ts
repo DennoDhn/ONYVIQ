@@ -1,57 +1,75 @@
-import type { Id } from './types';
+import type { Id, Millis } from './types';
 
 /**
- * ONYVIQ Signal – preparation only (v0.5). The module stays behind `FLAGS.signal` and has no
- * screen, feed or editor yet. This file fixes the data shape and the rules every later
- * implementation must keep:
+ * ONYVIQ Signal: regional information, traffic news and local dates. A separate module behind its
+ * own switch (`signal`, off by default).
  *
- * 1. Fictional (demo) items are always marked as fictional and are never presented as news.
- * 2. Nothing from Signal is indexed while the app is a demo (robots: noindex on the app shell;
- *    a public Signal later needs its own, separate decision and legal review).
- * 3. Publishing needs an editorial role with a separate role check (`article.publish`); the
- *    author never publishes alone, and every state change is written to the audit log.
+ * Rules, checked by the server and by the database:
+ * 1. Two people: whoever wrote an item never publishes it. Every step is written to the audit log.
+ * 2. News, notices and traffic need a named source. ONYVIQ does not produce news of its own.
+ * 3. Traffic news and dates have an end and disappear afterwards.
+ * 4. Corrections and withdrawals stay visible instead of vanishing silently.
+ * 5. Which region someone reads is kept on their device only.
  */
 
-export type SignalKind = 'report' | 'notice' | 'event' | 'community';
+export type SignalKind = 'report' | 'notice' | 'traffic' | 'event' | 'community';
 export type SignalStatus = 'draft' | 'review' | 'published' | 'corrected' | 'retracted';
 
+export const SIGNAL_KIND: Record<SignalKind, { label: string; needsSource: boolean; needsEnd: boolean; maxHours?: number }> = {
+  report: { label: 'Meldung', needsSource: true, needsEnd: false },
+  notice: { label: 'Hinweis', needsSource: true, needsEnd: false },
+  traffic: { label: 'Verkehr', needsSource: true, needsEnd: true, maxHours: 72 },
+  event: { label: 'Termin', needsSource: false, needsEnd: true },
+  community: { label: 'Community', needsSource: false, needsEnd: false },
+};
+export const SIGNAL_KINDS = Object.keys(SIGNAL_KIND) as SignalKind[];
+
 export interface SignalSource {
-  /** Named source (outlet, authority, organiser). Required for `report` and `notice`. */
+  /** Named source: authority, organiser, transport company, publisher. */
   name: string;
   url?: string;
 }
 
-export interface SignalItem {
-  id: Id;
+export interface SignalRegion {
+  id: string;
+  name: string;
+}
+
+export interface SignalInput {
   kind: SignalKind;
   title: string;
-  summary: string;
+  body: string;
   region?: string;
+  place?: string;
   sources: SignalSource[];
+  startsAt?: Millis;
+  expiresAt?: Millis;
+}
+
+export interface SignalItem extends SignalInput {
+  id: Id;
   status: SignalStatus;
-  authorId: Id;
-  /** Second person who approved publication (four-eyes principle). */
+  /** Only the editorial team sees who wrote and who checked. */
+  authorId?: Id;
   reviewerId?: Id;
-  publishedAt?: number;
-  correctedAt?: number;
-  correctionNote?: string;
-  /** Demo content. Must be shown with a visible "Fiktiv" label and never as real news. */
-  fictional: boolean;
+  publishedAt?: Millis;
+  updatedAt: Millis;
+  correction?: string;
+  reviewNote?: string;
 }
 
-/** Label that must accompany an item wherever it is shown. */
-export function signalLabel(item: SignalItem): string {
-  if (item.fictional) return 'Fiktives Beispiel – keine echte Meldung';
-  if (item.status === 'corrected') return 'Korrigiert';
-  if (item.status === 'retracted') return 'Zurückgezogen';
-  return item.kind === 'report' ? 'Meldung' : item.kind === 'notice' ? 'Hinweis' : item.kind === 'event' ? 'Termin' : 'Community';
+/** What is missing before an item may be shown. Undefined = complete. */
+export function signalProblem(i: SignalInput, now: Millis = Date.now()): string | undefined {
+  const k = SIGNAL_KIND[i.kind];
+  if (i.title.trim().length < 5) return 'Der Titel ist zu kurz.';
+  if (i.body.trim().length < 20) return 'Der Text ist zu kurz.';
+  if (k.needsSource && !i.sources.some((s) => s.name.trim())) return `${k.label}: Bitte nenne mindestens eine Quelle.`;
+  if (i.sources.some((s) => s.url && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(s.url))) return 'Quellen brauchen eine vollständige https-Adresse.';
+  if (k.needsEnd && !i.expiresAt) return `${k.label}: Bitte gib an, bis wann der Eintrag gilt.`;
+  if (i.expiresAt && i.expiresAt <= now) return 'Das Ende liegt in der Vergangenheit.';
+  if (i.expiresAt && i.startsAt && i.expiresAt <= i.startsAt) return 'Das Ende liegt vor dem Beginn.';
+  if (k.maxHours && i.expiresAt! > now + k.maxHours * 3_600_000) return `${k.label} gilt höchstens ${k.maxHours} Stunden. Danach bitte neu prüfen.`;
+  return undefined;
 }
 
-/** Whether an item may appear as current news. Fictional or unreviewed items never may. */
-export function presentableAsNews(item: SignalItem): boolean {
-  if (item.fictional) return false;
-  if (item.status !== 'published' && item.status !== 'corrected') return false;
-  if (!item.reviewerId || item.reviewerId === item.authorId) return false;
-  if ((item.kind === 'report' || item.kind === 'notice') && item.sources.length === 0) return false;
-  return true;
-}
+export const signalLabel = (i: Pick<SignalItem, 'kind' | 'status'>) => (i.status === 'corrected' ? `${SIGNAL_KIND[i.kind].label} · korrigiert` : i.status === 'retracted' ? 'Zurückgezogen' : SIGNAL_KIND[i.kind].label);

@@ -1,34 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { presentableAsNews, signalLabel, type SignalItem } from '../../src/domain/signal';
+import { signalLabel, signalProblem, type SignalInput } from '../../src/domain/signal';
 
-const base: SignalItem = {
-  id: 's1',
-  kind: 'report',
-  title: 'Fähre fährt am Sonntag nach Winterfahrplan',
-  summary: 'Beispieltext',
-  sources: [{ name: 'Beispielquelle' }],
-  status: 'published',
-  authorId: 'a',
-  reviewerId: 'b',
-  publishedAt: 0,
-  fictional: false,
-};
+const base: SignalInput = { kind: 'report', title: 'Fähre fährt nach Winterfahrplan', body: 'Beispieltext mit ausreichender Länge.', sources: [{ name: 'Beispielquelle' }] };
+const now = 1_000_000_000_000;
+const h = 3_600_000;
 
-describe('Signal rules (prepared for a later version)', () => {
-  it('fictional items are never presented as news and always labelled', () => {
-    const f = { ...base, fictional: true };
-    expect(presentableAsNews(f)).toBe(false);
-    expect(signalLabel(f)).toMatch(/Fiktiv/);
+describe('Signal rules', () => {
+  it('news, notices and traffic need a named source', () => {
+    expect(signalProblem(base, now)).toBeUndefined();
+    for (const kind of ['report', 'notice', 'traffic'] as const) expect(signalProblem({ ...base, kind, sources: [], expiresAt: now + h }, now)).toMatch(/Quelle/);
+    expect(signalProblem({ ...base, kind: 'community', sources: [] }, now)).toBeUndefined();
   });
-  it('needs a second person to approve (four eyes)', () => {
-    expect(presentableAsNews({ ...base, reviewerId: undefined })).toBe(false);
-    expect(presentableAsNews({ ...base, reviewerId: 'a' })).toBe(false);
-    expect(presentableAsNews(base)).toBe(true);
+  it('traffic and dates need an end; traffic is checked again after three days', () => {
+    expect(signalProblem({ ...base, kind: 'traffic' }, now)).toMatch(/bis wann/);
+    expect(signalProblem({ ...base, kind: 'event' }, now)).toMatch(/bis wann/);
+    expect(signalProblem({ ...base, kind: 'traffic', expiresAt: now + 73 * h }, now)).toMatch(/höchstens/);
+    expect(signalProblem({ ...base, kind: 'traffic', expiresAt: now + 5 * h }, now)).toBeUndefined();
+    expect(signalProblem({ ...base, expiresAt: now - 1 }, now)).toMatch(/Vergangenheit/);
+    expect(signalProblem({ ...base, kind: 'event', startsAt: now + 2 * h, expiresAt: now + h }, now)).toMatch(/vor dem Beginn/);
   });
-  it('reports need a named source; drafts and retracted items are not news', () => {
-    expect(presentableAsNews({ ...base, sources: [] })).toBe(false);
-    expect(presentableAsNews({ ...base, status: 'draft' })).toBe(false);
-    expect(presentableAsNews({ ...base, status: 'retracted' })).toBe(false);
-    expect(signalLabel({ ...base, status: 'corrected' })).toBe('Korrigiert');
+  it('source addresses are complete https links', () => {
+    for (const url of ['http://a.example', 'javascript:alert(1)', 'https://x']) expect(signalProblem({ ...base, sources: [{ name: 'a', url }] }, now)).toMatch(/https/);
+  });
+  it('corrections and withdrawals are named', () => {
+    expect(signalLabel({ kind: 'traffic', status: 'corrected' })).toBe('Verkehr · korrigiert');
+    expect(signalLabel({ kind: 'report', status: 'retracted' })).toBe('Zurückgezogen');
   });
 });
