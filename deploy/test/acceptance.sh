@@ -5,7 +5,7 @@
 set -Eeuo pipefail
 [ "${ONYVIQ_THROWAWAY_MACHINE:-}" = yes ] || { echo "Nur für Wegwerf-Maschinen: ONYVIQ_THROWAWAY_MACHINE=yes setzen." >&2; exit 1; }
 archive=$(readlink -f "$1")
-trap 'echo "✗ Zeile $LINENO: $BASH_COMMAND" >&2; journalctl -u onyviq -n 30 --no-pager >&2 || true' ERR
+trap 'echo "✗ Zeile $LINENO: $BASH_COMMAND" >&2; journalctl -u onyviq -u nginx -n 40 --no-pager >&2; ss -ltnp >&2 || true' ERR
 D=onyviq.test
 O=https://$D
 W=$(mktemp -d /tmp/onyviq-acceptance.XXXXXX)
@@ -34,6 +34,8 @@ variant() {
 }
 
 step "Einrichtung auf leerem System"
+# CI images bring their own web server and database cluster settings.
+systemctl disable --now apache2 >/dev/null 2>&1 || true
 mkdir "$W/release" && tar -xzf "$archive" -C "$W/release" --strip-components=1
 V1=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$W/release/server/package.json")
 time "$W/release/deploy/setup.sh" --domain "$D" --self-signed

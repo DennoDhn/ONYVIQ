@@ -16,6 +16,10 @@ echo 'worker_rlimit_nofile 8192;' >/etc/nginx/modules-enabled/99-onyviq.conf
 install -m 644 "$here/nginx/headers.conf" /etc/nginx/snippets/onyviq-headers.conf
 install -m 644 "$here/nginx/proxy.conf" /etc/nginx/snippets/onyviq-proxy.conf
 
+# Some server images come with another web server that already holds the ports.
+other=$(ss -ltnpH '( sport = :80 or sport = :443 )' | grep -v '"nginx"' | grep -o '(("[^"]*"' | tr -d '("' | sort -u | tr '\n' ' ' || true)
+[ -z "$other" ] || die "Port 80 oder 443 ist belegt durch: $other– bitte zuerst beenden (z. B. sudo systemctl disable --now apache2)."
+
 render() {
   local site=/etc/nginx/sites-available/onyviq
   [ ! -f "$site" ] || cp "$site" "$site.before"
