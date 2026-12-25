@@ -17,6 +17,7 @@ if (dirty && !process.argv.includes('--allow-dirty')) {
 const id = `${version}-${git('rev-parse', '--short=8', 'HEAD')}${dirty ? '-dirty' : ''}`;
 
 process.env.SOURCE_DATE_EPOCH = git('log', '-1', '--format=%ct');
+process.env.GITHUB_SHA = git('rev-parse', 'HEAD');
 if (!process.argv.includes('--skip-build')) {
   sh('npm', ['run', 'build:live']);
   sh('npm', ['run', 'build:server']);

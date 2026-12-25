@@ -79,7 +79,7 @@ export default defineConfig({
         // Small chat portraits (96 px, ~2.4 KB each) are precached so avatars survive an offline
         // reload; larger portrait sizes are cached on first view only (no preloading of big files).
         globIgnores: live ? ['demo/**', 'push.js'] : ['push.js'],
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}', 'assets/p[0-9][0-9]-96-*.webp'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}', ...(live ? [] : ['assets/p[0-9][0-9]-96-*.webp'])],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         // The server is never answered from a cache: no private data in it, and no stale replies.
