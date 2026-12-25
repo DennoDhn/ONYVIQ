@@ -68,7 +68,22 @@ PostgreSQL, Nginx mit TLS und der Server teilen sich **eine CPU** und **800 MB**
 
 Kein Prozess wurde wegen Speichermangels beendet. Wiederholen: `npm run load:system -- 400 10 40 800`.
 
-Der Dauerlauf mit dieser Version wird ergänzt, sobald er abgeschlossen ist.
+### Dauerlauf über eine Stunde
+
+Gleicher Aufbau, 150 Verbindungen, 2 Nachrichten je Sekunde, 800 MB.
+
+| Wert | Ergebnis |
+|---|---|
+| Zugestellt | 1.080.000 von 1.080.000 |
+| Zustellung p50, p95, p99 | 41, 48, 55 ms |
+| App öffnen p95 (3.598 Aufrufe) | 28 ms |
+| Anmelden p95 (1.799 Anmeldungen) | 60 ms |
+| CPU | 6 % |
+| Speicherspitze ohne Cache | 386 MB |
+| Wegen Speichermangels beendet | nichts |
+| Neustart am Ende, 95 % wieder verbunden | 2,4 s |
+
+**Offen:** Der Speicher des Servers stieg in der Stunde von 225 auf 260 MB, in Stufen statt gleichmäßig. Das kann verzögertes Aufräumen sein oder ein langsames Leck; eine Stunde entscheidet das nicht. Die Grenze liegt bei 450 MB. Darum gehört ein Lauf über Tage vor die Alpha.
 
 ### Einzelwerte
 
