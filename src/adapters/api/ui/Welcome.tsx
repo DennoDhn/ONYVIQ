@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageCircle, MessagesSquare, ShieldCheck } from 'lucide-react';
+import { Layers, MessageCircle, MessagesSquare, ShieldCheck } from 'lucide-react';
 import { attempt, setPrefs, signOut } from '../actions';
 import { useApp } from '../../../state/core';
 import { ui } from '../../../state/ui';
@@ -23,12 +23,18 @@ export function WelcomeSheet() {
     void api('POST', '/welcomed').catch(() => {});
   };
   return (
-    <Sheet open={open} onClose={close} title={`Willkommen, ${nick}`} subtitle="Drei Dinge, dann kann es losgehen." initialFocus=".btn--primary">
+    <Sheet open={open} onClose={close} title={`Willkommen, ${nick}`} subtitle="Vier Dinge, dann kann es losgehen." initialFocus=".btn--primary">
       <ul className="first-steps">
         <li>
           <MessagesSquare size={20} aria-hidden="true" />
           <span>
             <strong>Im Global Chat sind alle.</strong> Sag Hallo oder frag in die Runde. Tippe auf eine Nachricht, um zu antworten.
+          </span>
+        </li>
+        <li>
+          <Layers size={20} aria-hidden="true" />
+          <span>
+            <strong>Räume haben ein Thema.</strong> Such dir unter „Räume“ aus, was dich interessiert, oder beantrage einen eigenen.
           </span>
         </li>
         <li>
@@ -57,6 +63,9 @@ export function WelcomeSheet() {
         Zum Chat
       </Button>
       <div className="row-wrap">
+        <Button variant="ghost" onClick={() => (close(), navigate('/rooms'))}>
+          Räume ansehen
+        </Button>
         <Button variant="ghost" onClick={() => (close(), navigate('/profile'))}>
           Profil einrichten
         </Button>

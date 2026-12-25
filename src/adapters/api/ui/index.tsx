@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, type ComponentType, type ReactNode } from 'react';
-import { Bell, ImagePlus } from 'lucide-react';
+import { Bell, ChevronRight, HeartHandshake, ImagePlus } from 'lucide-react';
 import type { Id, MessageImage, PublicProfile } from '../../../domain/types';
 import { useApp } from '../../../state/core';
 import { navigate, useRoute } from '../../../app/router';
@@ -15,7 +15,7 @@ const account = () => import('./Account');
 export const Entry = lazy(() => import('./Entry').then((m) => ({ default: m.Entry })));
 export const AccountSection = lazy(() => account().then((m) => ({ default: m.AccountSection })));
 export const NotifyExtra = lazy(() => account().then((m) => ({ default: m.NotifyExtra })));
-export const RoomAdmin = lazy(() => import('./council').then((m) => ({ default: m.RoomAdmin })));
+export const RoomAdmin = lazy(() => import('./councilRooms').then((m) => ({ default: m.RoomAdmin })));
 
 export const RankBasis = lazy(() => account().then((m) => ({ default: m.RankBasis })));
 export const Games = lazy(() => import('./Games').then((m) => ({ default: m.Games })));
@@ -24,8 +24,26 @@ const WelcomeSheet = lazy(() => import('./Welcome').then((m) => ({ default: m.We
 /** Screens that exist only with a server. */
 export const SCREENS: Record<string, ComponentType<{ detail?: string }>> = {
   notices: lazy(() => import('./Notices').then((m) => ({ default: m.NoticesScreen }))),
+  access: lazy(() => import('./Access').then((m) => ({ default: m.AccessScreen }))),
+  'safe-zone': lazy(() => import('./SafeZone').then((m) => ({ default: m.SafeZoneScreen }))),
   signal: lazy(() => import('./Signal').then((m) => ({ default: m.SignalScreen }))),
 };
+
+/** Way into a protected area. Only there while one is open. */
+export function AreaEntry() {
+  const area = useAccount((s) => s.areas[0]);
+  if (!area) return null;
+  return (
+    <button className="area-entry" onClick={() => navigate(`/${area.id}`)}>
+      <HeartHandshake size={22} strokeWidth={1.6} aria-hidden="true" />
+      <span>
+        <strong>{area.name}</strong>
+        <small>{area.state === 'member' ? 'Du gehörst dazu' : area.state === 'pending' ? 'Dein Antrag wird geprüft' : 'Eigener Bereich mit persönlicher Aufnahme'}</small>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </button>
+  );
+}
 
 /** How to the notices: a bell with the number of new ones. */
 export function NoticeBell({ rail, active }: { rail?: boolean; active?: boolean }) {

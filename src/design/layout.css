@@ -462,6 +462,16 @@
 .page-head--council {
   padding: 4px 0 18px;
 }
+.page-head--sub {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding: 4px 0 12px;
+}
+.page-head--sub .page-head__title {
+  flex: 1;
+  min-width: 60%;
+  line-height: 1.15;
+}
 
 /* Context panel (wide desktop) */
 .context {

@@ -63,6 +63,16 @@ function ProfileSheet() {
       </Sheet>
     );
   }
+  if (profile.alias) {
+    return (
+      <Sheet open onClose={close} title={profile.nick} subtitle="Pseudonym in einem geschützten Bereich" size="sm">
+        <p className="hint">Hinter diesem Namen steht ein Mitglied des Bereichs. Profil und Kontakt bleiben verborgen. Zum Melden tippe auf den Beitrag selbst; das zuständige Team kann ihn zuordnen.</p>
+        <Button block variant="ghost" icon={<VolumeX size={16} />} onClick={() => (void toggleMute(profile.id), close())}>
+          {muted ? 'Wieder einblenden' : 'Vorerst ausblenden'}
+        </Button>
+      </Sheet>
+    );
+  }
   const self = profile.id === me.id;
   return (
     <Sheet open onClose={close} title={<span className="sr-only">Profil von {profile.nick}</span>} size="sm" className="profile-sheet">
@@ -199,7 +209,7 @@ function ReportDialog() {
               if (!category) return;
               setBusy(true);
               const sent = await report({ category, subjectId: target.subjectId, messageId: target.messageId, channelId: target.channelId, note });
-              if (alsoBlock && !isBlocked) await toggleBlock(target.subjectId);
+              if (alsoBlock && !isBlocked && !subject?.alias) await toggleBlock(target.subjectId);
               setBusy(false);
               // Kept open when it did not arrive, so nothing typed is lost.
               if (sent) close();
@@ -223,7 +233,7 @@ function ReportDialog() {
         <span className="field-label">Ergänzung (optional)</span>
         <textarea className="input input--area" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={TEXT.reportPlaceholder} />
       </label>
-      {!isBlocked && (
+      {!isBlocked && !subject?.alias && (
         <label className="check">
           <input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} />
           <span>Diese Person zusätzlich blockieren</span>

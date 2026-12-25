@@ -24,6 +24,9 @@ export function parseHash(hash: string): Route {
   return { path, parts: path.split('/').filter(Boolean).map(decode) };
 }
 
+/** Where to go after signing in. Somebody who chose the rooms on the first page ends up in the rooms. */
+export const entry = { target: '/global' };
+
 let current = parseHash(location.hash);
 const listeners = new Set<() => void>();
 window.addEventListener('hashchange', () => {

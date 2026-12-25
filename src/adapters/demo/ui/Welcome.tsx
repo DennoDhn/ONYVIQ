@@ -5,17 +5,19 @@ import { INTERESTS } from '../../../domain/types';
 import { UNDER_AGE_MESSAGE, isUnderAge, validateRegistration, type RegistrationInput } from '../../../domain/registration';
 import { PERSONAS, personaProfile } from '../seed';
 import { registerCustom, startPersona } from '../actions';
-import { navigate } from '../../../app/router';
+import { entry, navigate } from '../../../app/router';
 import { LitLogoMark } from '../../../design/Logo';
 import { EclipseArc } from '../../../design/eclipse/Eclipse';
 import { Avatar, Button, Chip, RankMark, TeamBadge } from '../../../design/components/primitives';
+import { Highlights } from '../../../modules/start/Highlights';
 import { INTEREST_LABEL } from '../../../modules/identity/labels';
 
 export function Welcome() {
   const [mode, setMode] = useState<'start' | 'register'>('start');
-  const go = (id: string) => {
+  const go = (id: string, path = '/global') => {
+    entry.target = path;
     startPersona(id);
-    navigate('/global');
+    navigate(path);
   };
   return (
     <div className="welcome grain">
@@ -32,7 +34,7 @@ export function Welcome() {
                 ONYVIQ
               </h1>
               <p className="welcome__claim display">Connect Beyond.</p>
-              <p className="welcome__lead">Ein großer, ruhiger Textchat. Sofort mitreden, Menschen kennenlernen, privat schreiben, wenn beide es wollen.</p>
+              <p className="welcome__lead">Ein großer, ruhiger Textchat. Sofort mitreden, Räume zu deinen Themen finden, privat schreiben, wenn beide es wollen.</p>
             </header>
 
             <aside className="demo-note" role="note">
@@ -41,6 +43,8 @@ export function Welcome() {
                 <strong>Öffentliche Demo-Vorschau.</strong> Alle Personen, Nachrichten und Zahlen sind fiktiv und werden nur in deinem Browser simuliert. Es gibt keine echten Konten, keinen echten Nachrichtenaustausch und keinen Server. Bitte gib keine echten persönlichen Daten ein.
               </div>
             </aside>
+
+            <Highlights onOpen={(path) => go(PERSONAS[0]!.id, path)} note={`Ein Tipp öffnet die Demo als „${PERSONAS[0]!.nick}“. Weiter unten kannst du eine andere Persona wählen.`} />
 
             <section aria-labelledby="persona-h" className="personas">
               <h2 id="persona-h" className="caps personas__title">

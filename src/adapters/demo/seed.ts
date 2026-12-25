@@ -114,6 +114,7 @@ export const ROOMS: Room[] = [
   },
   {
     id: 'r-midnight',
+    topicId: 't-treffpunkt',
     slug: 'midnight-lounge',
     name: 'Midnight Lounge',
     description: 'Ruhige Gespräche, wenn die Stadt schläft.',
@@ -129,6 +130,7 @@ export const ROOMS: Room[] = [
   },
   {
     id: 'r-stammtisch',
+    topicId: 't-bremen',
     slug: 'stammtisch',
     name: 'Der Stammtisch',
     description: 'Virtueller Stammtisch für Bremen-Nord, Schwanewede und alle Zugezogenen.',
@@ -144,6 +146,7 @@ export const ROOMS: Room[] = [
   },
   {
     id: 'r-motor',
+    topicId: 't-autos',
     slug: 'motor-lounge',
     name: 'Motor Lounge',
     description: 'Oldtimer, Schrauben, Ausfahrten.',
@@ -157,6 +160,7 @@ export const ROOMS: Room[] = [
   },
   {
     id: 'r-afterhours',
+    topicId: 't-treffpunkt',
     slug: 'after-hours',
     name: 'After Hours',
     description: 'Kennenlernen und lockere Gespräche für Erwachsene.',
@@ -170,6 +174,7 @@ export const ROOMS: Room[] = [
   },
   {
     id: 'r-tech',
+    topicId: 't-smartphones',
     slug: 'technik',
     name: 'Technik & Digitales',
     description: 'Fragen zu Handy, PC und Internet.',
@@ -183,6 +188,7 @@ export const ROOMS: Room[] = [
   },
   {
     id: 'r-work',
+    topicId: 't-arbeit',
     slug: 'arbeit',
     name: 'Arbeit & Bewerbung',
     description: 'Erfahrungen austauschen, Tipps geben.',
@@ -196,6 +202,7 @@ export const ROOMS: Room[] = [
   },
   {
     id: 'r-music',
+    topicId: 't-musik',
     slug: 'musik',
     name: 'Musik',
     description: 'Von Vinyl bis Playlist.',
@@ -209,6 +216,7 @@ export const ROOMS: Room[] = [
   },
   {
     id: 'r-archive',
+    topicId: 't-treffpunkt',
     slug: 'winter-2025',
     name: 'Winterabend 2025',
     description: 'Archivierter Eventraum.',
@@ -220,10 +228,44 @@ export const ROOMS: Room[] = [
     moderatorIds: [],
     rules: [],
   },
+  {
+    id: 'r-debatte',
+    topicId: 't-diskussionen',
+    slug: 'debatte',
+    name: 'Sachliche Debatte',
+    description: 'Strittige Themen, dieselben Regeln für alle Positionen.',
+    category: 'topic',
+    status: 'active',
+    policy: { slowModeSeconds: 15, maxLength: 500, textOnly: true },
+    hue: 215,
+    glyph: '§',
+    moderatorIds: ['p-selin'],
+    rules: ['Zur Sache sprechen, nicht zur Person.', 'Behauptungen belegen oder als Meinung kennzeichnen.', 'Moderiert wird das Verhalten, nicht die Meinung.'],
+    kind: 'moderated',
+    consent: true,
+    joined: false,
+  },
+  {
+    id: 'r-austausch',
+    topicId: 't-psyche',
+    slug: 'austausch',
+    name: 'Unter uns gesagt',
+    description: 'Geschützter Austausch über schwere Zeiten.',
+    category: 'topic',
+    status: 'active',
+    policy: { slowModeSeconds: 0, maxLength: 500, textOnly: true },
+    hue: 150,
+    glyph: '✚',
+    moderatorIds: ['p-selin'],
+    rules: ['Inhalte bleiben im Raum.', 'Kein Ersatz für ärztliche oder therapeutische Hilfe.'],
+    kind: 'protected',
+    joined: false,
+    gate: { read: false, missing: [] },
+  },
 ];
 
 /** Simulated presence, always labelled as such. */
-export const ROOM_PRESENCE: Record<string, number> = { 'r-midnight': 214, 'r-stammtisch': 96, 'r-motor': 61, 'r-afterhours': 143, 'r-tech': 37, 'r-work': 22, 'r-music': 48, 'r-archive': 0 };
+export const ROOM_PRESENCE: Record<string, number> = { 'r-midnight': 214, 'r-stammtisch': 96, 'r-motor': 61, 'r-afterhours': 143, 'r-tech': 37, 'r-work': 22, 'r-music': 48, 'r-debatte': 34, 'r-archive': 0 };
 
 export { GLOBAL_ROOM_ID } from '../../state/core';
 

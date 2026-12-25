@@ -65,7 +65,7 @@ const ROLE_NAME: Record<string, string> = { owner: 'Owner', administrator: 'Admi
 export function applyBootstrap(b: Bootstrap) {
   const a = b.me;
   const roles = a.grants.map((g) => g.role as string);
-  useAccount.setState({ account: a, env: b.features?.env ?? useAccount.getState().env });
+  useAccount.setState({ account: a, env: b.features?.env ?? useAccount.getState().env, areas: b.areas ?? [] });
   const base = {
     phase: b.locked ? ('locked' as const) : ('in' as const),
     me: b.profile,
@@ -75,6 +75,8 @@ export function applyBootstrap(b: Bootstrap) {
     pausedUntil: a.timeoutUntil,
   };
   if (b.locked) return set(base);
+  // Whatever is no longer readable leaves this device as well.
+  for (const c of [...streams.keys()]) if (!isDirect(c) && !b.rooms!.some((r) => r.id === c && !r.gate)) dropStream(c);
   set({
     ...base,
     rooms: b.rooms!,
@@ -82,7 +84,7 @@ export function applyBootstrap(b: Bootstrap) {
     favoritesRooms: b.favorites!,
     saved: b.saved!,
     blocked: b.blocked!,
-    muted: b.muted!,
+    muted: [...b.muted!, ...get().muted.filter((x) => x.startsWith('a:'))],
     openCases: b.openCases ?? null,
     features: b.features!,
     events: b.events!,
@@ -146,7 +148,7 @@ export function forget() {
   readUpTo.clear();
   outbox = [];
   saveOutbox();
-  useAccount.setState({ account: null, games: {} });
+  useAccount.setState({ account: null, games: {}, areas: [] });
   set({ ...signedOutState(), rooms: [], online: {}, events: [] });
   window.dispatchEvent(new Event('onyviq:forget'));
 }
@@ -172,7 +174,9 @@ type ServerEvent =
   | { t: 'count'; c: Id; online: number }
   | { t: 'people'; people: PublicProfile[] }
   | { t: 'conv'; conversation: Conversation; people: PublicProfile[] }
-  | { t: 'room'; room: Room }
+  | { t: 'room'; room: Room & { access?: boolean; door?: true } }
+  | { t: 'closed'; c: Id }
+  | { t: 'config' }
   | { t: 'notice'; c?: Id }
   | { t: 'notices'; n: number }
   | { t: 'game'; match: GameMatch }
@@ -304,6 +308,15 @@ let meTimer: ReturnType<typeof setTimeout> | undefined;
 let eventsTimer: ReturnType<typeof setTimeout> | undefined;
 export const caseListeners = new Set<() => void>();
 
+let soonTimer: ReturnType<typeof setTimeout> | undefined;
+/** For news that reach everybody at the same moment: spreads the requests over a few seconds. */
+function refreshSoon() {
+  soonTimer ??= setTimeout(() => {
+    soonTimer = undefined;
+    void refresh().then(() => window.dispatchEvent(new Event('onyviq:structure')));
+  }, Math.random() * 6000);
+}
+
 /** Whoever has just sent something is no longer writing it. */
 function stoppedTyping(c: Id, items: Message[]) {
   const s = get();
@@ -367,12 +380,25 @@ function handle(e: ServerEvent) {
       if (e.conversation.state === 'pending' && before?.state !== 'pending' && e.conversation.requestedBy !== get().me?.id) feedback('request');
       break;
     }
-    case 'room':
+    case 'room': {
+      const { access, door, ...news } = e.room;
+      // A door sign says that something changed, not what this person may see: that comes from the server.
+      if (access || door) refreshSoon();
+      if (door) break;
       set((s) => {
-        const held = s.rooms.find((r) => r.id === e.room.id);
-        const room = { ...e.room, joined: held?.joined ?? e.room.category === 'global' };
+        const held = s.rooms.find((r) => r.id === news.id);
+        const room = { ...news, joined: held?.joined ?? news.category === 'global', notify: held?.notify };
         return { rooms: held ? s.rooms.map((r) => (r.id === room.id ? room : r)) : [...s.rooms, room] };
       });
+      break;
+    }
+    case 'closed':
+      dropStream(e.c, 'Dein Zugang zu diesem Raum ist beendet.');
+      clearTimeout(meTimer);
+      meTimer = setTimeout(() => void refresh(), 300);
+      break;
+    case 'config':
+      refreshSoon();
       break;
     case 'notice':
       if (e.c && viewing(e.c)) {
@@ -428,8 +454,36 @@ function advance(st: Stream, revs: number[]) {
   while (st.ahead.delete(st.rev + 1)) st.rev++;
 }
 
+function dropStream(c: Id, why?: string) {
+  streams.delete(c);
+  set((s) => ({
+    channels: Object.fromEntries(Object.entries(s.channels).filter(([k]) => k !== c)),
+    ...(why ? { channelErrors: { ...s.channelErrors, [c]: why }, saved: s.saved.filter((x) => x.channelId !== c) } : {}),
+  }));
+}
+
+/**
+ * Posts written under the own pseudonym come from the server like those of anybody else. Here they
+ * are recognised as own ones again, with the name that others see.
+ */
+export function asOwn(c: Id, items: Message[]): Message[] {
+  const self = get().rooms.find((r) => r.id === c)?.self;
+  const me = get().me?.id;
+  if (!self || !me) return items;
+  const own = (id: Id) => (id === self.id ? me : id);
+  return items.map((m) => ({
+    ...m,
+    authorId: own(m.authorId),
+    alias: m.authorId === self.id ? self.nick : undefined,
+    mentions: m.mentions.map(own),
+    replyTo: m.replyTo && { ...m.replyTo, authorId: own(m.replyTo.authorId) },
+    reactions: Object.fromEntries(Object.entries(m.reactions).map(([k, users]) => [k, users.map(own)])),
+  }));
+}
+
 /** Applies changed messages, wherever they came from, and closes gaps a moment later. */
-export function receive(c: Id, items: Message[], people: PublicProfile[] = []) {
+export function receive(c: Id, raw: Message[], people: PublicProfile[] = []) {
+  const items = asOwn(c, raw);
   upsertProfiles(people.filter((p) => p.id !== get().me?.id));
   const st = streams.get(c);
   if (st?.early) st.early.push(...items);
@@ -516,7 +570,8 @@ async function load(c: Id) {
   }
 }
 
-function show(c: Id, p: Page) {
+function show(c: Id, page: Page) {
+  const p = { ...page, items: asOwn(c, page.items) };
   putChannel(c, { ...emptyChannel(), ids: p.items.map((m) => m.id), byId: Object.fromEntries(p.items.map((m) => [m.id, m])), minSeq: p.items[0]?.seq ?? 0, historyLeft: p.more ? 1 : 0 });
 }
 
@@ -546,8 +601,7 @@ async function catchUp(c: Id) {
     st.busy = false;
     // Access was withdrawn: the stream must not stay readable.
     if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
-      streams.delete(c);
-      set((s) => ({ channelErrors: { ...s.channelErrors, [c]: e.message }, channels: Object.fromEntries(Object.entries(s.channels).filter(([k]) => k !== c)) }));
+      dropStream(c, e.message);
     }
   }
 }
@@ -565,8 +619,7 @@ export function openChannel(c: Id): () => void {
   }
   // Rooms visited earlier are kept for a quick return, but not without limit.
   for (const [k] of [...streams].filter(([k]) => !open.has(k)).sort((a, b) => a[1].used - b[1].used).slice(0, Math.max(0, streams.size - MAX_STREAMS))) {
-    streams.delete(k);
-    set((s) => ({ channels: Object.fromEntries(Object.entries(s.channels).filter(([x]) => x !== k)) }));
+    dropStream(k);
   }
   return () => {
     const left = (open.get(c) ?? 1) - 1;
@@ -583,7 +636,7 @@ export async function loadOlder(c: Id) {
   try {
     const p = await api<Page>('GET', `/channels/${encodeURIComponent(c)}/messages?before=${ch.minSeq}`);
     upsertProfiles(p.people);
-    prependMessages(c, p.items, p.more ? 1 : 0);
+    prependMessages(c, asOwn(c, p.items), p.more ? 1 : 0);
   } catch {
     patchChannel(c, { loadingOlder: false });
   }
@@ -598,7 +651,7 @@ export async function reveal(c: Id, messageId: Id): Promise<boolean> {
   try {
     const p = await api<Page>('GET', `/channels/${encodeURIComponent(c)}/messages?before=${ch.minSeq}&message=${messageId}`);
     upsertProfiles(p.people);
-    prependMessages(c, p.items, p.more ? 1 : 0);
+    prependMessages(c, asOwn(c, p.items), p.more ? 1 : 0);
     return p.items.some((m) => m.id === messageId);
   } catch {
     patchChannel(c, { loadingOlder: false });
@@ -681,7 +734,7 @@ export async function flush() {
       const m = x.message;
       try {
         // The same key on every attempt: a repeated request never creates a second message.
-        const sent = await api<Message>('POST', '/messages', { channelId: m.channelId, clientId: x.clientId, text: m.text, replyToId: m.replyTo?.messageId, mediaId: m.image?.mediaId });
+        const sent = await api<Message>('POST', '/messages', { channelId: m.channelId, clientId: x.clientId, text: m.text, replyToId: m.replyTo?.messageId, mediaId: m.image?.mediaId, alias: get().rooms.find((r) => r.id === m.channelId)?.self ? !!m.alias : undefined });
         discard(m.id);
         receive(m.channelId, [sent]);
       } catch (e) {

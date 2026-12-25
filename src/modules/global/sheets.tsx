@@ -142,7 +142,7 @@ export function ActionsSheet({
             </li>
             <li>
               <button className="menu__item" onClick={run(onMute)}>
-                <VolumeX size={18} /> {author?.nick ?? 'Person'} stummschalten
+                <VolumeX size={18} /> {author?.alias ? 'Vorerst ausblenden' : `${author?.nick ?? 'Person'} stummschalten`}
               </button>
             </li>
             <li>

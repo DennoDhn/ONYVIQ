@@ -1,12 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Plus, Share2, ShieldCheck } from 'lucide-react';
-import type { Room } from '../../../domain/types';
+import { Share2, ShieldCheck } from 'lucide-react';
 import { GLOBAL_ROOM_ID, permit, roomById, toast, useApp } from '../../../state/core';
-import { canSomewhere } from '../../../domain/permissions';
+import { canSomewhere, type Permission } from '../../../domain/permissions';
 import { Button, EmptyState } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
-import { council, setRoomSlowMode, updateRoom, type Appeal, type Invite, type PlannedEvent, type Proposal, type ServerStatus } from '../actions';
+import { setRoomSlowMode } from '../actions';
+import { council, type Appeal, type Invite, type PlannedEvent, type ServerStatus } from '../council';
+import { AccessDesk } from './councilAccess';
 import { Accounts } from './councilAccounts';
+import { AreasDesk } from './councilAreas';
+import { Modules } from './councilModules';
+import { RoomsDesk } from './councilRooms';
 import { Nick, ReasonSheet, useList } from './councilParts';
 import { SignalDesk } from './Signal';
 import { dateTime } from './form';
@@ -16,18 +20,21 @@ import { SANCTION_LABEL } from './parts';
 export const CouncilNote = () => <ShieldCheck size={14} aria-hidden="true" />;
 export const PolicyProbe = null as null | (() => ReactNode);
 
-const may = (p: 'event.submit' | 'event.approve' | 'article.draft' | 'article.review') => {
+const canSee = (p: Permission) => {
   const { actor } = useApp.getState();
   return !!actor && canSomewhere(actor, p);
 };
+
 const caseScope = { scope: { kind: 'case' as const } };
 
 export const councilTabs = () => [
   { value: 'accounts', label: 'Konten', on: permit('user.warn').allowed, render: () => <Accounts /> },
   { value: 'appeals', label: 'Widersprüche', on: permit('report.handle.escalated', caseScope).allowed, render: () => <Appeals /> },
-  { value: 'rooms', label: 'Räume', on: permit('room.create').allowed, render: () => <Rooms /> },
-  { value: 'events', label: 'Termine', on: may('event.submit') || may('event.approve'), render: () => <Events /> },
-  { value: 'signal', label: 'Signal', on: useApp.getState().features.signal && (may('article.draft') || may('article.review')), render: () => <SignalDesk /> },
+  { value: 'access', label: 'Zugänge', on: canSee('trust.review') || canSee('trust.appeal') || canSee('room.members.own'), render: () => <AccessDesk /> },
+  { value: 'rooms', label: 'Räume', on: permit('room.create').allowed, render: () => <RoomsDesk /> },
+  { value: 'areas', label: 'Schutzbereiche', on: permit('area.manage').allowed, render: () => <AreasDesk /> },
+  { value: 'events', label: 'Termine', on: canSee('event.submit') || canSee('event.approve'), render: () => <Events /> },
+  { value: 'signal', label: 'Signal', on: useApp.getState().features.signal && (canSee('article.draft') || canSee('article.review')), render: () => <SignalDesk /> },
   { value: 'invites', label: 'Einladungen', on: permit('invite.manage').allowed, render: () => <Invites /> },
   { value: 'ops', label: 'Betrieb', on: permit('audit.read').allowed, render: () => <Ops /> },
 ];
@@ -83,238 +90,6 @@ function Appeals() {
         </ReasonSheet>
       )}
     </>
-  );
-}
-
-/* ------------------------------------------------------------------- rooms */
-
-function Rooms() {
-  const { data, state, reload } = useList(council.proposals);
-  const rooms = useApp((s) => s.rooms);
-  const [open, setOpen] = useState<{ p: Proposal; approve: boolean } | null>(null);
-  const [category, setCategory] = useState<'lounge' | 'topic'>('topic');
-  const [edit, setEdit] = useState<Room | null>(null);
-  const [create, setCreate] = useState(false);
-  return (
-    <>
-      <h2 className="field-label">Vorschläge</h2>
-      {state ?? (!data!.length ? <p className="hint">Keine offenen Vorschläge.</p> : null)}
-      <ul className="cards">
-        {data?.map((p) => (
-          <li key={p.id} className="sanction">
-            <h3>{p.name}</h3>
-            <p>{p.description}</p>
-            <p className="hint">
-              <Nick id={p.userId} /> · {dateTime(p.at)}
-            </p>
-            <div className="row-end">
-              <Button size="sm" onClick={() => setOpen({ p, approve: false })}>
-                Ablehnen
-              </Button>
-              <Button size="sm" variant="primary" onClick={() => setOpen({ p, approve: true })}>
-                Raum eröffnen
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="toolbar">
-        <h2 className="field-label">Bestehende Räume</h2>
-        <Button size="sm" icon={<Plus size={16} />} onClick={() => setCreate(true)}>
-          Raum anlegen
-        </Button>
-      </div>
-      <ul className="blocklist">
-        {rooms.map((r) => (
-          <li key={r.id}>
-            <span className="truncate">
-              {r.name} <small className="hint">{[r.category === 'lounge' ? 'Lounge' : r.category === 'topic' ? 'Thema' : 'Hauptraum', r.status === 'closed' && 'geschlossen', r.status === 'archived' && 'archiviert'].filter(Boolean).join(' · ')}</small>
-            </span>
-            <Button size="sm" variant="ghost" onClick={() => setEdit(r)}>
-              Verwalten
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {edit && <RoomAdmin room={edit} onClose={() => setEdit(null)} />}
-      {create && <CreateRoom onClose={() => setCreate(false)} />}
-      {open && (
-        <ReasonSheet
-          title={open.approve ? `„${open.p.name}“ eröffnen` : `„${open.p.name}“ ablehnen`}
-          action={open.approve ? 'Eröffnen' : 'Ablehnen'}
-          onSubmit={async (r) => {
-            const ok = await council.decideProposal(open.p.id, open.approve, category, r);
-            await reload();
-            return ok;
-          }}
-          onClose={() => setOpen(null)}
-        >
-          {open.approve && <Category value={category} onChange={setCategory} />}
-        </ReasonSheet>
-      )}
-    </>
-  );
-}
-
-const Category = ({ value, onChange }: { value: string; onChange: (c: 'lounge' | 'topic') => void }) => (
-  <label className="field">
-    <span className="field-label">Bereich</span>
-    <select className="input" value={value} onChange={(e) => onChange(e.target.value as 'lounge' | 'topic')}>
-      <option value="topic">Thema</option>
-      <option value="lounge">Lounge</option>
-    </select>
-  </label>
-);
-
-function CreateRoom({ onClose }: { onClose: () => void }) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<'lounge' | 'topic'>('topic');
-  const [busy, setBusy] = useState(false);
-  return (
-    <Sheet open onClose={onClose} kind="dialog" size="sm" title="Raum anlegen" subtitle="Der Raum ist sofort für alle sichtbar." initialFocus="input">
-      <form
-        className="reg-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          const done = await council.createRoom(name.trim(), description.trim(), category);
-          setBusy(false);
-          if (!done) return;
-          toast('Raum angelegt', 'positive');
-          onClose();
-        }}
-      >
-        <label className="field">
-          <span className="field-label">Name</span>
-          <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="field-label">Beschreibung</span>
-          <input className="input" value={description} maxLength={280} onChange={(e) => setDescription(e.target.value)} />
-        </label>
-        <Category value={category} onChange={setCategory} />
-        <Button variant="primary" block type="submit" disabled={busy || name.trim().length < 3 || description.trim().length < 10}>
-          Anlegen
-        </Button>
-      </form>
-    </Sheet>
-  );
-}
-
-/** For hosts of a room and for the team. The server checks every single field again. */
-export function RoomAdmin({ room, onClose }: { room: Room; onClose: () => void }) {
-  const [name, setName] = useState(room.name);
-  const [description, setDescription] = useState(room.description);
-  const [rules, setRules] = useState(room.rules.join('\n'));
-  const [announcement, setAnnouncement] = useState(room.announcement ?? '');
-  const [slow, setSlow] = useState(room.policy.slowModeSeconds);
-  const scope = { scope: { kind: 'room' as const, id: room.id } };
-  const mayText = permit('room.update', scope).allowed || permit('room.update.own', { ...scope, ownerId: room.hostId }).allowed;
-  const mayClose = room.id !== GLOBAL_ROOM_ID && permit('room.close', scope).allowed;
-  const [status, setStatus] = useState(room.status);
-  const mayLayout = permit('room.update', scope).allowed;
-  const [category, setCategory] = useState(room.category);
-  const [position, setPosition] = useState(String(room.position ?? ''));
-  const [maxLength, setMaxLength] = useState(room.policy.maxLength);
-  const nextRules = rules
-    .split('\n')
-    .map((r) => r.trim())
-    .filter(Boolean);
-  const patch = {
-    ...(name.trim() !== room.name && { name: name.trim() }),
-    ...(description.trim() !== room.description && { description: description.trim() }),
-    ...(nextRules.join('\n') !== room.rules.join('\n') && { rules: nextRules }),
-    ...(announcement.trim() !== (room.announcement ?? '') && { announcement: announcement.trim() }),
-    ...(slow !== room.policy.slowModeSeconds && { slowModeSeconds: slow }),
-    ...(status !== room.status && { status }),
-    ...(category !== room.category && category !== 'global' && { category }),
-    ...(Number(position) > 0 && Number(position) !== room.position && { position: Number(position) }),
-    ...(maxLength !== room.policy.maxLength && { maxLength }),
-  };
-  return (
-    <ReasonSheet
-      title={`${room.name} verwalten`}
-      action="Änderungen speichern"
-      onSubmit={async (reason) => {
-        if (!Object.keys(patch).length) {
-          toast('Es gibt nichts zu speichern.');
-          return false;
-        }
-        const ok = await updateRoom(room.id, patch, reason);
-        if (ok) toast('Raum aktualisiert', 'positive');
-        return ok;
-      }}
-      onClose={onClose}
-    >
-      {mayText && (
-        <>
-          <label className="field">
-            <span className="field-label">Name</span>
-            <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="field">
-            <span className="field-label">Beschreibung</span>
-            <input className="input" value={description} maxLength={280} onChange={(e) => setDescription(e.target.value)} />
-          </label>
-          <label className="field">
-            <span className="field-label">Regeln (eine je Zeile, höchstens 8)</span>
-            <textarea className="input input--area" value={rules} onChange={(e) => setRules(e.target.value)} />
-          </label>
-          <label className="field">
-            <span className="field-label">Hinweis im Raum</span>
-            <input className="input" value={announcement} maxLength={200} onChange={(e) => setAnnouncement(e.target.value)} />
-          </label>
-        </>
-      )}
-      {permit('room.slowmode', scope).allowed && (
-        <label className="field">
-          <span className="field-label">Slow Mode</span>
-          <select className="input" value={slow} onChange={(e) => setSlow(Number(e.target.value))}>
-            {[...new Set([0, 5, 15, 30, 60, 300, slow])].map((s) => (
-              <option key={s} value={s}>
-                {s ? `${s} Sekunden` : 'Aus'}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {mayLayout && (
-        <>
-          {room.category !== 'global' && (
-            <>
-              <Category value={category} onChange={setCategory} />
-              <label className="field">
-                <span className="field-label">Position in der Liste</span>
-                <input className="input" type="number" min={1} max={999} value={position} onChange={(e) => setPosition(e.target.value)} />
-              </label>
-            </>
-          )}
-          <label className="field">
-            <span className="field-label">Höchstlänge einer Nachricht</span>
-            <select className="input" value={maxLength} onChange={(e) => setMaxLength(Number(e.target.value))}>
-              {[...new Set([280, 500, 1000, 1500, 2000, room.policy.maxLength])]
-                .sort((x, y) => x - y)
-                .map((n) => (
-                  <option key={n} value={n}>
-                    {n} Zeichen
-                  </option>
-                ))}
-            </select>
-          </label>
-        </>
-      )}
-      {mayClose && (
-        <label className="field">
-          <span className="field-label">Zustand</span>
-          <select className="input" value={status} onChange={(e) => setStatus(e.target.value as Room['status'])}>
-            <option value="active">Aktiv</option>
-            <option value="closed">Geschlossen: nur noch lesbar</option>
-            <option value="archived">Archiviert: nur noch lesbar, dauerhaft beendet</option>
-          </select>
-        </label>
-      )}
-    </ReasonSheet>
   );
 }
 
@@ -547,7 +322,7 @@ export function duration(seconds: number): string {
   const [d, h, m] = [Math.floor(seconds / 86_400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60];
   return d ? `${d} T ${h} Std` : h ? `${h} Std ${m} min` : `${m} min`;
 }
-const MODULE: Record<string, string> = { mail: 'E-Mail-Versand', push: 'Push-Mitteilungen', privateImages: 'Private Bilder', signal: 'Signal', games: 'Spiele' };
+const SERVICE: Record<string, string> = { mail: 'E-Mail-Versand', push: 'Push-Mitteilungen' };
 const REGISTRATION: Record<string, string> = { closed: 'geschlossen', invite: 'nur mit Einladung', open: 'offen' };
 
 type Course = ServerStatus['course'][number];
@@ -574,6 +349,9 @@ function Ops() {
     ['Serverfehler', num(data.errors), `Seit dem Start. ${peak('errors')}`],
     ['Abgeworfene Verbindungen', num(data.dropped), 'Zu langsam zum Mitlesen, verbinden sich neu'],
     ['Datenbank', `${num(data.dbMb)} MB`],
+    ['Aktive Räume', num(data.figures.roomsActive ?? 0), `${num(data.figures.roomsArchived ?? 0)} im Archiv, ${num(data.figures.proposals ?? 0)} Anträge auf neue Räume`],
+    ['Zugangsanfragen', num(data.figures.requests ?? 0), data.figures.oldestRequest ? `Älteste seit ${duration(data.figures.oldestRequest / 1000)}` : 'Keine wartet'],
+    ['Offene Beschwerden', num(data.figures.complaints ?? 0), 'Zu Zugangsentscheidungen'],
     ['Laufzeit', duration(data.uptimeSeconds), `Version ${data.version}`],
   ];
   return (
@@ -609,20 +387,21 @@ function Ops() {
         <p className="hint">Keine Fehler aufgezeichnet. Gezählt werden Stelle und Häufigkeit, nie Personen oder Inhalte.</p>
       )}
 
-      <h2 className="field-label">Schalter</h2>
+      <Modules />
+      <h2 className="field-label">Konfiguration</h2>
       <dl className="facts">
         <div>
           <dt>Registrierung</dt>
           <dd>{REGISTRATION[data.registration] ?? data.registration}</dd>
         </div>
-        {Object.entries(data.modules).map(([k, on]) => (
+        {Object.entries(SERVICE).map(([k, label]) => (
           <div key={k}>
-            <dt>{MODULE[k] ?? k}</dt>
-            <dd>{on ? 'an' : 'aus'}</dd>
+            <dt>{label}</dt>
+            <dd>{data.modules[k] ? 'an' : 'aus'}</dd>
           </div>
         ))}
       </dl>
-      <p className="hint">Diese Schalter stehen in der Konfiguration auf dem Server und lassen sich hier nicht ändern.</p>
+      <p className="hint">Diese Werte stehen in der Konfiguration auf dem Server und lassen sich hier nicht ändern.</p>
 
       <h2 className="field-label">Slow Mode im Global Chat</h2>
       <div className="row-wrap">

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { CommunityEvent, Conversation, GameMatch, Id, PermissionGrant, PublicProfile, Room, Sanction, SavedMessage, TitleId, UserPreferences } from '../../domain/types';
+import type { AreaView } from '../../domain/areas';
 import type { Features } from '../../state/core';
 
 /** Account details that only the live build knows. */
@@ -36,6 +37,7 @@ export interface Bootstrap {
   serverTime: number;
   locked: boolean;
   rooms?: Room[];
+  areas?: AreaView[];
   bannedRooms?: Id[];
   favorites?: Id[];
   saved?: SavedMessage[];
@@ -56,6 +58,8 @@ interface LiveState {
   serverVersion: string | null;
   /** Current game per private conversation (module `games`). */
   games: Record<Id, GameMatch>;
+  /** Protected areas that are open, with the own standing in each. */
+  areas: AreaView[];
 }
 
-export const useAccount = create<LiveState>(() => ({ account: null, env: '', serverVersion: null, games: {} }));
+export const useAccount = create<LiveState>(() => ({ account: null, env: '', serverVersion: null, games: {}, areas: [] }));

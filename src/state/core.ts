@@ -21,6 +21,7 @@ import { canSomewhere, decide, type Actor, type Permission, type Resource } from
 import { LIMITS, extractMentionNicks, validateMessage, validationMessage } from '../domain/text';
 import { DEFAULT_SEND_POLICY, checkSend } from '../domain/rateLimit';
 import { DEFAULT_PREFS } from '../domain/prefs';
+import { roomScope } from '../domain/rooms';
 import { uid } from '../domain/random';
 
 /**
@@ -74,6 +75,11 @@ export interface Features {
   privateImages: boolean;
   signal: boolean;
   games: boolean;
+  /** Theme worlds, following topics, applying for rooms. */
+  communities: boolean;
+  /** There is a service that can check age or identity. */
+  trust: boolean;
+  safeZone: boolean;
   pushKey: string | null;
   imprint: string | null;
   privacy: string | null;
@@ -113,6 +119,8 @@ export interface AppState {
   pausedUntil: number | null;
   cases: ModerationCase[];
   openCases: number | null;
+  /** Reports in protected rooms this team member may not see: only how many. */
+  casesElsewhere?: number;
   audit: AuditEvent[];
   link: Link;
   linkNote: string | null;
@@ -122,7 +130,7 @@ export interface AppState {
   toasts: Toast[];
 }
 
-export const NO_FEATURES: Features = { registration: 'closed', mail: false, privateImages: false, signal: false, games: false, pushKey: null, imprint: null, privacy: null, terms: null };
+export const NO_FEATURES: Features = { registration: 'closed', mail: false, privateImages: false, signal: false, games: false, communities: false, trust: false, safeZone: false, pushKey: null, imprint: null, privacy: null, terms: null };
 
 /** Everything that belongs to one person. Applied on sign-out, so nothing leaks to the next one. */
 export const signedOutState = () => ({
@@ -207,6 +215,7 @@ const ROLE_LABEL: Record<Role, string> = {
   editor: 'Redaktion',
   moderator: 'Moderation',
   'senior-moderator': 'Senior-Moderation',
+  trustreviewer: 'Zugangsprüfung',
   administrator: 'Administration',
   owner: 'Owner',
 } as Record<Role, string>;
@@ -214,8 +223,9 @@ export const roleLabel = (r: Role) => ROLE_LABEL[r] ?? r;
 
 /** Slow mode as it applies to the signed-in person: the team is exempt, as on the server. */
 export function slowModeFor(roomId: Id, s: AppState = get()): number {
-  if (permit('room.slowmode', { scope: { kind: 'room', id: roomId } }, s).allowed) return 0;
-  return roomById(roomId, s)?.policy.slowModeSeconds ?? 0;
+  const room = roomById(roomId, s);
+  if (!room || permit('room.slowmode', { scope: roomScope(room) }, s).allowed) return 0;
+  return room.policy.slowModeSeconds;
 }
 
 const untilFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -233,7 +243,10 @@ export function writeBlock(channelId: Id, s: AppState = get()): string | undefin
   const room = roomById(channelId, s);
   if (!room) return 'Diesen Raum gibt es nicht.';
   if (s.bannedRooms.includes(channelId)) return 'Du bist für diesen Raum gesperrt.';
-  if (room.status !== 'active') return 'Dieser Raum ist geschlossen. Nur Lesen möglich.';
+  if (room.gate) return 'Für diesen Raum fehlt dir der Zugang.';
+  if (room.status !== 'active' || (room.closesAt && room.closesAt < Date.now())) return 'Dieser Raum ist geschlossen. Nur Lesen möglich.';
+  if (room.opensAt && room.opensAt > Date.now()) return `Dieser Raum öffnet am ${untilFmt.format(room.opensAt)}.`;
+  if (room.settled === false) return 'Lege zuerst deine Einstellungen für diesen Bereich fest.';
   if (room.joined === false) return 'Tritt dem Raum bei, um mitzuschreiben.';
   return undefined;
 }
@@ -408,7 +421,7 @@ export function mergeMessages(channelId: Id, items: Message[]) {
       } else if (m.seq < ch.minSeq && ch.historyLeft > 0) {
         continue; // Older than what is loaded: comes with its own page.
       } else {
-        const local = m.clientId && m.authorId === s.me?.id ? `local:${m.clientId}` : '';
+        const local = m.clientId ? `local:${m.clientId}` : '';
         if (local && byId[local]) {
           delete byId[local];
           ids = ids.filter((x) => x !== local);

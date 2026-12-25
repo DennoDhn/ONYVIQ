@@ -183,7 +183,7 @@ export function publicMe(): PublicProfile | null {
   return { ...me, presence: hidden ? 'offline' : me.presence, interests: me.interestsVisible ? me.interests : [] };
 }
 
-export const demoRooms = () => ROOMS.map((r) => ({ ...r, policy: { ...r.policy }, joined: true }));
+export const demoRooms = () => ROOMS.map((r) => ({ ...r, policy: { ...r.policy }, joined: r.joined ?? true }));
 
 /* -------------------------------------------------------------- persistence */
 

@@ -3,7 +3,8 @@ import { CheckCircle2, ScrollText, ShieldAlert, ShieldCheck } from 'lucide-react
 import type { AuditEvent, ModerationActionKind, ModerationCase, Role } from '../../domain/types';
 import { REPORT_CATEGORIES } from '../../domain/types';
 import { CASE_STATUS_LABEL } from '../../domain/stateMachines';
-import { PERMISSION_LABEL, ROLE_PERMISSIONS, mayDecideCase, type Permission } from '../../domain/permissions';
+import { PERMISSION_LABEL } from '../../domain/permissionLabels';
+import { ROLE_PERMISSIONS, canSomewhere, mayDecideCase, type Permission } from '../../domain/permissions';
 import { ACTION_LABEL, caseTransition, hasCouncil, loadAudit, loadCases, permit, resolveCase, roleLabel, useApp, useMe } from '../../state/store';
 import { navigate } from '../../app/router';
 import { CouncilNote, PolicyProbe, councilTabs } from '#adapter/council';
@@ -16,7 +17,7 @@ export function CouncilScreen({ tab = 'cases' }: { tab?: string }) {
   const actor = useApp((s) => s.actor);
   const access = useApp(hasCouncil);
   const tabs = [
-    { value: 'cases', label: 'Meldungen', on: permit('report.read', { scope: { kind: 'case' } }).allowed, render: () => <Cases /> },
+    { value: 'cases', label: 'Meldungen', on: !!actor && canSomewhere(actor, 'report.read'), render: () => <Cases /> },
     ...councilTabs(),
     { value: 'audit', label: 'Audit', on: permit('audit.read').allowed, render: () => <Audit /> },
     { value: 'rights', label: 'Rechte', on: true, render: () => <Rights /> },
@@ -61,6 +62,7 @@ const PRIORITY_LABEL = { low: 'Niedrig', normal: 'Normal', high: 'Hoch', critica
 
 function Cases() {
   const cases = useApp((s) => s.cases);
+  const elsewhere = useApp((s) => s.casesElsewhere);
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<'open' | 'all'>('open');
   const list = cases.filter((c) => filter === 'all' || c.status !== 'resolved');
@@ -81,6 +83,7 @@ function Cases() {
         />
         <span className="muted num">{list.length === 1 ? '1 Fall' : `${list.length} Fälle`}</span>
       </div>
+      {!!elsewhere && <p className="hint">{elsewhere === 1 ? 'Eine weitere Meldung wartet' : `${elsewhere} weitere Meldungen warten`} in geschützten Räumen. Einsehen kann sie nur die dort zugewiesene Moderation.</p>}
       {list.length === 0 ? (
         <EmptyState icon={<CheckCircle2 size={22} />} title="Keine offenen Meldungen">
           {TEXT.noCases}
@@ -362,8 +365,8 @@ function Audit() {
 
 /* ------------------------------------------------------------------ rights */
 
-const SHOWN_ROLES: Role[] = ['member', 'supporter', 'host', 'editor', 'moderator', 'senior-moderator', 'administrator', 'owner'];
-const SHOWN_PERMS: Permission[] = ['message.send', 'report.read', 'report.resolve', 'message.remove', 'user.suspend', 'room.create', 'room.update.own', 'room.slowmode', 'article.publish', 'role.assign', 'audit.read', 'flags.manage'];
+const SHOWN_ROLES: Role[] = ['member', 'supporter', 'host', 'editor', 'moderator', 'senior-moderator', 'trustreviewer', 'administrator', 'owner'];
+const SHOWN_PERMS: Permission[] = ['message.send', 'report.read', 'report.resolve', 'message.remove', 'user.suspend', 'room.create', 'room.update.own', 'room.slowmode', 'room.members', 'structure.manage', 'area.manage', 'trust.review', 'trust.appeal', 'article.publish', 'role.assign', 'audit.read', 'flags.manage'];
 
 function Rights() {
   return (

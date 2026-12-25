@@ -3,10 +3,11 @@ import { ChevronLeft, Fingerprint, LogIn, UserPlus, WifiOff } from 'lucide-react
 import { INTERESTS, type Interest } from '../../../domain/types';
 import { PASSWORD_MIN, UNDER_AGE_MESSAGE, isUnderAge, validateAccount, type AccountInput } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';
-import { navigate, useRoute } from '../../../app/router';
+import { entry, navigate, useRoute } from '../../../app/router';
 import { LitLogoMark } from '../../../design/Logo';
 import { EclipseArc } from '../../../design/eclipse/Eclipse';
 import { Button, Chip } from '../../../design/components/primitives';
+import { Highlights } from '../../../modules/start/Highlights';
 import { INTEREST_LABEL } from '../../../modules/identity/labels';
 import { api } from '../client';
 import { boot, refresh } from '../live';
@@ -66,7 +67,7 @@ function Start({ onMode }: { onMode: (m: Mode) => void }) {
         </div>
         <h1 className="welcome__word">ONYVIQ</h1>
         <p className="welcome__claim display">Connect Beyond.</p>
-        <p className="welcome__lead">Ein großer, ruhiger Textchat für Erwachsene. Sofort mitreden, Menschen kennenlernen, privat schreiben, wenn beide es wollen.</p>
+        <p className="welcome__lead">Ein großer, ruhiger Textchat für Erwachsene. Sofort mitreden, Räume zu deinen Themen finden, privat schreiben, wenn beide es wollen.</p>
       </header>
       <div className="entry-actions">
         <Button variant="primary" size="lg" block icon={<LogIn size={18} />} onClick={() => onMode('login')}>
@@ -79,6 +80,12 @@ function Start({ onMode }: { onMode: (m: Mode) => void }) {
         )}
         <p className="hint">{registration === 'closed' ? 'Neue Registrierungen sind zurzeit nicht möglich.' : registration === 'invite' ? 'Geschlossene Alpha: Für ein Konto brauchst du einen Einladungscode.' : 'Nur für Personen ab 18 Jahren.'}</p>
       </div>
+      <Highlights
+        onOpen={(path) => {
+          entry.target = path;
+          onMode('login');
+        }}
+      />
     </>
   );
 }

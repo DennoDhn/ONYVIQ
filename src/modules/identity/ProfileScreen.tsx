@@ -4,10 +4,11 @@ import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceSt
 import { INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 import { RANK_ORDER } from '../../domain/types';
-import { AccountSection, NotifyExtra, PersonNote, RankBasis, TEXT } from '#adapter/ui';
+import { AccountSection, NotifyExtra, PersonNote, RankBasis, SCREENS, TEXT } from '#adapter/ui';
 import { checkNick, loadProfile, setMe, setPrefs, toast, toggleBlock, useApp, useMe } from '../../state/store';
 import { ui } from '../../state/ui';
 import { useInstall } from '../../app/pwa';
+import { navigate } from '../../app/router';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, Chip, PRESENCE_LABEL, RankMark, RankInsignia, Section, Segmented, TeamBadge, TitleTag, Toggle } from '../../design/components/primitives';
 import { FX_LEVELS, INTEREST_LABEL, THEMES } from './labels';
@@ -264,6 +265,13 @@ export function ProfileScreen() {
             )}
           </div>
         </Section>
+
+        {SCREENS.access && (
+          <Section title="Vertrauen und Zugänge" id="sec-access">
+            <p className="hint">Nachweise, Freigaben für Räume, laufende Anfragen und Beschwerden.</p>
+            <Button onClick={() => navigate('/profile/zugang')}>Zugänge ansehen</Button>
+          </Section>
+        )}
 
         <Section title="Benachrichtigungen" id="sec-notify">
           <NotifyExtra />

@@ -195,7 +195,9 @@ function ReplyQuote({ m, nick, state, tab, onAction }: { m: Message; nick?: stri
 }
 
 export const MessageRow = memo(function MessageRow(p: RowProps) {
-  const { message: m, author, density, grouped, own, onAction } = p;
+  const { message: m, density, grouped, own, onAction } = p;
+  // Under a pseudonym the own post looks to the person as it does to everybody else.
+  const author: PublicProfile | undefined = m.alias ? { id: m.authorId, nick: m.alias, hue: 40, presence: 'offline', interests: [], interestsVisible: false, alias: true } : p.author;
   const time = timeFmt.format(m.createdAt);
   const tab = p.inTabOrder ? 0 : -1;
 

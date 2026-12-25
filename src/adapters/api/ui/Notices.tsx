@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AtSign, Award, Bell, CalendarDays, Flag, Gamepad2, Gavel, KeyRound, Layers, Reply, Shield, type LucideIcon } from 'lucide-react';
+import { AtSign, Award, Bell, CalendarDays, DoorOpen, Flag, Gamepad2, Gavel, KeyRound, Layers, Reply, Shield, type LucideIcon } from 'lucide-react';
 import type { Notice, NoticeKind, PublicProfile } from '../../../domain/types';
 import { upsertProfiles, useApp } from '../../../state/core';
 import { ui } from '../../../state/ui';
@@ -21,6 +21,8 @@ const KIND: Record<NoticeKind, [LucideIcon, string]> = {
   event: [CalendarDays, 'Veranstaltung'],
   game: [Gamepad2, 'möchte mit dir spielen'],
   role: [Shield, 'Teamrolle'],
+  room: [DoorOpen, 'Raum'],
+  access: [KeyRound, 'Zugang'],
 };
 
 /** Everything that waited for this person. Opening the list marks it as seen, the new entries stay highlighted. */

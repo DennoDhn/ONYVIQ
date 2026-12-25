@@ -17,12 +17,14 @@ import {
   reveal,
   sendMessage,
   toast,
+  roomById,
   toggleMute,
   toggleReaction,
   toggleSave,
   useApp,
   useMe,
 } from '../../state/store';
+import { roomScope } from '../../domain/rooms';
 import { ui, useUi } from '../../state/ui';
 import { Button, IconButton } from '../../design/components/primitives';
 import { Sheet } from '../../design/components/Sheet';
@@ -233,6 +235,8 @@ export function ChatView(p: Props) {
   const showFilterBar = fc > 0 && !(p.hero && quick && quick !== 'all');
   const maxLength = p.maxLength ?? (p.kind === 'direct' ? LIMITS.directMaxLength : LIMITS.roomMaxLength);
   const mentionPool = recentAuthors;
+  const room = p.kind === 'room' ? roomById(p.channelId) : undefined;
+  const mayRemove = !!room && permit('message.remove', { scope: roomScope(room) }).allowed;
 
   return (
     <div className={`chat chat--${p.kind}`}>
@@ -313,7 +317,7 @@ export function ChatView(p: Props) {
         byId={channel?.byId ?? {}}
         profiles={profiles}
         meId={meId}
-        meNick={me?.nick ?? ''}
+        meNick={(room?.self?.on ? room.self.nick : me?.nick) ?? ''}
         density={prefs.density}
         blocked={blocked}
         hiddenIds={hiddenIds}
@@ -352,7 +356,7 @@ export function ChatView(p: Props) {
           maxLength={maxLength}
           slowModeSeconds={p.slowModeSeconds ?? 0}
           replyTo={replyTo}
-          replyNick={replyTo ? profiles[replyTo.authorId]?.nick : undefined}
+          replyNick={replyTo ? (replyTo.alias ?? profiles[replyTo.authorId]?.nick) : undefined}
           editing={editingNow}
           onCancelContext={() => {
             setReplyTo(null);
@@ -399,7 +403,7 @@ export function ChatView(p: Props) {
           }}
           onDelete={() => actionsFor && void deleteMessage(p.channelId, actionsFor.id)}
           onDiscard={() => actionsFor && discardMessage(p.channelId, actionsFor.id)}
-          onRemove={p.kind === 'room' && permit('message.remove', { scope: { kind: 'room', id: p.channelId } }).allowed ? (reason) => actionsFor && void removeByTeam(p.channelId, actionsFor.id, reason) : undefined}
+          onRemove={mayRemove ? (reason) => actionsFor && void removeByTeam(p.channelId, actionsFor.id, reason) : undefined}
           onProfile={() => actionsFor && ui.openProfile(actionsFor.authorId)}
           onMute={() => actionsFor && toggleMute(actionsFor.authorId)}
           onReport={() => actionsFor && ui.openReport({ subjectId: actionsFor.authorId, messageId: actionsFor.id, channelId: p.channelId })}

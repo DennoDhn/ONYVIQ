@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react';
 import { Globe2, Layers, MessageCircle, Radio, Shield, UserRound } from 'lucide-react';
-import { navigate, useRoute } from './router';
+import { entry as start, navigate, useRoute } from './router';
 import { platform, useInstall } from './pwa';
 import { hasCouncil, useApp, useMe } from '../state/store';
 import { ui, useUi } from '../state/ui';
@@ -92,9 +92,14 @@ export function App() {
   useEffect(() => {
     if (linked) return;
     const entry = route.parts[0] === 'welcome' || route.parts[0] === 'join';
-    if (phase === 'guest' && !entry) navigate('/welcome');
-    else if (phase === 'in' && (route.parts.length === 0 || entry)) navigate('/global');
-  }, [phase, route.parts, linked]);
+    if (phase === 'guest' && !entry) {
+      if (route.parts[0] === 'rooms') start.target = route.path;
+      navigate('/welcome');
+    } else if (phase === 'in' && (route.parts.length === 0 || entry)) {
+      navigate(start.target);
+      start.target = '/global';
+    }
+  }, [phase, route.parts, route.path, linked]);
 
   if (phase === 'loading' && !linked) return <div className="welcome grain" aria-busy="true" />;
   if (phase !== 'in' || linked || route.parts[0] === 'welcome') {
@@ -120,11 +125,14 @@ function Shell() {
   const badge = usePrivateBadge();
   const me = useMe();
   const label = useApp((s) => s.roleLabel);
-  const signal = useApp((s) => s.features.signal);
+  const features = useApp((s) => s.features);
+  const signal = features.signal;
   const NAV = signal ? NAV_ALL : NAV_WITHOUT_SIGNAL;
 
   // Switched off, the module's address shows Global.
-  const Extra = section !== 'signal' || signal ? SCREENS[section] : undefined;
+  const off = (section === 'signal' && !signal) || (section === 'safe-zone' && !features.safeZone);
+  const Extra = off ? undefined : SCREENS[section];
+  const Access = SCREENS.access;
 
   let screen: React.ReactNode;
   switch (section) {
@@ -135,7 +143,7 @@ function Shell() {
       screen = <PrivateScreen conversationId={detail} />;
       break;
     case 'profile':
-      screen = <ProfileScreen />;
+      screen = detail === 'zugang' && Access ? <Access /> : <ProfileScreen />;
       break;
     case 'council':
       screen = <CouncilScreen tab={detail} />;
@@ -147,7 +155,7 @@ function Shell() {
   const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section) && !Extra;
   const navIndex = Math.max(
     0,
-    NAV.findIndex((n) => section === n.id || (n.id === 'profile' && section === 'council')),
+    NAV.findIndex((n) => section === n.id || (n.id === 'profile' && section === 'council') || (n.id === 'rooms' && section === 'safe-zone')),
   );
 
   return (
@@ -161,7 +169,7 @@ function Shell() {
           <ul className="rail__nav">
             {NAV.map((n) => {
               const Icon = n.icon;
-              const active = section === n.id || (n.id === 'global' && isGlobal);
+              const active = section === n.id || (n.id === 'global' && isGlobal) || (n.id === 'rooms' && section === 'safe-zone');
               return (
                 <li key={n.id}>
                   <button className={`rail__item ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(n.path)}>
@@ -208,7 +216,7 @@ function Shell() {
         <span className="tabbar__glow" aria-hidden="true" />
         {NAV.map((n) => {
           const Icon = n.icon;
-          const active = section === n.id || (n.id === 'profile' && section === 'council') || (n.id === 'global' && isGlobal);
+          const active = section === n.id || (n.id === 'profile' && section === 'council') || (n.id === 'global' && isGlobal) || (n.id === 'rooms' && section === 'safe-zone');
           return (
             <button key={n.id} className={`tabbar__item ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(n.path)}>
               <span className="tabbar__icon">

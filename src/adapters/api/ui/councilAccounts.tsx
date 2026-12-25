@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import type { AreaAdmin } from '../../../domain/areas';
 import type { Id, Role, TitleId } from '../../../domain/types';
 import { REPORT_CATEGORIES } from '../../../domain/types';
 import { TITLE_META } from '../../../domain/reputation';
 import { ACTION_LABEL, GLOBAL_ROOM_ID, permit, roleLabel, toast, useApp } from '../../../state/core';
 import { Avatar, Button, EmptyState, Segmented } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
-import { council, roomName, type AccountFilter, type AccountHistory, type CouncilAccount } from '../actions';
+import { roomName } from '../actions';
+import { council, type AccountFilter, type AccountHistory, type CouncilAccount } from '../council';
 import { Nick, ReasonSheet } from './councilParts';
 import { dateTime } from './form';
 import { SANCTION_LABEL } from './parts';
 
-const TEAM_ROLES: Role[] = ['supporter', 'host', 'eventmanager', 'communitymanager', 'reporter', 'factchecker', 'editor', 'moderator', 'senior-moderator', 'administrator'];
+const TEAM_ROLES: Role[] = ['supporter', 'host', 'eventmanager', 'communitymanager', 'reporter', 'factchecker', 'editor', 'moderator', 'senior-moderator', 'trustreviewer', 'administrator'];
+/** Roles that can be limited to one room or one protected area. */
+const PLACES: Partial<Record<Role, { rooms: boolean; areas: boolean; whole: boolean }>> = {
+  host: { rooms: true, areas: false, whole: false },
+  moderator: { rooms: true, areas: true, whole: true },
+  'senior-moderator': { rooms: true, areas: true, whole: true },
+  trustreviewer: { rooms: false, areas: true, whole: true },
+};
 const STATUS: Record<string, string> = { active: 'Aktiv', deletion_pending: 'Löschung vorgemerkt' };
 const FILTERS: { value: AccountFilter; label: string }[] = [
   { value: 'all', label: 'Alle' },
@@ -90,7 +99,8 @@ function AccountSheet({ a, onClose, reload }: { a: CouncilAccount; onClose: () =
   const rooms = useApp((s) => s.rooms);
   const [step, setStep] = useState<Step | null>(null);
   const [role, setRole] = useState<Role>('host');
-  const [room, setRoom] = useState('');
+  const [place, setPlace] = useState('');
+  const [areas, setAreas] = useState<AreaAdmin[]>([]);
   const [hours, setHours] = useState(24);
   const [title, setTitle] = useState<TitleId | ''>('');
   const [link, setLink] = useState<string | null>(null);
@@ -101,6 +111,10 @@ function AccountSheet({ a, onClose, reload }: { a: CouncilAccount; onClose: () =
   }, [a.id, self]);
   useEffect(() => void loadHistory(), [loadHistory]);
   const mayRoles = permit('role.assign').allowed && !self;
+  useEffect(() => {
+    if (mayRoles && permit('area.manage').allowed) void council.areas().then((r) => r && setAreas(r.areas));
+  }, [mayRoles]);
+  const at = PLACES[role];
   const mayManage = permit('user.manage').allowed && !self;
   const maySuspend = permit('user.suspend').allowed;
   const done = (p: Promise<boolean>) => p.then(async (ok) => (ok && (toast('Gespeichert', 'positive'), await Promise.all([reload(), loadHistory()])), ok));
@@ -202,7 +216,7 @@ function AccountSheet({ a, onClose, reload }: { a: CouncilAccount; onClose: () =
           <li key={g.id}>
             <span>
               {roleLabel(g.role)}
-              {g.scopeId && ` · ${roomName(g.scopeId)}`}
+              {g.scopeId && ` · ${areas.find((x) => x.id === g.scopeId)?.name ?? roomName(g.scopeId)}`}
             </span>
             {mayRoles && (
               <Button size="sm" variant="ghost" onClick={() => setStep({ title: 'Rolle entziehen', action: 'Entziehen', run: (r) => done(council.revokeRole(g.id, r)) })}>
@@ -222,26 +236,39 @@ function AccountSheet({ a, onClose, reload }: { a: CouncilAccount; onClose: () =
           </div>
           {a.roleChecked && (
             <div className="row-wrap">
-              <select className="input input--sm" aria-label="Rolle" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+              <select className="input input--sm" aria-label="Rolle" value={role} onChange={(e) => (setRole(e.target.value as Role), setPlace(''))}>
                 {TEAM_ROLES.map((r) => (
                   <option key={r} value={r}>
                     {roleLabel(r)}
                   </option>
                 ))}
               </select>
-              {role === 'host' && (
-                <select className="input input--sm" aria-label="Raum" value={room} onChange={(e) => setRoom(e.target.value)}>
-                  <option value="">Raum wählen</option>
-                  {rooms
-                    .filter((r) => r.id !== GLOBAL_ROOM_ID)
-                    .map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
+              {at && (
+                <select className="input input--sm" aria-label="Raum oder Bereich" value={place} onChange={(e) => setPlace(e.target.value)}>
+                  <option value="">{at.whole ? 'Ganze Plattform, ohne geschützte Räume' : 'Raum wählen'}</option>
+                  {at.areas && (
+                    <optgroup label="Schutzbereiche">
+                      {areas.map((x) => (
+                        <option key={x.id} value={`area:${x.id}`}>
+                          {x.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {at.rooms && (
+                    <optgroup label="Räume">
+                      {rooms
+                        .filter((r) => r.id !== GLOBAL_ROOM_ID && !r.areaId)
+                        .map((r) => (
+                          <option key={r.id} value={`room:${r.id}`}>
+                            {r.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  )}
                 </select>
               )}
-              <Button disabled={role === 'host' && !room} onClick={() => setStep({ title: `Rolle vergeben: ${roleLabel(role)}`, action: 'Vergeben', run: (r) => done(council.grant(a.id, role, role === 'host' ? room : undefined, r)) })}>
+              <Button disabled={!!at && !at.whole && !place} onClick={() => setStep({ title: `Rolle vergeben: ${roleLabel(role)}`, action: 'Vergeben', run: (r) => done(council.grant(a.id, role, place.startsWith('room:') ? { roomId: place.slice(5) } : place.startsWith('area:') ? { areaId: place.slice(5) } : {}, r)) })}>
                 Rolle vergeben
               </Button>
             </div>

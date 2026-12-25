@@ -1,9 +1,9 @@
-import type { AuditEvent, CommunityEvent, Conversation, Id, Message, MessageImage, ModerationActionKind, ModerationCase, PublicProfile, ReactionKind, ReportCategory, Role, SanctionKind, Sanction, TitleId, UserPreferences } from '../../domain/types';
+import type { AuditEvent, Conversation, Id, Message, MessageImage, ModerationActionKind, ModerationCase, PublicProfile, ReactionKind, ReportCategory, Requirement, RoomKind, UserPreferences } from '../../domain/types';
 import { excerpt, normalizeInput, validateNick } from '../../domain/text';
 import { uid } from '../../domain/random';
 import { ACTION_LABEL, checkOutgoing, dropMessage, noteSent, resolveMentions, roomById, toast, updateMessage, upsertProfiles, useApp, type MePatch, type SendOptions } from '../../state/core';
 import { ApiError, api, messageOf } from './client';
-import { caseListeners, discard, enqueue, markRead, receive, refresh, retry, reveal, signedOut } from './live';
+import { asOwn, caseListeners, discard, enqueue, markRead, receive, refresh, retry, reveal, signedOut } from './live';
 
 const set = useApp.setState;
 const get = useApp.getState;
@@ -17,7 +17,7 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<T | undefined> {
     return undefined;
   }
 }
-const ok = async (fn: () => Promise<unknown>) => (await attempt(async () => (await fn(), true))) === true;
+export const ok = async (fn: () => Promise<unknown>) => (await attempt(async () => (await fn(), true))) === true;
 
 /* ----------------------------------------------------------------- account */
 
@@ -102,12 +102,14 @@ export function sendMessage(channelId: Id, rawText: string, opts: SendOptions = 
   const target = opts.replyToId ? s.channels[channelId]?.byId[opts.replyToId] : undefined;
   const clientId = uid('c') + Date.now().toString(36);
   noteSent(channelId, text);
+  const self = roomById(channelId)?.self;
   enqueue({
     id: `local:${clientId}`,
     clientId,
     channelId,
     kind: 'user',
     authorId: s.me.id,
+    alias: self?.on ? self.nick : undefined,
     text,
     createdAt: Date.now(),
     mentions: resolveMentions(text),
@@ -171,7 +173,7 @@ export async function toggleSave(channelId: Id, id: Id) {
   const s = get();
   const m = s.channels[channelId]?.byId[id];
   if (!on) set({ saved: s.saved.filter((x) => x.messageId !== id) });
-  else if (m) set({ saved: [{ messageId: id, channelId, authorNick: s.profiles[m.authorId]?.nick ?? 'Unbekannt', text: m.text, savedAt: Date.now() }, ...s.saved] });
+  else if (m) set({ saved: [{ messageId: id, channelId, authorNick: m.alias ?? s.profiles[m.authorId]?.nick ?? 'Unbekannt', text: m.text, savedAt: Date.now() }, ...s.saved] });
   toast(on ? 'Privat gespeichert' : 'Aus „Gespeichert“ entfernt', on ? 'positive' : 'neutral');
 }
 
@@ -179,7 +181,7 @@ export async function toggleSave(channelId: Id, id: Id) {
 export async function searchMessages(channelId: Id, query: string): Promise<Message[]> {
   const r = await api<{ items: Message[]; people: PublicProfile[] }>('GET', `/channels/${encodeURIComponent(channelId)}/search?q=${encodeURIComponent(query)}`);
   upsertProfiles(r.people.filter((p) => p.id !== get().me?.id));
-  return r.items;
+  return asOwn(channelId, r.items);
 }
 export { reveal };
 
@@ -195,6 +197,11 @@ export async function toggleBlock(userId: Id) {
 
 export async function toggleMute(userId: Id) {
   const on = !get().muted.includes(userId);
+  // Behind a pseudonym the server must not say who it is, so this stays on the device until the next start.
+  if (userId.startsWith('a:')) {
+    set((s) => ({ muted: on ? [...s.muted, userId] : s.muted.filter((x) => x !== userId) }));
+    return toast(on ? 'Beiträge dieses Pseudonyms sind bis zum nächsten Start der App ausgeblendet' : 'Wieder sichtbar');
+  }
   if (!(await ok(() => api('PUT', `/people/${userId}/mute`, { on })))) return;
   set((s) => ({ muted: on ? [...s.muted.filter((x) => x !== userId), userId] : s.muted.filter((x) => x !== userId) }));
   const nick = get().profiles[userId]?.nick ?? 'Person';
@@ -215,14 +222,9 @@ export async function toggleFavoriteRoom(id: Id) {
   set((s) => ({ favoritesRooms: on ? [...s.favoritesRooms.filter((x) => x !== id), id] : s.favoritesRooms.filter((x) => x !== id) }));
 }
 
-export async function setMembership(roomId: Id, on: boolean) {
-  if (await ok(() => api('PUT', `/rooms/${encodeURIComponent(roomId)}/member`, { on }))) set((s) => ({ rooms: s.rooms.map((r) => (r.id === roomId ? { ...r, joined: on } : r)) }));
-}
-
-export async function proposeRoom(name: string, description: string): Promise<boolean> {
-  const done = await ok(() => api('POST', '/proposals', { name: name.trim(), description: description.trim() }));
-  if (done) toast('Dein Vorschlag ist beim Team eingegangen.', 'positive');
-  return done;
+/** `accept`: the rules of the room were shown and agreed to. */
+export async function setMembership(roomId: Id, on: boolean, accept = false) {
+  if (await ok(() => api('PUT', `/rooms/${encodeURIComponent(roomId)}/member`, { on, accept }))) set((s) => ({ rooms: s.rooms.map((r) => (r.id === roomId ? { ...r, joined: on, notify: on ? 'mentions' : undefined } : r)) }));
 }
 
 export interface RoomPatch {
@@ -235,6 +237,13 @@ export interface RoomPatch {
   category?: 'lounge' | 'topic';
   position?: number;
   maxLength?: number;
+  kind?: RoomKind;
+  topicId?: Id;
+  requires?: Requirement[];
+  consent?: boolean;
+  opensAt?: number | null;
+  closesAt?: number | null;
+  permanent?: boolean;
 }
 export const updateRoom = (roomId: Id, patch: RoomPatch, reason?: string) => ok(() => api('PATCH', `/rooms/${encodeURIComponent(roomId)}`, { ...patch, reason }));
 
@@ -301,15 +310,15 @@ export async function uploadImage(conversationId: Id, file: File): Promise<Messa
 
 /* ----------------------------------------------------------------- council */
 
-const people = (list: PublicProfile[]) => upsertProfiles(list.filter((p) => p.id !== get().me?.id));
+export const people = (list: PublicProfile[]) => upsertProfiles(list.filter((p) => p.id !== get().me?.id));
 
 let showAll = false;
 export async function loadCases(all = showAll): Promise<void> {
   showAll = all;
-  const r = await attempt(() => api<{ cases: ModerationCase[]; people: PublicProfile[] }>('GET', `/council/cases?all=${all ? 1 : 0}`));
+  const r = await attempt(() => api<{ cases: ModerationCase[]; elsewhere: number; people: PublicProfile[] }>('GET', `/council/cases?all=${all ? 1 : 0}`));
   if (!r) return;
   people(r.people);
-  set({ cases: r.cases, openCases: r.cases.filter((c) => c.status !== 'resolved').length });
+  set({ cases: r.cases, casesElsewhere: r.elsewhere, openCases: r.cases.filter((c) => c.status !== 'resolved').length });
 }
 caseListeners.add(() => void loadCases());
 
@@ -346,97 +355,5 @@ export async function loadAudit({ more, q, outcome }: AuditFilter = {}): Promise
   set((s) => ({ audit: more ? [...s.audit, ...r.items] : r.items }));
   return { more: r.more, searched: true };
 }
-
-export interface CouncilAccount {
-  id: Id;
-  status: string;
-  createdAt: number;
-  /** Only for those who may suspend accounts. */
-  roleChecked?: boolean;
-  mfa?: boolean;
-  grants: { id: Id; role: Role; scopeKind: string; scopeId: Id | null }[];
-  sanctions: Sanction[];
-}
-export interface Appeal {
-  id: Id;
-  text: string;
-  createdAt: number;
-  kind: SanctionKind;
-  reason: string;
-  userId: Id;
-  decidedBy: Id | null;
-  sanctionedAt: number;
-  own?: boolean;
-}
-export interface Invite {
-  id: Id;
-  label: string;
-  maxUses: number;
-  uses: number;
-  expiresAt: number | null;
-  createdAt: number;
-}
-export type AccountFilter = 'all' | 'team' | 'sanctioned' | 'new';
-export interface AccountHistory {
-  sanctions: { id: Id; kind: SanctionKind; reason: string; by?: Id; createdAt: number; expiresAt?: number; revokedAt?: number; appeal?: string }[];
-  cases: { number: number; category: ReportCategory; status: string; action?: ModerationActionKind; createdAt: number }[];
-  titles: TitleId[];
-}
-export type PlannedEvent = CommunityEvent & { status: 'submitted' | 'approved'; own: boolean };
-export interface ServerStatus {
-  version: string;
-  uptimeSeconds: number;
-  connections: number;
-  online: number;
-  rssMb: number;
-  loopP99Ms: number;
-  members: number;
-  openCases: number;
-  dbMb: number;
-  messages: number;
-  errors: number;
-  dropped: number;
-  registration: string;
-  modules: Record<string, boolean>;
-  course: { at: number; rssMb: number; connections: number; loopP99Ms: number; messages: number; errors: number }[];
-  faults: { id: string; source: 'app' | 'server'; message: string; place: string; version: string; count: number; lastAt: number }[];
-}
-export interface Proposal {
-  id: Id;
-  name: string;
-  description: string;
-  userId: Id;
-  at: number;
-}
-
-async function withPeople<T extends { people: PublicProfile[] }>(path: string): Promise<T | undefined> {
-  const r = await attempt(() => api<T>('GET', path));
-  if (r) people(r.people);
-  return r;
-}
-export const council = {
-  accounts: (q: string, filter: AccountFilter, offset = 0) => withPeople<{ accounts: CouncilAccount[]; more: boolean; people: PublicProfile[] }>(`/council/accounts?q=${encodeURIComponent(q)}&filter=${filter}&offset=${offset}`),
-  history: (user: Id) => withPeople<AccountHistory & { people: PublicProfile[] }>(`/council/accounts/${user}/history`),
-  resetSecondFactor: (user: Id, reason: string) => ok(() => api('POST', `/council/accounts/${user}/reset-2fa`, { reason })),
-  passwordLink: (user: Id, reason: string) => attempt(() => api<{ url: string | null }>('POST', `/council/accounts/${user}/password-link`, { reason })),
-  recognise: (user: Id, title: TitleId | undefined, reason: string) => ok(() => api('POST', `/council/accounts/${user}/recognition`, { title, reason })),
-  events: () => attempt(() => api<{ events: PlannedEvent[]; approve: boolean }>('GET', '/council/events')),
-  submitEvent: (e: { title: string; description: string; roomId: Id; startsAt: number; hours: number }) => attempt(() => api<{ status: string }>('POST', '/council/events', e)),
-  decideEvent: (id: Id, approve: boolean, reason: string) => ok(() => api('POST', `/council/events/${id}`, { approve, reason })),
-  createRoom: (name: string, description: string, category: 'lounge' | 'topic') => ok(() => api('POST', '/rooms', { name, description, category })),
-  sanction: (user: Id, action: 'warn' | 'timeout' | 'restrict' | 'suspend', reason: string, hours?: number) => ok(() => api('POST', `/council/accounts/${user}/sanctions`, { action, reason, hours })),
-  revokeSanction: (id: Id, reason: string) => ok(() => api('POST', `/council/sanctions/${id}/revoke`, { reason })),
-  roleCheck: (user: Id, on: boolean, reason: string) => ok(() => api('PUT', `/council/accounts/${user}/role-check`, { on, reason })),
-  grant: (user: Id, role: Role, roomId: Id | undefined, reason: string) => ok(() => api('POST', `/council/accounts/${user}/roles`, { role, roomId, reason })),
-  revokeRole: (grant: Id, reason: string) => ok(() => api('POST', `/council/roles/${grant}/revoke`, { reason })),
-  appeals: async () => (await withPeople<{ appeals: Appeal[]; people: PublicProfile[] }>('/council/appeals'))?.appeals,
-  decideAppeal: (id: Id, overturn: boolean, answer: string) => ok(() => api('POST', `/council/appeals/${id}`, { overturn, answer })),
-  invites: () => attempt(() => api<Invite[]>('GET', '/council/invites')),
-  createInvite: (label: string, maxUses: number, days: number) => attempt(() => api<{ id: Id; code: string }>('POST', '/council/invites', { label, maxUses, days })),
-  revokeInvite: (id: Id) => ok(() => api('DELETE', `/council/invites/${id}`)),
-  proposals: async () => (await withPeople<{ proposals: Proposal[]; people: PublicProfile[] }>('/council/proposals'))?.proposals,
-  decideProposal: (id: Id, approve: boolean, category: 'lounge' | 'topic', answer: string) => ok(() => api('POST', `/council/proposals/${id}`, { approve, category, answer })),
-  status: () => attempt(() => api<ServerStatus>('GET', '/council/status')),
-};
 
 export const roomName = (id: Id) => roomById(id)?.name ?? id;

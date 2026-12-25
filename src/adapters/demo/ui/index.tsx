@@ -95,6 +95,8 @@ export const RoomAdmin = null as null | ((p: { room: Room; onClose: () => void }
 /** Notices, games and the basis of a rank need a server. */
 export const SCREENS: Record<string, ComponentType<{ detail?: string }>> = {};
 export const NoticeBell = null as null | ((p: { rail?: boolean; active?: boolean }) => ReactNode);
+/** Protected areas and checks of age or identity exist only with a server. */
+export const AreaEntry = null as null | (() => ReactNode);
 export const RankBasis = null as null | (() => ReactNode);
 export const Games = null as null | ((p: { conversationId: Id; open: boolean; onOpen: () => void; onClose: () => void }) => ReactNode);
 

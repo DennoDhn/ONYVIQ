@@ -1,0 +1,52 @@
+.proofs,
+.check-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.proof {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-1);
+  color: var(--text-4);
+}
+.proof.is-ok {
+  color: var(--accent);
+}
+.proof svg {
+  flex: none;
+  margin-top: 1px;
+}
+.proof__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.proof__text strong {
+  font-size: var(--fs-md);
+  color: var(--text-1);
+}
+.check-list {
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.check-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.check-list svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-4);
+}
+.check-list .is-done svg {
+  color: var(--accent);
+}

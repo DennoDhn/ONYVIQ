@@ -47,7 +47,9 @@ export const engineHooks = {
 export function syncMe() {
   const p = currentPersona();
   const profile = meProfile();
-  if (!p || !profile) return set({ phase: 'guest', me: null, actor: null, roleLabel: '' });
+  // What the demo can show is known before a persona is chosen: the first page names it.
+  const features = { ...get().features, privateImages: true, communities: true };
+  if (!p || !profile) return set({ features, phase: 'guest', me: null, actor: null, roleLabel: '' });
   const { own } = useDemo.getState();
   const fresh = get().phase !== 'in';
   const { convFlags: _flags, ...lists } = own[p.id] ?? emptyOwn();
@@ -56,7 +58,7 @@ export function syncMe() {
     me: { ...profile, titles: p.title ? [p.title, 'early-member', 'pioneer'] : ['early-member'] },
     actor: { id: p.id, roleChecked: p.roleChecked, grants: p.grants },
     roleLabel: p.label,
-    features: { ...get().features, privateImages: true },
+    features,
     ...(fresh ? lists : {}),
   });
 }
@@ -441,14 +443,8 @@ export async function toggleFavoriteRoom(id: Id) {
   toast(on ? 'Aus Favoriten entfernt' : 'Zu Favoriten hinzugefügt', on ? 'neutral' : 'positive');
 }
 
-export async function setMembership(roomId: Id, on: boolean) {
+export async function setMembership(roomId: Id, on: boolean, _accept = false) {
   set((s) => ({ rooms: s.rooms.map((r) => (r.id === roomId ? { ...r, joined: on } : r)) }));
-}
-
-export async function proposeRoom(_name: string, _description: string): Promise<boolean> {
-  const d = permit('room.propose');
-  toast(d.allowed ? 'Vorschlag geprüft (Demo). Es wurde nichts gesendet.' : d.reason, d.allowed ? 'positive' : 'danger');
-  return d.allowed;
 }
 
 export async function toggleReminder(eventId: Id) {
