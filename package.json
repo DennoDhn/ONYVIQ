@@ -22,6 +22,7 @@
     "test:watch": "vitest",
     "test:server": "vitest run --config vitest.server.config.ts",
     "load": "esbuild server/test/load.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/load.mjs --log-level=warning && node node_modules/.tmp/load.mjs",
+    "load:system": "esbuild server/test/system.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/system.mjs --log-level=warning && node node_modules/.tmp/system.mjs",
     "e2e": "playwright test",
     "e2e:live": "playwright test --config playwright.live.config.ts",
     "icons": "node scripts/render-icons.mjs",

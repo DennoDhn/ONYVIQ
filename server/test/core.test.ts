@@ -79,6 +79,31 @@ describe('migrations on PostgreSQL', () => {
     expect(await migrate(db.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual([]);
     expect((await admin((c) => c.query("select description from rooms where id = 'global'"), db.ownerUrl)).rows[0].description).toBe('geändert');
   });
+  it('brings a database of version 0.6 with people and messages to the current state', async () => {
+    const old = await createDatabase();
+    await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app', upTo: '001_zzz' });
+    const [a, b] = [randomUUID(), randomUUID()];
+    await admin(async (c) => {
+      for (const [id, nick] of [[a, 'Alt'], [b, 'Bestand']] as const) {
+        await c.query(`insert into users (id, email, email_key, password_hash, adult_confirmed_at) values ($1, $2, $2, 'x', now())`, [id, `${nick}@example.org`]);
+        await c.query('insert into profiles (user_id, nick, nick_key) values ($1, $2, lower($2))', [id, nick]);
+      }
+      await c.query(`insert into sessions (token_hash, user_id, expires_at) values ('\\x01', $1, now() + interval '1 day')`, [a]);
+      await c.query(`insert into messages (channel_id, seq, rev, author_id, text) values ('global', 1, 1, $1, 'aus der alten Version')`, [a]);
+      await c.query(`insert into signal_items (kind, title, body, author_id) values ('report', 'Entwurf', 'Text', $1)`, [a]);
+    }, old.ownerUrl);
+    expect((await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).length).toBeGreaterThan(0);
+    // As the role of the application: new tables have to be reachable as well.
+    await admin(async (c) => {
+      expect((await c.query('select text, author_id from messages')).rows).toEqual([{ text: 'aus der alten Version', author_id: a }]);
+      expect((await c.query('select count(*)::int as n from sessions where passkey_id is null')).rows[0].n).toBe(1);
+      // Existing members are not greeted as if they were new.
+      expect((await c.query('select count(*)::int as n from profiles where welcomed_at is null')).rows[0].n).toBe(0);
+      await c.query(`insert into notices (user_id, kind) values ($1, 'mention')`, [b]);
+      await c.query(`insert into passkeys (user_id, credential_id, public_key, algorithm, label) values ($1, decode(repeat('ab', 16), 'hex'), '\\x01', -7, 'Handy')`, [a]);
+    }, old.appUrl);
+    await old.drop();
+  });
   it('runs in parallel without applying anything twice', async () => {
     const other = await createDatabase();
     const all = await Promise.all([1, 2, 3].map(() => migrate(other.ownerUrl, MIGRATIONS)));

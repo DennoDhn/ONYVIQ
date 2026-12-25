@@ -137,6 +137,8 @@ describe('games', () => {
     await b.post(`games/${id}/respond`, { accept: true });
     await b.put(`people/${a.id}/block`, { on: true });
     expect((await a.post(`games/${id}/move`, { at: 0, count: 0 })).status).toBe(403);
+    expect((await a.post(`games/${id}/leave`)).status).toBe(200);
+    expect((await t.sql('select status from game_matches where id = $1', [id]))[0]!.status).toBe('cancelled');
     await t.sql(`update game_matches set updated_at = now() - interval '8 days' where id = $1`, [id]);
     await housekeeping(t.app.ctx);
     expect((await t.sql('select status from game_matches where id = $1', [id])).length).toBe(0);
