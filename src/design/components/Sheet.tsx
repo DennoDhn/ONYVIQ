@@ -89,17 +89,19 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, kind =
   const ref = useRef<HTMLDivElement>(null);
   useOverlayHistory(id, open, onClose);
   useFocusTrap(ref, open, initialFocus);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && stack[stack.length - 1] === id) {
-        e.stopPropagation();
-        onClose();
-      }
+      if (e.key !== 'Escape' || stack[stack.length - 1] !== id) return;
+      // The sheet below hears the same key a moment later, when it may be the top one already.
+      e.stopImmediatePropagation();
+      closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose, id]);
+  }, [open, id]);
 
   if (!open) return null;
   return createPortal(

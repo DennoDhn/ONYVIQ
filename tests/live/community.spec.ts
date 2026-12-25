@@ -193,7 +193,7 @@ test('games: two people play a short round', async ({ browser }) => {
   await clean(b, 'game');
 });
 
-test('signal: an item needs a second person before anybody reads it', async ({ browser }) => {
+test('signal: an item needs a second person before anybody reads it, and the module can be switched off while the app runs', async ({ browser }) => {
   const { page: w } = await team(browser, uniqueNick('Schreiberin'), 'editor');
   const { page: p } = await team(browser, uniqueNick('Prueferin'), 'editor');
   await w.goto('./#/council/signal');
@@ -210,6 +210,22 @@ test('signal: an item needs a second person before anybody reads it', async ({ b
   await reader.goto('./#/signal');
   await expect(reader.getByRole('heading', { name: 'Bücherei öffnet länger' })).toBeVisible();
   await clean(reader, 'signal');
+
+  // In the same test, so that no other one loses the module underneath it.
+  const { page: o } = await team(browser, uniqueNick('Inhaber'), 'owner');
+  const reason = (text: string) => o.getByRole('dialog').getByLabel(/Begründung/).fill(text);
+  await o.goto('./#/council/ops');
+  const line = o.locator('.blocklist li').filter({ hasText: 'Signal' });
+  await line.getByRole('button', { name: 'Abschalten' }).click();
+  await reason('Kurze Prüfung im Test');
+  await o.getByRole('dialog').getByRole('button', { name: 'Abschalten' }).click();
+  await expect(line).toContainText('aus');
+  await expect(reader.getByRole('button', { name: 'Signal' })).toHaveCount(0, { timeout: 15_000 });
+  await expect(reader.getByText('Bücherei öffnet länger')).toHaveCount(0);
+  await line.getByRole('button', { name: 'Einschalten' }).click();
+  await reason('Prüfung beendet');
+  await o.getByRole('dialog').getByRole('button', { name: 'Einschalten' }).click();
+  await expect(line).toContainText('· an');
 });
 
 test('changed terms: agree to go on, own data stays reachable', async ({ browser }) => {

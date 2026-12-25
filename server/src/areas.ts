@@ -202,8 +202,16 @@ export async function configure(c: Ctx, me: Me, id: Id, p: AreaPatch, reason: st
     await audit(q, me, entry);
   });
   // Changed conditions apply to everybody inside as well.
-  if (p.requires) c.hub.recheck();
+  if (p.requires) {
+    c.hub.recheck();
+    await tellMembers(c);
+  }
   c.hub.toAll({ t: 'config' });
+}
+
+/** Members whose app is open elsewhere forget at once what they had loaded, not with everybody else a few seconds later. */
+export async function tellMembers(c: Ctx) {
+  for (const r of await c.db.rows(`select distinct user_id from area_members where status = 'active'`)) c.hub.toUser(r.user_id, { t: 'me' });
 }
 
 export async function setOpen(c: Ctx, me: Me, id: Id, open: boolean, reason: string) {
@@ -221,5 +229,6 @@ export async function setOpen(c: Ctx, me: Me, id: Id, open: boolean, reason: str
   });
   await loadAreas(c);
   c.hub.recheck();
+  await tellMembers(c);
   c.hub.toAll({ t: 'config' });
 }

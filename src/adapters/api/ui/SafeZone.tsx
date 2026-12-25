@@ -23,8 +23,9 @@ const dateFmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' });
 export function SafeZoneScreen() {
   const area = useAccount((s) => s.areas.find((a) => a.id === AREA));
   const [help, setHelp] = useState<HelpOffer[]>([]);
+  // The topics of the area are only told to members, so they are read again when the person gets in.
+  useEffect(() => void loadCommunities(), [area?.state]);
   useEffect(() => {
-    void loadCommunities();
     void attempt(() => api<HelpOffer[]>('GET', '/help')).then((h) => h && setHelp(h));
   }, []);
   if (!area) return null;

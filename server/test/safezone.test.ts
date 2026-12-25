@@ -201,13 +201,16 @@ describe('protection of members', () => {
   });
 
   it('leaving works at once; closing the area ends everything for everybody', async () => {
-    const [a, b] = [await admitted('Geht', 'Weitblick'), await admitted('Bleibt', 'Standhaft')];
+    const [a, b, a2] = [await admitted('Geht', 'Weitblick'), await admitted('Bleibt', 'Standhaft'), await admitted('Woanders', 'Ausblick')];
     expect(await status(a.post('areas/safe-zone/leave'))).toBe(200);
     expect(await status(a.get(`channels/${room}/messages`))).toBe(404);
     const live = await b.live(room);
+    const elsewhere = await a2.live('global');
     await admin.post('council/areas/safe-zone/open', { open: false, reason: why });
     await live.wait((e) => e.t === 'closed');
+    await elsewhere.wait((e) => e.t === 'me');
     live.close();
+    elsewhere.close();
     expect(await ids(b)).not.toContain(room);
     expect((await b.get('bootstrap')).body.areas).toEqual([]);
     expect(await status(guardA.get(`channels/${room}/messages`))).toBe(404);

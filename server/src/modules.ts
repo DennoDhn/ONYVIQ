@@ -1,4 +1,5 @@
 import type { ModuleId } from '../../src/domain/modules';
+import { tellMembers } from './areas';
 import { audit, requirePermission } from './audit';
 import type { Config } from './config';
 import type { Ctx } from './ctx';
@@ -44,5 +45,6 @@ export async function setModule(c: Ctx, me: Me, id: ModuleId, enabled: boolean, 
   await c.modules.load(c.db);
   // A module that is switched off ends for everybody right away, also for those who are in it.
   c.hub.recheck();
+  if (id === 'safe-zone' || id === 'trust') await tellMembers(c);
   c.hub.toAll({ t: 'config' });
 }

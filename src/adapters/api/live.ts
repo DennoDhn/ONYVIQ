@@ -566,6 +566,8 @@ async function load(c: Id) {
     if (streams.get(c) !== st) return;
     streams.delete(c);
     set((s) => ({ channelErrors: { ...s.channelErrors, [c]: messageOf(e) } }));
+    // The room has changed a moment ago: fetch its door instead of leaving an error.
+    if (e instanceof ApiError && e.code === 'no_access') void refresh();
     if (e instanceof ApiError && e.transient && open.has(c)) setTimeout(() => open.has(c) && !streams.has(c) && get().phase === 'in' && void load(c), 5000);
   }
 }

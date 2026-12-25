@@ -110,6 +110,8 @@ test('a protected room: ask, be let in, be removed while reading, complain', asy
 });
 
 test('the Safe Zone: closed until released, admission, pseudonym, no trace outside', async ({ browser }) => {
+  // Five people and the whole procedure: slower machines need more than the usual minute.
+  test.setTimeout(150_000);
   test.setTimeout(170_000);
   const outsider = await person(browser, uniqueNick('Aussen'));
   await outsider.goto('./#/rooms');
@@ -177,6 +179,7 @@ test('the Safe Zone: closed until released, admission, pseudonym, no trace outsi
   await reviewer.getByRole('dialog').getByRole('button', { name: 'Freigeben' }).click();
   await expect(reviewer.getByRole('dialog')).toHaveCount(0);
 
+  // Without reloading the page: the topics from before the admission do not contain the area.
   await expect(m.getByRole('switch', { name: /Pseudonym/ })).toBeChecked();
   await m.getByLabel('Dein Pseudonym').fill('Mondviole');
   await m.getByRole('checkbox', { name: /behandle vertraulich/ }).check();
@@ -206,21 +209,4 @@ test('the Safe Zone: closed until released, admission, pseudonym, no trace outsi
   await o.getByRole('dialog').getByRole('button', { name: 'Schließen', exact: true }).last().click();
   await m.goto(`./${address}`);
   await expect(m.getByText('Raum nicht verfügbar')).toBeVisible();
-});
-
-test('a module can be switched off while the app runs', async ({ browser }) => {
-  const { page: o } = await team(browser, uniqueNick('Inhaber'), 'owner');
-  const m = await person(browser, uniqueNick('Spieler'));
-  await expect(m.getByRole('button', { name: 'Signal' }).first()).toBeAttached();
-  await o.goto('./#/council/ops');
-  const line = o.locator('.blocklist li').filter({ hasText: 'Signal' });
-  await line.getByRole('button', { name: 'Abschalten' }).click();
-  await reason(o, 'Kurze Prüfung im Test');
-  await o.getByRole('dialog').getByRole('button', { name: 'Abschalten' }).click();
-  await expect(line).toContainText('aus');
-  await expect(m.getByRole('button', { name: 'Signal' })).toHaveCount(0, { timeout: 15_000 });
-  await line.getByRole('button', { name: 'Einschalten' }).click();
-  await reason(o, 'Prüfung beendet');
-  await o.getByRole('dialog').getByRole('button', { name: 'Einschalten' }).click();
-  await expect(line).toContainText('· an');
 });
