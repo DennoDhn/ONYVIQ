@@ -11,16 +11,27 @@ import { Avatar, Button, EmptyState } from '../design/components/primitives';
 import { Sheet } from '../design/components/Sheet';
 import { Toasts } from '../design/components/Toasts';
 import { GlobalScreen } from '../modules/global/GlobalScreen';
-import { RoomsScreen } from '../modules/lounges/RoomsScreen';
-import { PrivateScreen } from '../modules/private/PrivateScreen';
-import { ProfileScreen } from '../modules/identity/ProfileScreen';
-import { GlobalOverlays } from '../modules/identity/Overlays';
 import { Entry, Extras, InstallNote, RailExtra, TopBar } from '#adapter/ui';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConnectionBar } from './ConnectionBar';
 
-/** Only the team sees it, so it does not weigh on everyone's first start. */
+/** The start loads only the Global Chat. Everything else follows right after, so changing screens does not wait. */
+const rooms = () => import('../modules/lounges/RoomsScreen');
+const privat = () => import('../modules/private/PrivateScreen');
+const profile = () => import('../modules/identity/ProfileScreen');
+const RoomsScreen = lazy(() => rooms().then((m) => ({ default: m.RoomsScreen })));
+const PrivateScreen = lazy(() => privat().then((m) => ({ default: m.PrivateScreen })));
+const ProfileScreen = lazy(() => profile().then((m) => ({ default: m.ProfileScreen })));
+const GlobalOverlays = lazy(() => import('../modules/identity/Overlays').then((m) => ({ default: m.GlobalOverlays })));
+/** Only the team sees it, so nobody else loads it. */
 const CouncilScreen = lazy(() => import('../modules/council/CouncilScreen').then((m) => ({ default: m.CouncilScreen })));
+
+function usePreload() {
+  useEffect(() => {
+    const t = setTimeout(() => void Promise.allSettled([rooms(), privat(), profile()]), 1200);
+    return () => clearTimeout(t);
+  }, []);
+}
 
 function useSignatureFx() {
   useEffect(() => installFx(), []);
@@ -84,10 +95,13 @@ export function App() {
     else if (phase === 'in' && (route.parts.length === 0 || route.parts[0] === 'welcome')) navigate('/global');
   }, [phase, route.parts, linked]);
 
+  if (phase === 'loading' && !linked) return <div className="welcome grain" aria-busy="true" />;
   if (phase !== 'in' || linked || route.parts[0] === 'welcome') {
     return (
       <>
-        <Entry />
+        <Suspense fallback={null}>
+          <Entry />
+        </Suspense>
         <Toasts />
       </>
     );
@@ -96,6 +110,7 @@ export function App() {
 }
 
 function Shell() {
+  usePreload();
   const route = useRoute();
   const section = route.parts[0] ?? 'global';
   const detail = route.parts[1];
@@ -119,11 +134,7 @@ function Shell() {
       screen = <ProfileScreen />;
       break;
     case 'council':
-      screen = (
-        <Suspense fallback={<div className="screen screen--center" role="status" aria-label="Wird geladen" />}>
-          <CouncilScreen tab={detail} />
-        </Suspense>
-      );
+      screen = <CouncilScreen tab={detail} />;
       break;
     case 'signal':
       // Prepared slot only: there is no feed yet. Switched off, the route shows Global.
@@ -194,7 +205,7 @@ function Shell() {
         <main className="app__main" id="main">
           <ConnectionBar />
           <ErrorBoundary resetKey={route.path} screen>
-            {screen}
+            <Suspense fallback={<div className="screen screen--center" role="status" aria-label="Wird geladen" />}>{screen}</Suspense>
           </ErrorBoundary>
         </main>
       </div>
@@ -216,7 +227,9 @@ function Shell() {
           );
         })}
       </nav>
-      <GlobalOverlays />
+      <Suspense fallback={null}>
+        <GlobalOverlays />
+      </Suspense>
       <Extras />
       <InstallHelp />
       <UpdatePrompt />

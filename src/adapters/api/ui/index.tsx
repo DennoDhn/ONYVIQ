@@ -10,9 +10,11 @@ import { useAccount } from '../state';
 import { SanctionCard } from './parts';
 
 /** Everything the interface shows only when it talks to a server. Same names as `adapters/demo/ui`. */
-export { Entry } from './Entry';
-export { AccountSection, NotifyExtra } from './Account';
-/** Only hosts and the team need it: loaded when opened. */
+const account = () => import('./Account');
+/** Loaded when shown: the entry only before signing in, the account inside the profile, room care only for hosts and the team. */
+export const Entry = lazy(() => import('./Entry').then((m) => ({ default: m.Entry })));
+export const AccountSection = lazy(() => account().then((m) => ({ default: m.AccountSection })));
+export const NotifyExtra = lazy(() => account().then((m) => ({ default: m.NotifyExtra })));
 export const RoomAdmin = lazy(() => import('./council').then((m) => ({ default: m.RoomAdmin })));
 
 export const TEXT = {
