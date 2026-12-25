@@ -28,7 +28,7 @@ const CouncilScreen = lazy(() => import('../modules/council/CouncilScreen').then
 
 function usePreload() {
   useEffect(() => {
-    const t = setTimeout(() => void Promise.allSettled([rooms(), privat(), profile()]), 1200);
+    const t = setTimeout(() => void Promise.allSettled([rooms(), privat(), profile(), import('../modules/global/EmojiPanel')]), 1200);
     return () => clearTimeout(t);
   }, []);
 }
@@ -43,16 +43,21 @@ function useApplyPreferences() {
     const root = document.documentElement;
     const switching = root.dataset.theme && root.dataset.theme !== prefs.theme;
     const calm = prefs.motion === 'reduced' || (prefs.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (switching && !calm && doc.startViewTransition) doc.startViewTransition(() => (root.dataset.theme = prefs.theme));
-    else root.dataset.theme = prefs.theme;
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
+    // The colour of the system bar belongs to the theme and changes with it, not before.
+    const paint = () => {
+      root.dataset.theme = prefs.theme;
+      const bg = getComputedStyle(root).getPropertyValue('--surface-1').trim();
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#090B0E');
+    };
+    // A second change or a hidden tab skips the first transition. That is no fault.
+    if (switching && !calm && doc.startViewTransition) doc.startViewTransition(paint).ready.catch(() => {});
+    else paint();
     root.dataset.motion = prefs.motion;
     root.dataset.fx = prefs.fx;
     root.dataset.ovMetal = prefs.theme === 'obsidian' ? 'champagne' : 'platinum';
     root.dataset.density = prefs.density;
     root.style.setProperty('--font-scale', String(prefs.fontScale));
-    const bg = getComputedStyle(root).getPropertyValue('--surface-1').trim();
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg || '#090B0E');
   }, [prefs.theme, prefs.motion, prefs.fx, prefs.density, prefs.fontScale]);
 }
 

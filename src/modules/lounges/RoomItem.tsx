@@ -1,7 +1,8 @@
 import { Lock, Star } from 'lucide-react';
 import type { Room } from '../../domain/types';
 import { kindOf, ROOM_KIND } from '../../domain/rooms';
-import { toggleFavoriteRoom, useApp } from '../../state/store';
+import { useApp } from '../../state/store';
+import { toggleFavoriteRoom } from '#adapter/later';
 import { navigate } from '../../app/router';
 import { RoomEmblem } from '../global/parts';
 
@@ -12,6 +13,7 @@ export function RoomItem({ room, active, favorite, note }: { room: Room; active?
   const event = useApp((s) => s.events.find((e) => e.roomId === room.id));
   const online = useApp((s) => s.online[room.id]);
   const kind = kindOf(room);
+  const facts = [online !== undefined && `${online}\u00a0online`, room.joined === false && 'Beitritt möglich', kind !== 'open' && ROOM_KIND[kind].label].filter(Boolean);
   return (
     <li className={`room-item ${active ? 'is-active' : ''} ${closed ? 'is-closed' : ''}`}>
       <button className="room-item__main" onClick={() => navigate(`/rooms/${room.id}`)} aria-current={active ? 'page' : undefined}>
@@ -30,16 +32,11 @@ export function RoomItem({ room, active, favorite, note }: { room: Room; active?
               </span>
             ) : (
               <>
-                {online !== undefined && (
-                  <span>
-                    <span className="num">{online}</span>&nbsp;online
-                  </span>
-                )}
-                {room.joined === false && <span>{online === undefined ? '' : '\u00a0· '}Beitritt möglich</span>}
-                {kind !== 'open' && <span>{online === undefined && room.joined !== false ? '' : '\u00a0· '}{ROOM_KIND[kind].label}</span>}
+                {facts.join('\u00a0· ')}
                 {event && (
                   <span className="room-item__event">
-                    · <span className="num">{timeFmt.format(event.startsAt)}</span> {event.title}
+                    {facts.length > 0 && '· '}
+                    <span className="num">{timeFmt.format(event.startsAt)}</span> {event.title}
                   </span>
                 )}
               </>

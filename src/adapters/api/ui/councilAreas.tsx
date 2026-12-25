@@ -159,7 +159,7 @@ function HelpEditor({ offers, onClose, onDone }: { offers: HelpOffer[]; onClose:
   return (
     <Sheet open onClose={onClose} title="Hilfsangebote" subtitle="Erscheinen im Schutzbereich. Trage nur Stellen ein, die du geprüft hast." size="lg">
       {items.map((o, i) => (
-        <fieldset key={i} className="reg-group">
+        <fieldset key={i} className="reg-group help-edit">
           <legend className="reg-group__legend">Angebot {i + 1}</legend>
           <input className="input" aria-label="Name" value={o.name} maxLength={80} placeholder="Name" onChange={(e) => change(i, { name: e.target.value })} />
           <input className="input" aria-label="Beschreibung" value={o.text} maxLength={280} placeholder="Wofür, wann erreichbar" onChange={(e) => change(i, { text: e.target.value })} />

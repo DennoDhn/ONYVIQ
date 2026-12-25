@@ -62,10 +62,13 @@ test('the message list is one stop with Tab; arrows move, Enter opens the action
 
 test('a phone held sideways and 200 % zoom keep the conversation readable', async ({ page }) => {
   await startAs(page, 'Amaro');
-  for (const [width, height, min] of [[844, 390, 180], [640, 360, 185], [320, 568, 220]] as const) {
+  for (const [width, height, min] of [[844, 390, 180], [640, 400, 220], [640, 360, 185], [320, 568, 220], [320, 480, 150]] as const) {
     await page.setViewportSize({ width, height });
     await expect.poll(async () => (await page.locator('.mlist').boundingBox())!.height).toBeGreaterThanOrEqual(min);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // Every place in the navigation is there, with its whole label.
+    const cut = await page.locator('.tabbar__label').evaluateAll((l) => l.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || !r.width; }).length);
+    expect(cut, `${width} × ${height}`).toBe(0);
   }
 });
 

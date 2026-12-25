@@ -377,6 +377,7 @@
 }
 .room-item__meta {
   display: flex;
+  gap: 4px;
   align-items: center;
   min-width: 0;
   font-size: var(--fs-xs);
@@ -386,7 +387,6 @@
 }
 .room-item__event {
   color: var(--accent);
-  margin-left: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1023,6 +1023,7 @@
   font-size: var(--fs-sm);
 }
 .blocklist li .btn {
+  flex: none;
   margin-left: auto;
 }
 .saved {
@@ -1206,6 +1207,40 @@
 }
 .toolbar .segmented {
   width: auto;
+}
+.toolbar .field-label {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .toolbar .input--sm,
+  .council-body > .row-wrap .input--sm {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+.sanction + .toolbar {
+  margin-top: 22px;
+}
+/* Lists directly on the page get the same plate as the cases. */
+.council-body > .blocklist {
+  gap: 0;
+  margin-block: 10px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--r-card);
+  background: var(--mat-satin);
+}
+.council-body > .blocklist li {
+  min-height: 48px;
+  padding: 8px 14px;
+}
+.council-body > .blocklist li + li {
+  border-top: 1px solid var(--line-1);
+}
+.council-body > .blocklist li > .num {
+  margin-left: auto;
+}
+.council-body > .btn {
+  margin-top: 10px;
 }
 .case-list {
   display: flex;
@@ -1513,7 +1548,7 @@
 }
 @media (max-width: 640px) {
   .ops-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   }
 }
 

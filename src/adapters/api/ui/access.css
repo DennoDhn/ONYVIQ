@@ -50,3 +50,11 @@
 .check-list .is-done svg {
   color: var(--accent);
 }
+.help-edit {
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 14px;
+}
+.help-edit .btn {
+  align-self: flex-end;
+}

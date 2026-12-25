@@ -46,6 +46,9 @@
   white-space: nowrap;
   text-align: left;
   color: inherit;
+  /* room for g, p and q inside the clipping box, without moving the lines */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
 }
 @media (hover: hover) {
   .chat-head__title-btn:hover {
@@ -1113,7 +1116,8 @@
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   gap: 2px;
-  max-height: 210px;
+  /* never taller than the space between header and input */
+  max-height: clamp(84px, calc(100dvh - 330px), 210px);
   overflow-y: auto;
 }
 .emoji-panel__cell {

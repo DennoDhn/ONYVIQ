@@ -83,6 +83,9 @@
   background: transparent;
   color: var(--text-2);
 }
+.btn--ghost {
+  border-color: var(--line-1);
+}
 .btn--ghost:hover:not(:disabled) {
   background: var(--line-1);
   color: var(--text-1);
@@ -153,6 +156,10 @@
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   padding: 4px 0;
+}
+.text-link svg {
+  display: inline;
+  vertical-align: -1px;
 }
 .text-link:hover {
   text-decoration: underline;
@@ -1367,14 +1374,28 @@ a.btn {
     height: calc(46px + var(--safe-bottom));
     padding-top: 4px;
   }
-  .app .tabbar__item {
-    flex-direction: row;
-    gap: 8px;
-  }
   .app .ec-head__hero {
     display: none;
   }
   .app .ec-head__row {
     padding-bottom: 4px;
+  }
+}
+/* Only where all five fit beside their labels; a zoomed or small phone keeps the stacked form. */
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 950px) {
+  .app .tabbar__item {
+    flex-direction: row;
+    gap: 8px;
+  }
+}
+@media (max-width: 340px) {
+  .section__body .btn {
+    max-width: 100%;
+    height: auto;
+    min-height: 42px;
+    white-space: normal;
+  }
+  .segmented:not(.segmented--sm) .segmented__item {
+    padding-inline: 8px;
   }
 }

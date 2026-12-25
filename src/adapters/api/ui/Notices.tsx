@@ -54,7 +54,7 @@ export function NoticesScreen() {
   return (
     <div className="screen screen--page">
       <div className="page">
-        <header className="page-head">
+        <header className="page-head page-head--council">
           <h1 className="page-head__title display">Mitteilungen</h1>
         </header>
         {failed && !items ? (

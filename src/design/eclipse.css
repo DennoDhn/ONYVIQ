@@ -53,6 +53,9 @@
   --ec-frame: #0a0f1a;
   --ec-frame-hi: #18202f;
   --ec-ink: #0a1020;
+  --ec-mat-graphite: linear-gradient(180deg, #151b28, #0f1420 55%, #0b0f18);
+  --ec-mat-glass: linear-gradient(180deg, #101623, #090d16 60%);
+  --ec-ambient: radial-gradient(90% 60% at 60% 0%, rgba(170, 195, 255, 0.07), transparent 70%);
   --ec-mat-champagne:
     linear-gradient(176deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 30%),
     linear-gradient(100deg, #7d8aa3 0%, #dfe6f1 22%, #ffffff 38%, #c3cfe2 56%, #8f9fba 74%, #dce4f0 90%, #7f8da6 100%);
@@ -109,6 +112,7 @@
   --ec-tex-brush: url('./eclipse/tex/brush.png');
   --ec-tex-grain: url('./eclipse/tex/grain.png');
   --ec-mat-graphite: linear-gradient(180deg, #1a1918, #121110 55%, #0d0c0c);
+  --ec-mat-glass: linear-gradient(180deg, #121110, #0b0a0a 60%);
   --ec-mat-champagne:
     linear-gradient(176deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 30%),
     linear-gradient(100deg, #b9875c 0%, #f1d3ad 22%, #fff2df 38%, #e2bb92 56%, #c79a70 74%, #f0d2ad 90%, #b98c64 100%);
@@ -341,8 +345,8 @@
   padding: 4px 6px 0 26px;
 }
 .ec-head:not(.ec-head--hero) .ec-head__row {
-  min-height: 56px;
-  padding: 0 6px 16px 14px;
+  min-height: 60px;
+  padding: 4px 6px 16px 14px;
 }
 .ec-head:not(.ec-head--hero) {
   margin-bottom: -10px;
@@ -1593,7 +1597,7 @@
   line-height: 1.1;
 }
 .split-list .split-list__tabs {
-  padding: 10px 16px 12px;
+  padding: 14px 16px 12px;
 }
 @media (max-width: 899px) {
   .ec-page.ec-head {
@@ -1699,5 +1703,31 @@
   }
   .app .msg {
     padding-block: 4px;
+  }
+}
+/* 200 % zoom on a small phone: the wordmark must not run under the buttons. */
+@media (max-width: 340px) {
+  .ec-word__main {
+    font-size: 14px;
+    letter-spacing: 0.14em;
+    margin-right: -0.14em;
+  }
+}
+@media (max-height: 480px) and (max-width: 559px) {
+  .app .tabbar {
+    height: calc(48px + var(--safe-bottom));
+    padding-top: 5px;
+  }
+  .app .tabbar__item {
+    gap: 1px;
+    font-size: calc(11.5px * var(--font-scale));
+    line-height: 1.3;
+  }
+  .app .tabbar__icon {
+    height: 24px;
+  }
+  .app .tabbar__icon svg {
+    width: 21px;
+    height: 21px;
   }
 }
