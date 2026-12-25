@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { ImagePlus, ShieldCheck } from 'lucide-react';
+import { lazy, useEffect, useRef, type ReactNode } from 'react';
+import { ImagePlus } from 'lucide-react';
 import type { Id, MessageImage, PublicProfile } from '../../../domain/types';
 import { useApp } from '../../../state/core';
 import { navigate } from '../../../app/router';
@@ -12,7 +12,8 @@ import { SanctionCard } from './parts';
 /** Everything the interface shows only when it talks to a server. Same names as `adapters/demo/ui`. */
 export { Entry } from './Entry';
 export { AccountSection, NotifyExtra } from './Account';
-export { RoomAdmin, councilTabs } from './Council';
+/** Only hosts and the team need it: loaded when opened. */
+export const RoomAdmin = lazy(() => import('./council').then((m) => ({ default: m.RoomAdmin })));
 
 export const TEXT = {
   lead: undefined as string | undefined,
@@ -68,8 +69,6 @@ export function Extras() {
 export const InstallNote = () => <p className="hint">Die App startet danach wie jede andere. Zum Lesen und Schreiben braucht sie eine Verbindung.</p>;
 export const RailExtra = () => null;
 export const PersonNote = (_p: { profile: PublicProfile }): ReactNode => null;
-export const CouncilNote = () => <ShieldCheck size={14} aria-hidden="true" />;
-export const PolicyProbe = null as null | (() => ReactNode);
 export const extraMenu = (): { label: string; icon: ReactNode; onClick: () => void }[] => [];
 
 export function ImagePicker({ channelId, onPick, onClose }: { channelId: Id; onPick: (img: MessageImage) => void; onClose: () => void }) {

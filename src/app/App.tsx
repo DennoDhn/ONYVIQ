@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { Suspense, lazy, useEffect, useMemo } from 'react';
 import { Globe2, Layers, MessageCircle, Radio, Shield, UserRound } from 'lucide-react';
 import { navigate, useRoute } from './router';
 import { platform, useInstall } from './pwa';
@@ -14,11 +14,13 @@ import { GlobalScreen } from '../modules/global/GlobalScreen';
 import { RoomsScreen } from '../modules/lounges/RoomsScreen';
 import { PrivateScreen } from '../modules/private/PrivateScreen';
 import { ProfileScreen } from '../modules/identity/ProfileScreen';
-import { CouncilScreen } from '../modules/council/CouncilScreen';
 import { GlobalOverlays } from '../modules/identity/Overlays';
 import { Entry, Extras, InstallNote, RailExtra, TopBar } from '#adapter/ui';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConnectionBar } from './ConnectionBar';
+
+/** Only the team sees it, so it does not weigh on everyone's first start. */
+const CouncilScreen = lazy(() => import('../modules/council/CouncilScreen').then((m) => ({ default: m.CouncilScreen })));
 
 function useSignatureFx() {
   useEffect(() => installFx(), []);
@@ -117,7 +119,11 @@ function Shell() {
       screen = <ProfileScreen />;
       break;
     case 'council':
-      screen = <CouncilScreen tab={detail} />;
+      screen = (
+        <Suspense fallback={<div className="screen screen--center" role="status" aria-label="Wird geladen" />}>
+          <CouncilScreen tab={detail} />
+        </Suspense>
+      );
       break;
     case 'signal':
       // Prepared slot only: there is no feed yet. Switched off, the route shows Global.

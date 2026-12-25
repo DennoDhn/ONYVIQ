@@ -20,6 +20,7 @@
     "paths": {
       "#adapter": ["./src/adapters/demo/index.ts"],
       "#adapter/ui": ["./src/adapters/demo/ui/index.tsx"],
+      "#adapter/council": ["./src/adapters/demo/ui/council.tsx"],
       "#portraits": ["./src/adapters/demo/portraits.ts"]
     },
     "types": ["vite/client", "vite-plugin-pwa/client"]

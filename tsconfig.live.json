@@ -5,6 +5,7 @@
     "paths": {
       "#adapter": ["./src/adapters/api/index.ts"],
       "#adapter/ui": ["./src/adapters/api/ui/index.tsx"],
+      "#adapter/council": ["./src/adapters/api/ui/council.tsx"],
       "#portraits": ["./src/adapters/api/portraits.ts"]
     }
   },

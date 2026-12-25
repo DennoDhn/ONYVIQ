@@ -21,6 +21,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:server": "vitest run --config vitest.server.config.ts",
+    "load": "esbuild server/test/load.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/load.mjs --log-level=warning && node node_modules/.tmp/load.mjs",
     "e2e": "playwright test",
     "e2e:live": "playwright test --config playwright.live.config.ts",
     "icons": "node scripts/render-icons.mjs",

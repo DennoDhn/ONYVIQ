@@ -18,6 +18,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^#adapter\/ui$/, replacement: at(`${adapter}/ui/index.tsx`) },
+      { find: /^#adapter\/council$/, replacement: at(`${adapter}/ui/council.tsx`) },
       { find: /^#adapter$/, replacement: at(`${adapter}/index.ts`) },
       { find: /^#portraits$/, replacement: at(`${adapter}/portraits.ts`) },
     ],

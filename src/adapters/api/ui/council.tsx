@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import type { Id, Role, Room } from '../../../domain/types';
 import { GLOBAL_ROOM_ID, permit, roleLabel, roomById, toast, useApp } from '../../../state/core';
 import { Avatar, Button, EmptyState } from '../../../design/components/primitives';
@@ -6,6 +7,10 @@ import { Sheet } from '../../../design/components/Sheet';
 import { council, roomName, setRoomSlowMode, updateRoom, type Appeal, type CouncilAccount, type Invite, type Proposal } from '../actions';
 import { dateTime } from './form';
 import { SANCTION_LABEL } from './parts';
+
+/** Live part of the council. Loaded only when a team member opens it. */
+export const CouncilNote = () => <ShieldCheck size={14} aria-hidden="true" />;
+export const PolicyProbe = null as null | (() => ReactNode);
 
 const caseScope = { scope: { kind: 'case' as const } };
 

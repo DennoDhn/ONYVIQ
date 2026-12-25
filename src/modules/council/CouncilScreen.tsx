@@ -6,7 +6,8 @@ import { CASE_STATUS_LABEL } from '../../domain/stateMachines';
 import { PERMISSION_LABEL, ROLE_PERMISSIONS, mayDecideCase, type Permission } from '../../domain/permissions';
 import { ACTION_LABEL, caseTransition, hasCouncil, loadAudit, loadCases, permit, resolveCase, roleLabel, useApp, useMe } from '../../state/store';
 import { navigate } from '../../app/router';
-import { CouncilNote, PolicyProbe, TEXT, councilTabs } from '#adapter/ui';
+import { CouncilNote, PolicyProbe, councilTabs } from '#adapter/council';
+import { TEXT } from '#adapter/ui';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, EmptyState, Segmented } from '../../design/components/primitives';
 

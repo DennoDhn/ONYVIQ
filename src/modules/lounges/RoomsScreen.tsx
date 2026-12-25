@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { Info, Lightbulb, Lock, LogOut, MoreHorizontal, Settings2, Star } from 'lucide-react';
 import type { Room } from '../../domain/types';
 import { permit, proposeRoom, setMembership, slowModeFor, toggleFavoriteRoom, useApp, useRoom, writeBlock } from '../../state/store';
@@ -198,7 +198,11 @@ function RoomChat({ room }: { room: Room }) {
         </ul>
       </Sheet>
       <RoomInfo room={room} open={infoOpen} onClose={() => setInfoOpen(false)} />
-      {RoomAdmin !== null && adminOpen && <RoomAdmin room={room} onClose={() => setAdminOpen(false)} />}
+      {RoomAdmin !== null && adminOpen && (
+        <Suspense fallback={null}>
+          <RoomAdmin room={room} onClose={() => setAdminOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 }
