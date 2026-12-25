@@ -13,6 +13,10 @@ const commit = (process.env.GITHUB_SHA ?? 'local').slice(0, 7);
 
 // Relative base + hash routing: works under https://<user>.github.io/<Repo>/ regardless of
 // repository name casing, and survives refresh/deep links without a 404 fallback.
+// A release carries the time of its commit, so that the same commit always gives the same files.
+const epoch = Number(process.env.SOURCE_DATE_EPOCH);
+const builtAt = epoch ? new Date(epoch * 1000) : new Date();
+
 export default defineConfig({
   base: live ? '/' : './',
   resolve: {
@@ -29,7 +33,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __APP_COMMIT__: JSON.stringify(commit),
-    __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    __APP_BUILD_TIME__: JSON.stringify(builtAt.toISOString()),
   },
   build: { outDir: live ? 'dist-live' : 'dist', target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 400, modulePreload: { polyfill: false } },
   plugins: [

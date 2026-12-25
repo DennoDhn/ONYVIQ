@@ -16,6 +16,7 @@ if (dirty && !process.argv.includes('--allow-dirty')) {
 }
 const id = `${version}-${git('rev-parse', '--short=8', 'HEAD')}${dirty ? '-dirty' : ''}`;
 
+process.env.SOURCE_DATE_EPOCH = git('log', '-1', '--format=%ct');
 if (!process.argv.includes('--skip-build')) {
   sh('npm', ['run', 'build:live']);
   sh('npm', ['run', 'build:server']);
@@ -34,8 +35,9 @@ for (const f of walk(`${root}/web`)) if (/\.(js|css|html|svg|webmanifest)$/.test
 const files = walk(root).map((f) => relative(root, f)).sort();
 writeFileSync(`${root}/SHA256SUMS`, files.map((f) => `${hash(join(root, f))}  ${f}\n`).join(''));
 
-// Same content, same file: fixed order, owner and time.
+// Same content, same file: fixed order, owner, rights and time.
 const file = `onyviq-${id}.tar.gz`;
-execFileSync('bash', ['-o', 'pipefail', '-c', 'tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="$1" -C release -cf - "$2" | gzip -n9 > "release/$3"', 'tar', git('log', '-1', '--format=%cI'), `onyviq-${id}`, file]);
+execFileSync('bash', ['-o', 'pipefail', '-c', 'tar --sort=name --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX --mtime="$1" -C release -cf - "$2" | gzip -n9 > "release/$3"', 'tar', git('log', '-1', '--format=%cI'), `onyviq-${id}`, file]);
 writeFileSync(`release/${file}.sha256`, `${hash(`release/${file}`)}  ${file}\n`);
+console.log(`SHA-256 ${hash(`release/${file}`)}`);
 console.log(`release/${file}  ${(readFileSync(`release/${file}`).length / 1e6).toFixed(1)} MB`);
