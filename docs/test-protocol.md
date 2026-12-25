@@ -1,5 +1,7 @@
 # Testprotokoll
 
+> Stand v0.5.0 und früher, nur Demo. Aktuelle Ergebnisse: [TEST_REPORT.md](TEST_REPORT.md).
+
 ## v0.5.0 (19.12.2026)
 
 Lokaler Lauf in einer Linux-Umgebung (Node 22, Chromium über Playwright 1.63).

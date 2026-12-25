@@ -2,7 +2,7 @@
 
 **Connect Beyond.** – Entwicklungsvorschau einer hochwertigen, mobilen Community-Plattform für Erwachsene: großer Global Chat, Räume, private Nachrichten und ein Council-Arbeitsbereich für berechtigte Rollen.
 
-> **Wichtig:** Dies ist eine **öffentliche, ausdrücklich gekennzeichnete Demo**. Es gibt keine echten Nutzerkonten und keinen echten Nachrichtenaustausch. Alle Personen, Nachrichten, Bilder, Fälle und Zahlen sind fiktiv und werden ausschließlich lokal im Browser simuliert. Es gibt kein Backend, keine Altersverifikation und keine echte Moderation. Name und Marke „ONYVIQ“ sind vorbehaltlich rechtlicher Prüfung.
+> **Wichtig:** Die Vorschau unter GitHub Pages ist eine **öffentliche, ausdrücklich gekennzeichnete Demo**. Es gibt keine echten Nutzerkonten und keinen echten Nachrichtenaustausch. Alle Personen, Nachrichten, Bilder, Fälle und Zahlen sind fiktiv und werden ausschließlich lokal im Browser simuliert. Sie hat kein Backend, keine Altersverifikation und keine echte Moderation. Name und Marke „ONYVIQ“ sind vorbehaltlich rechtlicher Prüfung.
 
 | OBSIDIAN | SAPHIR | PLATIN |
 |---|---|---|
@@ -31,30 +31,41 @@ Navigation: **Global · Räume · Privat · Profil** (mit freigeschaltetem Signa
 
 Alle Änderungen dieser Version, Messwerte und offene Punkte: [docs/v0.5.md](docs/v0.5.md) · [CHANGELOG.md](CHANGELOG.md).
 
+## Live-App und Server
+
+Seit v0.6.0 gibt es neben der Demo eine Live-App mit eigenem Server: echte Konten, Echtzeit-Chat, private Nachrichten und wirksame Moderation. Sie ist entwickelt und getestet, aber noch nirgends in Betrieb. Geplant ist zuerst eine geschlossene Alpha nur mit Einladung.
+
+- [Stand aller Aufgaben](docs/DEVELOPMENT_STATUS.md)
+- [Server einrichten](docs/SERVER_SETUP.md)
+- [Betrieb und Auslieferung](docs/DEPLOYMENT.md)
+- [Testbericht](docs/TEST_REPORT.md)
+- [Release-Checkliste](docs/RELEASE_CHECKLIST.md)
+
 ## Entwicklung
 
-Voraussetzung: Node.js 22+.
+Voraussetzung: Node.js 26. Für Server und Live-App zusätzlich PostgreSQL 16 ([Anleitung](docs/DEPLOYMENT.md#lokal-entwickeln)).
 
 ```bash
-npm ci            # Abhängigkeiten exakt nach Lockfile
-npm run dev       # Entwicklungsserver
-npm run lint      # ESLint
-npm run typecheck # TypeScript strict
-npm test          # Unit-Tests (Vitest)
-npm run build     # Produktionsbuild nach dist/
-npm run preview   # Build lokal auf http://localhost:4173 ansehen
-npm run e2e       # Playwright E2E inkl. axe-Barrierefreiheitsprüfung (startet preview selbst)
+npm ci               # Abhängigkeiten exakt nach Lockfile
+npm run dev          # Demo entwickeln
+npm run build        # Demo nach dist/
+npm run build:live   # Live-App nach dist-live/
+npm run build:server # Server nach dist-server/
+npm run dev:live     # Server mit Live-App auf http://localhost:3000
+npm run lint && npm run typecheck
+npm test             # Unit-Tests
+npm run test:server  # Server an echter PostgreSQL
+npm run e2e          # Demo im Browser
+npm run e2e:live     # Live-App im Browser, mehrere Personen
+npm run load         # Lastmessung
+npm run release      # Paket für den Server
 ```
 
-Weitere Skripte: `npm run icons` (PNG-Icons aus der Marke rendern), `node scripts/screenshots.mjs` (Doku-Screenshots von laufendem Preview).
+## Demo auf GitHub Pages
 
-## Deployment
+**https://dennodhn.github.io/ONYVIQ/**
 
-Live-Vorschau: **https://dennodhn.github.io/ONYVIQ/**
-
-GitHub Actions (`.github/workflows/deploy.yml`) installiert per `npm ci` und führt Lint, Typecheck, Unit-Tests, Build und E2E-Tests aus. Nur wenn alles grün ist, wird `dist/` als normaler Commit auf den Branch `gh-pages` gelegt, den GitHub Pages ausliefert. Rechte: Prüf-Job `contents: read`, Deploy-Job `contents: write`. Es werden keine Secrets benötigt.
-
-Die App nutzt Hash-Routing und relative Pfade (`base: './'`). Sie funktioniert daher unter jedem Pages-Unterpfad und bei Reload oder Deep-Links.
+Nur `main` veröffentlicht die Demo, und nur wenn alle Prüfungen grün sind. Server und Live-App werden nie automatisch ausgeliefert. Die Demo nutzt Hash-Routing und relative Pfade (`base: './'`).
 
 ## Dokumentation
 
@@ -62,10 +73,9 @@ Die App nutzt Hash-Routing und relative Pfade (`base: './'`). Sie funktioniert d
 - [Architektur](docs/architecture.md)
 - [Rechte-Matrix](docs/permission-matrix.md)
 - [Demo-Modus](docs/demo-mode.md)
-- [Testprotokoll](docs/test-protocol.md)
+- [Testprotokoll bis v0.5.0](docs/test-protocol.md)
 - [Funktionsstatus](docs/feature-status.md)
-- [Live-Gates](docs/live-gates.md)
-- [Bekannte Grenzen](docs/known-limitations.md)
+- [Bekannte Grenzen der Demo](docs/known-limitations.md)
 - [Roadmap](docs/roadmap.md)
 - [Asset-Lizenzen](assets/LICENSES.md)
 - Designgeschichte (intern): [Design-DNA](docs/design-dna.md), [ECLIPSE](docs/eclipse.md), [ECLIPSE ULTRA](docs/eclipse-ultra.md)

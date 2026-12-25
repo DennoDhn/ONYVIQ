@@ -2,43 +2,52 @@
 
 ## Überblick
 
-Statische Single-Page-App (React 19, TypeScript strict, Vite). Kein Server. Alle Daten entstehen in einer deterministischen Demo-Engine im Browser.
+Eine Codebasis, zwei Builds:
+
+- **Demo** (`dist/`): läuft vollständig im Browser, fiktive Daten, GitHub Pages.
+- **Live-App** (`dist-live/`) mit **Server** (`dist-server/`): echte Konten, PostgreSQL, Echtzeit.
 
 ```
 src/
-  domain/      Reine Logik ohne UI: Typen, Rechte, Textregeln, Rate-Limits, Zustandsautomaten, Reputation
-  services/    Verträge (Interfaces) für spätere echte Dienste
-  adapters/
-    demo/      Demo-Engine, Seed-Daten, lokale Persistenz
-    api/       Platzhalter für ein echtes Backend – fail-closed (API_AVAILABLE = false)
-  state/       zustand-Stores: App-Zustand (store.ts) und UI-Overlays (ui.ts)
-  app/         Shell, Hash-Router, History-Koordination, PWA, Feature-Flags, Feedback
-  design/      Tokens, Basis-CSS, Komponenten, Layout, Chat- und Screen-Stile, Logo,
-               Themes OBSIDIAN/SAPHIR/PLATIN, Effektstufen, Porträts und Licht-Assets (design/eclipse)
-  modules/     Fachmodule: global, lounges, private, identity, council, onboarding, demo
+  domain/          Regeln ohne Oberfläche: Typen, Rechte, Textprüfung, Limits. Nutzt auch der Server.
+  adapters/demo/   Simulation und Oberfläche, die es nur in der Demo gibt
+  adapters/api/    Verbindung zum Server und Oberfläche, die es nur live gibt
+  state/           gemeinsamer Zustand (zustand)
+  modules/         Global, Räume, Privat, Profil, Council
+  design/, app/    Gestaltung, Themes, Navigation, PWA
+server/
+  src/             API, Echtzeit, Moderation, Fristen
+  migrations/      Datenbankschema
+  test/            Tests an echter PostgreSQL, Lastmessung
+deploy/            Einrichtung und Betrieb des Servers
 ```
 
-## Datenfluss
+Welcher Adapter in den Build kommt, entscheidet `VITE_APP_MODE` über die Aliase `#adapter`, `#adapter/ui`, `#adapter/council` und `#portraits`. Der jeweils andere ist nicht enthalten.
 
-1. `engine.init()` startet die Demo-Engine. Sie abonniert nur, was sichtbar ist: den Global Chat und den aktuell geöffneten Raum.
-2. Simulierte Nachrichten werden gepuffert und alle 100 ms **gebündelt** in einem einzigen Store-Update übernommen (`appendMessages`). Bei verborgenem Tab pausiert die Simulation.
-3. Pro Kanal hält der Store höchstens 5.000 Nachrichten; die Liste rendert ein begrenztes Fenster (Standard 90, maximal 300 Zeilen) und lädt ältere Abschnitte bei Bedarf mit Ankererhalt nach.
-4. Eigene Aktionen laufen über Store-Funktionen, die zuerst die Rechteprüfung (`decide`) ausführen und anschließend Zustandsautomaten respektieren (Zustellung, Anfrage, Fall).
+## Server
 
-## Rechte
+Ein Node.js-Prozess (Fastify, ws, pg) neben PostgreSQL 16, davor Nginx. Gebündelt mit esbuild, auf dem Server gibt es kein `npm install`.
 
-`src/domain/permissions.ts`: Aktion × Ressource, **Default Deny**. Reihenfolge: Sperre → Einschränkung → Eigentum → Rollen (gesonderte Rollenprüfung `roleChecked`, Probezeit, Scope). Rang, Titel und Kosmetik verleihen keine Rechte. Siehe [Rechte-Matrix](permission-matrix.md).
+- **Schreiben über HTTP, Lesen in Echtzeit über WebSocket** (`/api/live`).
+- **Keine verlorenen oder doppelten Nachrichten:** Jeder Kanal zählt `seq` (Reihenfolge) und `rev` (Änderungen) lückenlos in derselben Transaktion. Nach einer Unterbrechung holt die App alles seit ihrer letzten `rev`. Jede Nachricht trägt eine `clientId`; ein wiederholter Versand wird einmal gespeichert.
+- **Konten:** Argon2id, Sitzungen als zufälliges Cookie (`__Host-`, `HttpOnly`, `Secure`), in der Datenbank nur als Hash. Schreibende Anfragen und WebSockets brauchen den passenden `Origin`.
+- **Rechte:** `src/domain/permissions.ts`, Default Deny ([Rechte-Matrix](permission-matrix.md)). Team-Rechte brauchen Rollenprüfung und zweiten Faktor.
+- **Protokoll:** Der Datenbankbenutzer der Anwendung kann Audit-Einträge nur anfügen. Migrationen führt ein eigener Benutzer aus.
+- **Fristen:** Stündlich werden alte Raumnachrichten, erledigte Fälle, abgelaufene Sitzungen und vorgemerkte Konten gelöscht.
 
-Weitere reine Fachlogik: `domain/registration.ts` (18+, Selbstauskunft, Altersberechnung) und `domain/signal.ts` (Regeln für ONYVIQ Signal: fiktive Einträge nie als Meldung, Vier-Augen-Prinzip, Quellenpflicht).
+## Entscheidungen
 
-## Routing und Overlays
+| Entscheidung | Grund |
+|---|---|
+| Ein Prozess, kein Redis, keine Microservices | Die Messung nutzt bei 1.000 Verbindungen 7 % eines Kerns. Mehrere Server brauchen später einen Verteiler zwischen den Prozessen |
+| Suche in zwei Schritten | Neueste 5.000 Nachrichten auch nach Wortteilen, ältere über den Volltextindex nach ganzen Wörtern |
+| Höchstens zwei Passwortprüfungen gleichzeitig | begrenzt den Speicher bei 1 GB RAM |
+| Migrationen ergänzen nur | macht ein Rollback ohne Datenverlust möglich |
+| Keine Ende-zu-Ende-Verschlüsselung | Private Nachrichten sind für Betreiber mit Datenbankzugriff technisch lesbar. Der Council sieht nur gemeldete Nachrichten. Das muss in der Datenschutzerklärung stehen |
 
-Hash-Routing (`#/global`, `#/signal` bei aktivem Flag, `#/rooms/:id`, `#/private/:id`, `#/profile`, `#/council/:tab`). Sheets legen einen History-Eintrag an, damit die Zurück-Geste das oberste Sheet schließt; `app/history.ts` verhindert, dass programmatisches Schließen Eltern-Sheets oder Navigationen rückgängig macht.
+## App
 
-## Persistenz
-
-Nur harmlose Demo-Einstellungen (Persona, Präferenzen, Favoriten, Blockliste, gespeicherte Nachrichten, bei eigener Demo-Identität nur Nickname, Interessen und Zeitpunkt der 18+-Bestätigung) in `localStorage` unter `onyviq.demo`, versioniert (Version 3, Migration älterer Stände in `adapters/demo/migrate.ts`), größenbegrenzt (200 KB), robust gegen fehlenden oder vollen Speicher. Entwürfe pro Kanal in `sessionStorage`. Keine echten personenbezogenen Daten.
-
-## Austauschbarkeit
-
-`services/contracts.ts` beschreibt die Dienste (Chat, Identität, Moderation, Signal). Ein echter Adapter ersetzt später die Demo-Engine; bis dahin verweigert `adapters/api` jede Nutzung.
+- Pro Kanal höchstens 5.000 Nachrichten im Speicher; die Liste zeigt ein begrenztes Fenster und lädt nach.
+- Beim Start lädt nur der Global Chat. Die übrigen Ansichten folgen direkt danach, der Council nur für das Team.
+- Hash-Routing (`#/global`, `#/rooms/:id`, `#/private/:id`, `#/profile`, `#/council/:tab`). Sheets legen einen Verlaufseintrag an, damit „Zurück“ sie schließt.
+- Der Service Worker speichert nur App-Dateien, nie Nachrichten. Eine neue Version wird angeboten und nicht von selbst aktiviert.

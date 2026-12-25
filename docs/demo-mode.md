@@ -38,4 +38,4 @@ Erreichbar über die Demo-Leiste oben bzw. „Demo Studio“ in der Seitenleiste
 
 ## Speicher
 
-`localStorage` unter `onyviq.demo` (Version 3). Gespeicherte Stände aus v0.4.0 werden beim Start übernommen: Jugenddaten werden verworfen, Themes und Effektstufen umgeschrieben (`adapters/demo/migrate.ts`).
+`localStorage` unter `onyviq.demo` (Version 4, je Persona getrennt). Gespeicherte Stände aus v0.4.0 werden beim Start übernommen: Jugenddaten werden verworfen, Themes und Effektstufen umgeschrieben (`adapters/demo/migrate.ts`).

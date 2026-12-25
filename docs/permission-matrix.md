@@ -13,7 +13,7 @@ Quelle: `src/domain/permissions.ts` (diese Tabelle wurde aus dem Code erzeugt). 
 7. **Keine Eigenzuweisung** von Rollen; besondere Rollen nur an Personen mit bestandener Rollenprüfung. Jede Vergabe trägt Vergebende und Zeitpunkt (`grantedBy`, `grantedAt`). Es gibt keine automatischen Administrationsrechte.
 8. **Kosmetischer Status, Reputation und Berechtigungen sind getrennt.** Rang, Titel und Kosmetik verleihen **keine** Rechte.
 9. Es gibt keine Altersbereiche mehr: ONYVIQ ist nur für Erwachsene (18+, Selbstauskunft).
-10. In der Vorschau ist alles eine UI-Simulation. In Produktion muss der Server jede Anfrage selbst prüfen.
+10. In der Live-App prüft der Server jede Anfrage mit denselben Regeln und lädt die Rollen aus der Datenbank. Team-Rechte gelten zusätzlich nur in Sitzungen mit zweitem Faktor. In der Demo ist die Prüfung eine Simulation im Browser.
 
 ## Rollen × Berechtigungen
 

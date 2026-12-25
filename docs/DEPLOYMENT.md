@@ -1,0 +1,110 @@
+# Betrieb und Auslieferung
+
+Voraussetzung ist ein eingerichteter Server ([SERVER_SETUP.md](SERVER_SETUP.md)). Alles läuft über einen Befehl: `sudo onyviq`.
+
+## Betriebsarten
+
+| Art | Start | Daten |
+|---|---|---|
+| **Demo** | `npm run build` → `dist/`, GitHub Pages | nur im Browser, fiktiv, gekennzeichnet |
+| **Entwicklung** | `npm run dev` (Demo), `npm run dev:live` (Server) | lokale PostgreSQL |
+| **Automatisierte Tests** | `APP_ENV=test` | je Lauf eine neue Datenbank |
+| **Geschlossene Alpha** | `APP_ENV=alpha` | echte Konten, nur mit Einladung |
+| **Produktion** | `APP_ENV=production` | offene Registrierung nur mit E-Mail und `PUBLIC_RELEASE_APPROVED=true` |
+
+Demo und Live-App sind getrennte Builds. `npm run build:live` bricht ab, wenn Namen, Texte oder Bilder der Demo in der Live-App landen oder das Start-JavaScript über 120 kB (gzip) wächst.
+
+## Lokal entwickeln
+
+Benötigt Node.js 26 und PostgreSQL 16 mit einer Rolle, die Datenbanken anlegen darf.
+
+```bash
+npm ci
+export PG_ADMIN_URL='postgres://<rolle>:<passwort>@127.0.0.1:5432/postgres'
+npm run build:live && npm run build:server
+npm run dev:live
+```
+
+Tests: `npm test`, `npm run test:server`, `npm run e2e`, `npm run e2e:live`. Die Servertests lesen `TEST_DATABASE_URL`. Lastmessung: `npm run load -- 300 5 15` (Verbindungen, Nachrichten pro Sekunde, Sekunden).
+
+## Neue Version einspielen
+
+```bash
+npm run release                 # oder Artefakt „onyviq-release“ aus der CI
+scp release/onyviq-*.tar.gz* admin@SERVER_IP:
+ssh admin@SERVER_IP
+sudo onyviq deploy onyviq-<version>.tar.gz
+```
+
+Ablauf: Prüfsumme → Konfiguration prüfen → Backup → Migrationen → umschalten → warten, bis die neue Version antwortet. Antwortet sie nicht, geht der Server von selbst zur vorherigen Version zurück. Offene Apps verbinden sich neu und holen Verpasstes nach.
+
+Nur Releases aus grünen CI-Läufen einspielen. Eine automatische Auslieferung auf den Server gibt es bewusst nicht.
+
+## Zurückgehen
+
+```bash
+sudo onyviq rollback
+```
+
+Die Datenbank bleibt dabei, wie sie ist. Deshalb gilt für jede Migration: Sie ergänzt nur, und das vorherige Release muss mit dem neuen Schema laufen. Spalten erst entfernen, wenn kein Release sie mehr nutzt. Eingespielte Migrationen nie ändern, der Server lehnt das ab.
+
+## Tägliche Handgriffe
+
+| Aufgabe | Befehl |
+|---|---|
+| Zustand ansehen | `sudo onyviq status` |
+| Protokoll | `sudo onyviq logs -f` |
+| Systemupdates mit Backup | `sudo onyviq update` |
+| Backup sofort | `sudo onyviq backup` |
+| Einladung | `sudo onyviq invite --uses 1 --days 7` |
+| Passwort neu setzen | `sudo onyviq set-password --email …` |
+| Zweiten Faktor zurücksetzen | `sudo onyviq reset-2fa --email …` |
+
+Vor den letzten beiden die Identität der Person auf einem anderen Weg klären. Sicherheitsupdates von Ubuntu kommen automatisch. Die Node.js-Version steht in `deploy/versions.env` und wechselt mit einem neuen Release und `setup.sh`.
+
+## Wiederherstellen
+
+```bash
+sudo onyviq restore --check <Datei> --key <Schlüsseldatei>
+sudo onyviq restore --apply <Datei> --key <Schlüsseldatei>
+```
+
+- `--apply` hebt den bisherigen Stand auf: als Datenbank `onyviq_before_<Zeit>` und als Medienordner `/var/lib/onyviq/media.onyviq_before_<Zeit>`.
+- Konten, die seit dem Backup gelöscht wurden, werden erneut gelöscht.
+- Nach der Prüfung die Kopien entfernen. Sie enthalten personenbezogene Daten:
+
+```bash
+sudo -u postgres dropdb onyviq_before_<Zeit>
+sudo rm -r /var/lib/onyviq/media.onyviq_before_<Zeit>
+```
+
+**Neuer Server nach Totalverlust:** SERVER_SETUP bis Schritt 4. Dann die alten Einstellungen aus dem Backup holen, `APP_SECRET` daraus in `/etc/onyviq/onyviq.env` übernehmen und das Backup einspielen. Ohne den alten `APP_SECRET` sind alle zweiten Faktoren unbrauchbar.
+
+```bash
+sudo install -d -m 700 /root/alt
+sudo sh -c 'age -d -i <Schlüsseldatei> <Datei> | tar -xf - -C /root/alt'
+sudo tar -xf /root/alt/settings.tar -C /root/alt      # Einstellungen in /root/alt/etc/onyviq/
+sudo onyviq restore --apply <Datei> --key <Schlüsseldatei>
+sudo rm -r /root/alt                                  # enthält Geheimnisse und Daten
+```
+
+## Störungen
+
+| Anzeichen | Zuerst |
+|---|---|
+| App meldet „keine Verbindung“ | `sudo onyviq status`, dann `sudo onyviq logs -n 200` |
+| Server startet nicht | `sudo onyviq check-config` |
+| Fehler nach einem Update | `sudo onyviq rollback` |
+| Datenträger voll | `du -xsh /var/* \| sort -h`, alte `onyviq_before_`-Kopien entfernen |
+| Arbeitsspeicher knapp | `free -m`, `--swap` nachholen: `sudo onyviq swap`, `MAX_CONNECTIONS` senken |
+| Zertifikat läuft ab | `sudo certbot renew --dry-run` |
+| Verdacht auf Fremdzugriff | `sudo systemctl stop onyviq`, Backup sichern, Ursache klären, Betroffene und Meldepflichten prüfen |
+
+## GitHub Actions
+
+`.github/workflows/deploy.yml` läuft bei `main`, `develop/**` und Pull Requests:
+
+1. **Demo:** Lint, Typen, Unit-Tests, Build, Browsertests.
+2. **Server und Live-App:** Tests an echter PostgreSQL 16, Browsertests in den Engines von Chrome, Safari und Firefox, Release-Paket.
+3. **Installation:** richtet Ubuntu 24.04 mit dem Release vollständig ein und prüft Update, Rollback, Backup, Wiederherstellung und Störungen.
+4. **GitHub Pages:** nur auf `main`, nur die Demo.

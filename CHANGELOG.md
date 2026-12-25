@@ -1,6 +1,23 @@
 # Changelog
 
-Alle Versionen sind öffentliche Demo-Vorschauen ohne echte Konten und ohne echten Nachrichtenaustausch.
+Bis v0.5.0 gab es nur die Demo ohne echte Konten und ohne echten Nachrichtenaustausch.
+
+## 0.6.0 – in Vorbereitung
+
+Erste Version mit eigenem Server. Noch nicht in Betrieb. Stand: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
+
+### Neu
+- **Server** (Node.js, PostgreSQL): Konten mit Einladung, Sitzungen, zweiter Faktor, Echtzeit-Chat, Räume, private Nachrichten nach Zustimmung, Suche, Auskunft und Löschung.
+- **Moderation wirkt:** Verwarnung, Schreibpause, Raumverbot, Einschränkung, Sperre, Widerspruch, Protokoll.
+- **Live-App** als eigener Build ohne Demo-Inhalte. Fehlende Verbindung wird klar angezeigt.
+- **Betrieb:** Einrichtung für Ubuntu 24.04, Update mit selbsttätiger Rückkehr, Rollback, verschlüsselte Backups, Überwachung.
+- **CI:** Servertests, Browsertests in drei Engines, vollständige Probeinstallation.
+
+### Verbessert
+- Kleinerer Start, Telefone im Querformat, Tastaturbedienung der Nachrichtenliste, Verhalten der Bildschirmtastatur.
+
+### Behoben
+- Die gefundenen Fehler der Demo, Liste in [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md#behobene-fehler).
 
 ## 0.5.0 – 19.12.2026
 
