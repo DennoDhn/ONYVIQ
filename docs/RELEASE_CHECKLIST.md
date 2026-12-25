@@ -2,7 +2,19 @@
 
 Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebedingungen. Diese Liste ersetzt keine Rechtsberatung.
 
+## 0 – Release Candidate 0.8.1
+
+- [x] Alle automatischen Prüfungen in der CI bestanden ([Testbericht](TEST_REPORT.md))
+- [x] Oberflächen aus Sicht von Neuen, Mitgliedern, Moderation und Betrieb an Bildschirmfotos geprüft, Mängel behoben
+- [x] Update von 0.8.0, Rollback, Backup und Neuanfang nach Totalverlust mit den echten Paketen geprüft
+- [x] Derselbe Commit ergibt auf verschiedenen Rechnern dieselbe Datei
+- [ ] Dauerlauf mit wechselnden Personen, Moderation und Neustarts ausgewertet
+- [ ] Vom Betreiber auf dem eigenen Server abgenommen
+
 ## A – Server bereit
+
+Schritt für Schritt: [VPS_ERSTEINRICHTUNG.md](VPS_ERSTEINRICHTUNG.md)
+
 
 - [ ] Root-Passwort geändert, eigener SSH-Schlüssel eingerichtet
 - [ ] DNS zeigt auf den Server

@@ -1,4 +1,4 @@
-# Funktionsstatus v0.8.0
+# Funktionsstatus v0.8.1
 
 | Funktion | Demo | Live-App |
 |---|---|---|

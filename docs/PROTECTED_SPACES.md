@@ -1,6 +1,6 @@
 # Vertrauen und geschützte Räume
 
-Stand: v0.8.0. Entwickelt und getestet. **Nachweise und Safe Zone sind abgeschaltet**, bis die [Freigabe](#freigabe) vorliegt.
+Stand: v0.8.1. Entwickelt und getestet. **Nachweise und Safe Zone sind abgeschaltet**, bis die [Freigabe](#freigabe) vorliegt.
 
 ## Was getrennt voneinander gilt
 

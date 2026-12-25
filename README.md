@@ -37,6 +37,7 @@ Seit v0.6.0 gibt es neben der Demo eine Live-App mit eigenem Server: echte Konte
 
 - [Stand aller Aufgaben](docs/DEVELOPMENT_STATUS.md)
 - [Erweiterungen in v0.8](docs/EXTENSION_MATRIX.md) und [geschützte Räume](docs/PROTECTED_SPACES.md)
+- **[Ersteinrichtung auf dem VPS](docs/VPS_ERSTEINRICHTUNG.md)**, Schritt für Schritt
 - [Server einrichten](docs/SERVER_SETUP.md)
 - [Betrieb und Auslieferung](docs/DEPLOYMENT.md)
 - [Testbericht](docs/TEST_REPORT.md)

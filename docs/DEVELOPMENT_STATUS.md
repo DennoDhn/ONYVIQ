@@ -1,9 +1,10 @@
-# Entwicklungsstand v0.8.0
+# Entwicklungsstand v0.8.1 (Release Candidate)
 
 Stand: 25.12.2026, Branch `develop/alpha`. `main` und die öffentliche Demo sind unverändert.
 
 **Bereit:** Server, Live-App und Betriebswerkzeuge sind entwickelt und automatisiert geprüft.
-**Neu in v0.8:** Themenwelten, Raumarten, Freigaben, Nachweise und die Safe Zone. Eigene Übersicht: [Erweiterungsmatrix](EXTENSION_MATRIX.md). Nachweise und Safe Zone sind abgeschaltet.
+**v0.8.1:** keine neuen Module, sondern Fehlerbehebung, Sichtprüfung aller Oberflächen, Dauerlauf und Vorbereitung der Installation ([Anleitung](VPS_ERSTEINRICHTUNG.md)). Die Module aus v0.8 stehen in der [Erweiterungsmatrix](EXTENSION_MATRIX.md). Nachweise und Safe Zone sind abgeschaltet.
+**Release Candidate** heißt: technisch bereit zur Installation. Eine rechtliche, organisatorische oder externe Freigabe ist damit nicht verbunden.
 **Fehlt für die geschlossene Alpha:** Installation auf dem VPS, Domain, geprüfte Rechtstexte ([Entwürfe](rechtsentwuerfe/README.md) liegen vor), Moderationsteam, Prüfung auf echten Telefonen.
 
 ## Statusbegriffe
@@ -26,7 +27,7 @@ Noch ist nichts „Abgenommen“, weil es noch keinen Zielserver gibt.
 | P0-01 | Rechtlicher Rahmen | Extern blockiert | Neun [Entwürfe](rechtsentwuerfe/README.md) passend zur Technik; Betreiberangaben und fachliche Prüfung fehlen |
 | P0-02 | Oberfläche von der Demo entkoppeln | Getestet | Zwei Adapter, zwei Builds |
 | P0-03 | Servergrundlage | Getestet | Servertests, Installation in der CI |
-| P0-04 | Datenbankschema und Migrationen | Getestet | wiederholt, parallel, fehlerhaft, verändert; Bestand aus v0.6 und v0.7 übernommen |
+| P0-04 | Datenbankschema und Migrationen | Getestet | wiederholt, parallel, fehlerhaft, verändert; Bestand aus v0.6 und v0.7 übernommen, Update vom echten v0.8.0 in der CI |
 | P0-05 | Konten und Sitzungen | Getestet | Servertests, zwei unabhängige Browser |
 | P0-06 | Rechte serverseitig | Getestet | Servertests aus Sicht fremder Konten; geschützte Räume auch vor dem Team verschlossen |
 | P0-07 | Echtzeit und Global Chat | Getestet | gleichzeitige Schreiber, Abbruch, Neustart |
@@ -35,8 +36,8 @@ Noch ist nichts „Abgenommen“, weil es noch keinen Zielserver gibt.
 | P0-10 | Wirksame Moderation | Getestet | Pause, Raumverbot, Einschränkung, Sperre, Widerspruch |
 | P0-11 | Löschung, Auskunft, Fristen | Getestet | auch nach Einspielen eines alten Backups; Fristen rechtlich zu bestätigen |
 | P0-12 | VPS, Domain, TLS | Extern blockiert | Skripte in der CI geprüft; echtes Zertifikat braucht die Domain |
-| P0-13 | Auslieferungsprozess | Implementiert | Update und Rollback in der CI geprüft; Rest: Branch-Schutz für `main` in GitHub einschalten |
-| P0-14 | Backup und Wiederherstellung | Getestet | verschlüsselt, in der CI zurückgespielt; zweiter Ort beim Einrichten |
+| P0-13 | Auslieferungsprozess | Implementiert | Update vom vorherigen echten Release, Rollback und gleiche Datei auf zwei Rechnern in der CI geprüft; Rest: Branch-Schutz für `main` in GitHub einschalten |
+| P0-14 | Backup und Wiederherstellung | Getestet | verschlüsselt, in der CI zurückgespielt, auch auf einem gelöschten Server; zweiter Ort beim Einrichten |
 | P0-15 | Logging und Monitoring | Implementiert | Ausfälle und Fehler in der App werden erfasst, ohne Personenbezug; Rest auf dem VPS: `ALERT_URL`, externe Prüfung |
 | P0-16 | Sicherheitshärtung, externe Prüfung | Extern blockiert | Härtung umgesetzt; unabhängiger Test fehlt |
 | P0-17 | Demo und Produkt trennen | Getestet | Build bricht bei Demo-Inhalten ab |
@@ -49,9 +50,9 @@ Noch ist nichts „Abgenommen“, weil es noch keinen Zielserver gibt.
 | P1-04 | Benachrichtigungen | Implementiert | Mitteilungen in der App und Regeln getestet; Push auf echten Geräten offen |
 | P1-05 | PWA und Versionswechsel | Getestet | Offline-Start und Update ohne Verlust des Entwurfs |
 | P1-06 | Echte Geräte und Browser | Extern blockiert | Safari- und Firefox-Engine in der CI; echte Geräte fehlen |
-| P1-07 | Barrierefreiheit | In Bearbeitung | axe und Tastaturweg ohne Befund; Rest: Screenreader. Bei 200 % Zoom sind drei Nachrichten ganz sichtbar, Ziel sind vier |
+| P1-07 | Barrierefreiheit | In Bearbeitung | axe und Tastaturweg ohne Befund; vier ganze Nachrichten bei 200 % Zoom (640 × 400); Rest: Screenreader |
 | P1-08 | Onboarding | Implementiert | Einladungslink, erste Schritte und feste Termine getestet; Test mit fünf Personen fehlt |
-| P1-09 | Ladegröße | Getestet | 119,9 kB gzip, Grenze 120 kB in jedem Build |
+| P1-09 | Ladegröße | Getestet | 115,6 kB gzip (vorher 119,9), Grenze 120 kB in jedem Build |
 | P1-10 | Betriebshandbuch | Implementiert | Probe durch eine zweite Person fehlt |
 | P2-01 | Private Bilder | Getestet | nur technische Grundlage, abgeschaltet |
 | P2-02 | CSS zusammenführen | In Bearbeitung | wirkungslose Regeln entfernt, 7 % kleiner statt der angestrebten 25 %; Bildvergleich ohne Abweichung |
@@ -81,6 +82,17 @@ Zusätzlich entstanden ist das Modul **Spiele** (kleine Runden im privaten Gespr
 - Zusammengesetzte Emojis bleiben erhalten.
 - Die Registrierung beginnt oben. Die Demo-Kennzeichnung ist auch mobil sichtbar.
 - Lange offene Apps suchen regelmäßig nach neuen Versionen.
+- **Neu in v0.8.1:**
+  - In der Kontenverwaltung schloss sich das Fenster eines Kontos, wenn eine ältere Antwort der Liste verspätet eintraf oder das Konto durch die eigene Änderung aus dem Filter fiel.
+  - Jede Anmeldung mit Passwort ließ Speicher beim Prozess, bis zu 115 MB. Es war kein Leck im Programm, sondern die Speicherverwaltung des Systems.
+  - Bei 200 % Zoom und auf sehr kleinen Telefonen waren Teile der Navigation abgeschnitten.
+  - Unterlängen in Raumnamen waren abgeschnitten, etwa bei „g“.
+  - In SAPHIR erschienen Fenster und Karten im Braunton von OBSIDIAN.
+  - Die Farbe der Browserleiste passte nach einem Themenwechsel nicht zum Theme.
+  - Listen und Formulare im Council liefen auf dem Telefon ineinander.
+  - Die Zahl der Anwesenden fehlte im Raum für bis zu drei Sekunden.
+  - Nach einem Rollback blieben die Dienstdateien der neueren Version aktiv.
+  - Nach Totalverlust musste der Geheimschlüssel von Hand übertragen werden. Jetzt übernimmt ihn `restore --new-server`.
 - **Neu in v0.8:**
   - Auf dem Startbildschirm fehlten die Räume.
   - Wer aufgenommen wurde, während die Seite offen war, sah die Räume des Bereichs erst nach dem Neuladen.
@@ -102,7 +114,7 @@ Zusätzlich entstanden ist das Modul **Spiele** (kleine Runden im privaten Gespr
 - Kapazität auf dem VPS ist nicht gemessen ([Messwerte](TEST_REPORT.md#ressourcen)).
 - Das Alter ist eine Selbstauskunft. Für echte Nachweise fehlt der Anbieter.
 - Pseudonyme in der Safe Zone schützen vor anderen Mitgliedern, nicht vor Personen mit Zugang zur Datenbank.
-- Der Start der App nutzt 119,9 von 120 kB. Neue Funktionen müssen später nachgeladen werden.
+- Der Start der App nutzt 115,6 von 120 kB. Größere neue Funktionen gehören in nachgeladene Teile.
 - Private Nachrichten sind nicht Ende-zu-Ende-verschlüsselt.
 - Ältere Nachrichten als die letzten 5.000 eines Raums findet die Suche nur nach ganzen Wörtern.
 - Bei sehr niedriger Ansicht (quer gehaltenes Telefon, 640 × 360) sind drei Nachrichten ganz und eine teilweise sichtbar.

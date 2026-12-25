@@ -25,7 +25,7 @@ npm run build:live && npm run build:server
 npm run dev:live
 ```
 
-Tests: `npm test`, `npm run test:server`, `npm run e2e`, `npm run e2e:live`. Die Servertests lesen `TEST_DATABASE_URL`. Lastmessung: `npm run load -- 300 5 15` (Verbindungen, Nachrichten pro Sekunde, Sekunden). Gesamtsystem unter den Grenzen eines kleinen Servers, nur als root unter Linux mit cgroups v1: `npm run load:system -- 200 5 40 800` (zusätzlich MB Arbeitsspeicher).
+Tests: `npm test`, `npm run test:server`, `npm run e2e`, `npm run e2e:live`. Die Servertests lesen `TEST_DATABASE_URL`. Lastmessung: `npm run load -- 300 5 15` (Verbindungen, Nachrichten pro Sekunde, Sekunden). Gesamtsystem unter den Grenzen eines kleinen Servers, nur als root unter Linux mit cgroups v1: `npm run load:system -- 200 5 40 800` (zusätzlich MB Arbeitsspeicher). Im selben Aufbau: Dauerlauf mit wechselnden Personen, Moderation und Neustarts `npm run soak -- 180 400 800` (Minuten, Konten, MB). Suche nach Speicherlecks: `npm run leak`.
 
 ## Neue Version einspielen
 
@@ -37,6 +37,8 @@ sudo onyviq deploy onyviq-<version>.tar.gz
 ```
 
 Ablauf: Prüfsumme → Konfiguration prüfen → Backup → Migrationen → umschalten → warten, bis die neue Version antwortet. Antwortet sie nicht, geht der Server von selbst zur vorherigen Version zurück. Offene Apps verbinden sich neu und holen Verpasstes nach.
+
+Derselbe Commit ergibt auf jedem Rechner mit der Node.js-Version aus `deploy/versions.env` dieselbe Datei. `npm run release` nennt die Prüfsumme, sie muss mit der im CI-Protokoll übereinstimmen.
 
 Nur Releases aus grünen CI-Läufen einspielen. Eine automatische Auslieferung auf den Server gibt es bewusst nicht.
 
@@ -65,7 +67,7 @@ Freigegebene Module schaltet die Inhaberrolle unter Council → Betrieb im laufe
 sudo onyviq rollback
 ```
 
-Die Datenbank bleibt dabei, wie sie ist. Deshalb gilt für jede Migration: Sie ergänzt nur, und das vorherige Release muss mit dem neuen Schema laufen. Spalten erst entfernen, wenn kein Release sie mehr nutzt. Eingespielte Migrationen nie ändern, der Server lehnt das ab.
+Die Datenbank bleibt dabei, wie sie ist, die Dienstdateien von systemd wechseln mit. Deshalb gilt für jede Migration: Sie ergänzt nur, und das vorherige Release muss mit dem neuen Schema laufen. Spalten erst entfernen, wenn kein Release sie mehr nutzt. Eingespielte Migrationen nie ändern, der Server lehnt das ab.
 
 ## Tägliche Handgriffe
 
@@ -97,14 +99,19 @@ sudo -u postgres dropdb onyviq_before_<Zeit>
 sudo rm -r /var/lib/onyviq/media.onyviq_before_<Zeit>
 ```
 
-**Neuer Server nach Totalverlust:** SERVER_SETUP bis Schritt 4. Dann die alten Einstellungen aus dem Backup holen, `APP_SECRET` daraus in `/etc/onyviq/onyviq.env` übernehmen und das Backup einspielen. Ohne den alten `APP_SECRET` sind alle zweiten Faktoren unbrauchbar.
+**Neuer Server nach Totalverlust:** [Einrichten](VPS_ERSTEINRICHTUNG.md) bis Schritt 4, dann das Backup mit `--new-server` einspielen. Die Option übernimmt auch den Geheimschlüssel aus dem Backup. Ohne ihn sind alle zweiten Faktoren unbrauchbar.
+
+```bash
+sudo onyviq restore --apply <Datei> --key <Schlüsseldatei> --new-server
+```
+
+Übrige Einstellungen wie `SMTP_URL`, `VAPID_…`, `BACKUP_…` und die Rechtstexte liegen in `settings.tar` im Backup und werden von Hand übernommen:
 
 ```bash
 sudo install -d -m 700 /root/alt
 sudo sh -c 'age -d -i <Schlüsseldatei> <Datei> | tar -xf - -C /root/alt'
-sudo tar -xf /root/alt/settings.tar -C /root/alt      # Einstellungen in /root/alt/etc/onyviq/
-sudo onyviq restore --apply <Datei> --key <Schlüsseldatei>
-sudo rm -r /root/alt                                  # enthält Geheimnisse und Daten
+sudo tar -xf /root/alt/settings.tar -C /root/alt      # in /root/alt/etc/onyviq/
+sudo rm -r /root/alt                                  # danach löschen, enthält Geheimnisse und Daten
 ```
 
 ## Störungen
@@ -126,6 +133,7 @@ sudo rm -r /root/alt                                  # enthält Geheimnisse und
 1. **Demo:** Lint, Typen, Unit-Tests, Build, Browsertests.
 2. **Server und Live-App:** Tests an echter PostgreSQL 16, Browsertests in den Engines von Chrome, Safari und Firefox, Release-Paket.
 3. **Installation:** richtet Ubuntu 24.04 mit dem Release vollständig ein und prüft Update, Rollback, Backup, Wiederherstellung und Störungen.
-4. **GitHub Pages:** nur auf `main`, nur die Demo.
+4. **Update:** baut denselben Commit ein zweites Mal und vergleicht die Datei, spielt das vorherige echte Release ein und geht von dort vor, zurück und wieder vor. Danach wird der Server gelöscht und aus dem Backup neu aufgebaut.
+5. **GitHub Pages:** nur auf `main`, nur die Demo.
 
 **Rückkehr von 0.8 auf 0.7:** Version 0.7 kennt keine geschützten Räume und würde sie als offen behandeln. Deshalb verbirgt die Datenbank diese Räume, ihre Nachrichten, Fälle und Termine vor jeder Version, die sich nicht als kundig ausweist. Nach der Rückkehr fehlen sie einfach; mit 0.8 sind sie wieder da. Das ist ein Schutz bei Versionswechseln, keine Zugriffskontrolle gegen Personen mit Datenbankzugang.

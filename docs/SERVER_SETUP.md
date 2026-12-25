@@ -2,6 +2,8 @@
 
 Anleitung für einen frischen Server mit Ubuntu 24.04, ausgelegt auf 1 vCPU, 1 GB RAM und 30 GB Speicher. Platzhalter: `example.org` = deine Domain, `SERVER_IP` = Adresse des Servers, `admin` = Name des Verwaltungskontos.
 
+Kurzfassung für die erste Einrichtung: [VPS_ERSTEINRICHTUNG.md](VPS_ERSTEINRICHTUNG.md).
+
 Zugangsdaten, IP-Adressen und private Schlüssel gehören nicht in dieses Repository.
 
 ## Was am Ende läuft

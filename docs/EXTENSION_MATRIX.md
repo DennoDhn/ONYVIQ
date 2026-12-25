@@ -1,4 +1,4 @@
-# Erweiterungsmatrix v0.8.0
+# Erweiterungsmatrix v0.8.1
 
 Neue Aufgaben aus „Community, Trust & Protected Spaces“. Statusbegriffe wie in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#statusbegriffe). „Schalter“ sagt, ob es in einer frisch installierten Alpha läuft.
 
