@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Id, PermissionGrant, Sanction } from '../../src/domain/types';
 import { decide, type Actor, type Permission, type Resource } from '../../src/domain/permissions';
+import { view, type View } from './access';
 import { secureCookies } from './config';
 import { newToken, sha256 } from './crypto';
 import type { Ctx } from './ctx';
@@ -19,6 +20,8 @@ export interface Me {
   /** End of an active writing pause. */
   timeoutUntil: number | null;
   bannedRooms: Set<Id>;
+  /** What the current configuration accepts, see `access.ts`. */
+  view: View;
 }
 
 export const cookieName = (c: Ctx) => (secureCookies(c.cfg) ? '__Host-onyviq' : 'onyviq');
@@ -107,6 +110,7 @@ export async function authenticate(c: Ctx, token: string | undefined): Promise<M
     mfa: row.mfa,
     row,
     sanctions,
+    view: view(c),
     timeoutUntil: Math.max(0, ...sanctions.filter((s) => s.kind === 'timeout').map((s) => s.expiresAt!)) || null,
     bannedRooms: new Set(sanctions.filter((s) => s.kind === 'room-ban').map((s) => s.roomId!)),
     actor: {

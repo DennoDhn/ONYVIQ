@@ -23,6 +23,19 @@ const schema = z.object({
   FEATURE_PRIVATE_IMAGES: bool(false),
   FEATURE_SIGNAL: bool(false),
   FEATURE_GAMES: bool(false),
+  /** Theme worlds, topics and suggestions. Without it the rooms remain a plain list. */
+  FEATURE_COMMUNITIES: bool(true),
+  /** Proofs of age and identity. Needs a real provider, see PROOF_PROVIDER. */
+  FEATURE_TRUST: bool(false),
+  FEATURE_SAFE_ZONE: bool(false),
+  /** Written release note for areas with proofs or special protection (organisation, technology, law). */
+  PROTECTED_AREAS_APPROVED: bool(false),
+  /** Service that checks age or identity. `test` proves nothing and works in development and tests only. */
+  PROOF_PROVIDER: z.string().default(''),
+  /** A proof is never accepted for longer than this, whatever the provider says. */
+  PROOF_MAX_DAYS: int(730, 1, 3650),
+  /** Rooms without a message for this long go to the archive. 0 = never. */
+  ROOM_ARCHIVE_DAYS: int(90, 0, 3650),
   MAX_CONNECTIONS: int(400, 1, 20000),
   MAX_CONNECTIONS_PER_USER: int(6, 1, 50),
   ROOM_RETENTION_DAYS: int(90, 0, 3650),
@@ -64,6 +77,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (live && c.REGISTRATION === 'open' && !c.SMTP_URL) problems.push('Offene Registrierung braucht E-Mail-Bestätigung (SMTP_URL)');
   if (live && c.FEATURE_PRIVATE_IMAGES && !c.PUBLIC_RELEASE_APPROVED) problems.push('Private Bilder erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
   if (live && c.FEATURE_SIGNAL && !c.PUBLIC_RELEASE_APPROVED) problems.push('ONYVIQ Signal erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
+  if (live && c.PROOF_PROVIDER === 'test') problems.push('PROOF_PROVIDER=test ist ein Testverfahren ohne Beweiskraft und im Betrieb nicht zulässig');
+  if (live && c.FEATURE_TRUST && !c.PROTECTED_AREAS_APPROVED) problems.push('Nachweise erst nach dokumentierter Freigabe (PROTECTED_AREAS_APPROVED)');
+  if (live && c.FEATURE_SAFE_ZONE && !c.PROTECTED_AREAS_APPROVED) problems.push('Die Safe Zone erst nach dokumentierter Freigabe (PROTECTED_AREAS_APPROVED)');
   if (live && !c.REQUIRE_TEAM_MFA) problems.push('Teamrollen brauchen in Alpha und Produktion eine Zwei-Faktor-Anmeldung');
   if (c.APP_ENV === 'production' && (!c.IMPRINT_URL || !c.PRIVACY_URL || !c.TERMS_URL)) problems.push('IMPRINT_URL, PRIVACY_URL und TERMS_URL fehlen');
   if (c.FEATURE_PRIVATE_IMAGES && !c.MEDIA_DIR) problems.push('MEDIA_DIR fehlt');

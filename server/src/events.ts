@@ -1,4 +1,5 @@
 import type { CommunityEvent, Id } from '../../src/domain/types';
+import { hiddenRooms, isSealed, readers } from './access';
 import { audit, requirePermission } from './audit';
 import type { Ctx } from './ctx';
 import { conflict, invalid, notFound } from './errors';
@@ -13,14 +14,14 @@ const SELECT = `select e.*, p.nick from community_events e left join profiles p 
 const toEvent = (r: Record<string, unknown>): CommunityEvent => ({ id: r.id as Id, title: r.title as string, description: r.description as string, roomId: r.room_id as Id, hostNick: (r.nick as string | null) ?? 'ONYVIQ', startsAt: r.starts_at as number, endsAt: r.ends_at as number });
 
 export async function upcoming(c: Ctx, me: Me) {
-  const rows = await c.db.rows(`${SELECT} join rooms r on r.id = e.room_id and r.status = 'active' where e.status = 'approved' and e.ends_at > now() and e.room_id <> all($1) order by e.starts_at limit 20`, [[...me.bannedRooms]]);
+  const rows = await c.db.rows(`${SELECT} join rooms r on r.id = e.room_id and r.status = 'active' where e.status = 'approved' and e.ends_at > now() and e.room_id <> all($1) order by e.starts_at limit 20`, [await hiddenRooms(c.db, me)]);
   const mine = await c.db.rows('select event_id from event_reminders where user_id = $1', [me.id]);
   return { events: rows.map(toEvent), reminders: mine.map((r) => r.event_id as Id) };
 }
 
 export async function remind(c: Ctx, me: Me, id: Id, on: boolean) {
   if (!on) return void (await c.db.run('delete from event_reminders where event_id = $1 and user_id = $2', [id, me.id]));
-  if (!(await c.db.one(`select 1 from community_events where id = $1 and status = 'approved' and ends_at > now()`, [id]))) throw notFound('Diesen Termin gibt es nicht mehr.');
+  if (!(await c.db.one(`select 1 from community_events where id = $1 and status = 'approved' and ends_at > now() and room_id <> all($2)`, [id, await hiddenRooms(c.db, me)]))) throw notFound('Diesen Termin gibt es nicht mehr.');
   await c.db.run('insert into event_reminders (event_id, user_id) values ($1, $2) on conflict do nothing', [id, me.id]);
 }
 
@@ -47,7 +48,8 @@ export async function submit(c: Ctx, me: Me, e: NewEvent) {
   const entry = { action: 'event.submit', objectType: 'event', objectId: e.title, scope };
   if (!approver) await requirePermission(c.db, me, 'event.submit', entry, { scope });
   if (e.startsAt < Date.now() + 5 * 60_000 || e.startsAt > Date.now() + 180 * 86_400_000) throw invalid('Der Beginn muss in der Zukunft liegen, höchstens ein halbes Jahr.');
-  if (!(await c.db.one(`select 1 from rooms where id = $1 and status = 'active'`, [e.roomId]))) throw notFound('Diesen Raum gibt es nicht.');
+  const room = await c.db.one(`select * from rooms where id = $1 and status = 'active'`, [e.roomId]);
+  if (!room || isSealed(room)) throw notFound('Termine gibt es nur in offenen Räumen.');
   await throttle(c.db, `event:${me.id}`, 20, 86_400);
   const id = await c.db.tx(async (q) => {
     const r = (await q.one(
@@ -94,11 +96,12 @@ export async function decide(c: Ctx, me: Me, id: Id, approve: boolean, reason: s
 export async function sendReminders(c: Ctx): Promise<number> {
   let n = 0;
   for (const e of await c.db.rows(`update community_events set reminded_at = now() where status = 'approved' and reminded_at is null and starts_at < now() + interval '15 minutes' and ends_at > now() returning id, title, room_id`)) {
-    for (const r of await c.db.rows('select user_id from event_reminders where event_id = $1', [e.id])) {
+    const waiting = (await c.db.rows('select user_id from event_reminders where event_id = $1', [e.id])).map((r) => r.user_id as Id);
+    for (const user of await readers(c, e.room_id, waiting)) {
       const url = e.room_id === 'global' ? '/global' : `/rooms/${e.room_id}`;
-      await note(c.db, r.user_id, { kind: 'event', text: `„${e.title}“ beginnt gleich.`, url });
-      ring(c, r.user_id);
-      void c.push.notify(r.user_id, 'event', undefined, `#${url}`).catch(() => {});
+      await note(c.db, user, { kind: 'event', text: `„${e.title}“ beginnt gleich.`, url });
+      ring(c, user);
+      void c.push.notify(user, 'event', undefined, `#${url}`).catch(() => {});
       n++;
     }
   }

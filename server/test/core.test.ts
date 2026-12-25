@@ -104,6 +104,37 @@ describe('migrations on PostgreSQL', () => {
     }, old.appUrl);
     await old.drop();
   });
+  it('brings a database of version 0.7 with rooms, team and proposals to 0.8, and hides protected rooms from older code', async () => {
+    const old = await createDatabase();
+    await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app', upTo: '002_zzz' });
+    const a = randomUUID();
+    let before: unknown[] = [];
+    await admin(async (c) => {
+      await c.query(`insert into users (id, email, email_key, password_hash, adult_confirmed_at) values ($1, 'x@example.org', 'x@example.org', 'x', now())`, [a]);
+      await c.query(`insert into profiles (user_id, nick, nick_key) values ($1, 'Bestand', 'bestand')`, [a]);
+      await c.query(`insert into role_grants (user_id, role, scope_kind, scope_id) select $1, 'host', 'room', id from rooms where id <> 'global' limit 1`, [a]);
+      await c.query(`insert into room_members (room_id, user_id) select id, $1 from rooms where id <> 'global'`, [a]);
+      await c.query(`insert into room_proposals (user_id, name, description) values ($1, 'Alter Vorschlag', 'Aus der Zeit davor')`, [a]);
+      before = (await c.query('select id, name, status, joined from rooms r join lateral (select count(*)::int as joined from room_members m where m.room_id = r.id) x on true order by id')).rows;
+    }, old.ownerUrl);
+    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['003_communities.sql']);
+    await admin(async (c) => {
+      expect((await c.query('select id, name, status, joined from rooms r join lateral (select count(*)::int as joined from room_members m where m.room_id = r.id) x on true order by id')).rows).toEqual(before);
+      // Nothing becomes stricter or looser by the update alone, and the protected area stays shut.
+      expect((await c.query(`select count(*)::int as n from rooms where kind not in ('open', 'moderated') or area_id is not null`)).rows[0].n).toBe(0);
+      expect((await c.query(`select status from areas`)).rows).toEqual([{ status: 'closed' }]);
+      expect((await c.query(`select kind from room_proposals`)).rows).toEqual([{ kind: 'open' }]);
+      await c.query(`update rooms set kind = 'protected' where id = (select id from rooms where id <> 'global' order by id limit 1)`);
+      await c.query(`insert into role_grants (user_id, role, scope_kind, scope_id) values ($1, 'trustreviewer', 'global', null)`, [a]);
+    }, old.ownerUrl);
+    await admin(async (c) => {
+      const count = async () => (await c.query('select (select count(*)::int from rooms) as rooms, (select count(*)::int from role_grants) as grants')).rows[0];
+      expect(await count()).toEqual({ rooms: before.length - 1, grants: 1 });
+      await c.query('set onyviq.spaces = 1');
+      expect(await count()).toEqual({ rooms: before.length, grants: 2 });
+    }, old.appUrl);
+    await old.drop();
+  });
   it('runs in parallel without applying anything twice', async () => {
     const other = await createDatabase();
     const all = await Promise.all([1, 2, 3].map(() => migrate(other.ownerUrl, MIGRATIONS)));

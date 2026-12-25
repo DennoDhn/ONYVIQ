@@ -1,5 +1,6 @@
 import type { Id, PresenceState, PublicProfile, Role, UserPreferences } from '../../src/domain/types';
 import { sanitizePrefs } from '../../src/domain/prefs';
+import { aliasViews } from './areas';
 import type { Q, Row } from './db';
 
 export interface Person {
@@ -105,6 +106,10 @@ export class People {
   }
 
   async views(ids: Iterable<Id>): Promise<PublicProfile[]> {
-    return [...(await this.load(ids)).values()].map((p) => this.publicView(p));
+    const all = [...new Set(ids)];
+    // Pseudonyms have a name and a colour. Whose they are is never part of the answer.
+    const aliases = all.filter((i) => i.startsWith('a:'));
+    const people = [...(await this.load(all.filter((i) => !i.startsWith('a:')))).values()].map((p) => this.publicView(p));
+    return aliases.length ? [...people, ...(await aliasViews(this.q, aliases))] : people;
   }
 }

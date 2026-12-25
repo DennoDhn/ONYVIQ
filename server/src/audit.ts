@@ -16,12 +16,15 @@ export interface AuditInput {
   diff?: AuditEvent['diff'];
 }
 
-export const audit = (q: Q, me: Me | null, e: AuditInput) =>
-  q.run(
+/** The log is read by the senior team. About protected rooms it says that something was decided, not where or why. */
+export const audit = (q: Q, me: Me | null, e: AuditInput) => {
+  const sealed = e.scope?.sealed;
+  return q.run(
     `insert into audit_events (actor_id, actor_roles, permission, scope, action, object_type, object_id, case_id, reason, outcome, diff)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [me?.id ?? null, me ? rolesOf(me.actor) : ['system'], e.permission, JSON.stringify(e.scope ?? { kind: 'global' }), e.action, e.objectType, e.objectId, e.caseId ?? null, e.reason ?? null, e.outcome ?? 'success', e.diff ? JSON.stringify(e.diff) : null],
+    [me?.id ?? null, me ? rolesOf(me.actor) : ['system'], e.permission, JSON.stringify(sealed ? { kind: e.scope!.kind } : { kind: e.scope?.kind ?? 'global', id: e.scope?.id }), e.action, e.objectType, sealed && e.objectType === 'room' ? 'geschützt' : e.objectId, e.caseId ?? null, sealed ? null : (e.reason ?? null), e.outcome ?? 'success', e.diff && !sealed ? JSON.stringify(e.diff) : null],
   );
+};
 
 /** Checks a team permission. Refusals are recorded before the request ends. */
 export async function requirePermission(q: Q, me: Me, permission: Permission, e: Omit<AuditInput, 'permission' | 'outcome'>, resource: Resource = { scope: e.scope }) {

@@ -3,7 +3,9 @@ import { sanitizePrefs } from '../../src/domain/prefs';
 import { nickKey, normalizeInput, validateNick } from '../../src/domain/text';
 import type { Id, Interest, PresenceState, TitleId, UserPreferences } from '../../src/domain/types';
 import { canSomewhere } from '../../src/domain/permissions';
-import { toRoom } from './chat';
+import { hiddenRooms } from './access';
+import * as areas from './areas';
+import { listRooms } from './rooms';
 import { openCaseCount } from './council';
 import { base32, burnPassword, codeHash, hashPassword, matchTotp, newToken, readableCode, sha256, verifyPassword } from './crypto';
 import type { Ctx } from './ctx';
@@ -324,24 +326,26 @@ export async function bootstrap(c: Ctx, me: Me) {
     serverTime: Date.now(),
   };
   if (locked) return { ...base, locked: true as const };
-  const [rooms, favorites, saved, blocks, mutes, conversations, openCases, events, notices] = await Promise.all([
-    c.db.rows('select r.*, m.user_id is not null as joined from rooms r left join room_members m on m.room_id = r.id and m.user_id = $1 order by r.position, r.name', [me.id]),
+  const [rooms, favorites, saved, blocks, mutes, conversations, openCases, events, notices, areaList] = await Promise.all([
+    listRooms(c, me),
     c.db.rows('select room_id from room_favorites where user_id = $1', [me.id]),
-    listSaved(c, me.id),
+    listSaved(c, me),
     c.db.rows('select target_id from blocks where user_id = $1', [me.id]),
     c.db.rows('select target_id from mutes where user_id = $1', [me.id]),
     listConversations(c.db, me.id),
     openCaseCount(c, me),
     upcoming(c, me),
     unseen(c, me),
+    areas.list(c, me),
   ]);
   const blocked = blocks.map((r) => r.target_id as Id);
   const muted = mutes.map((r) => r.target_id as Id);
-  const hosts = rooms.map((r) => r.host_id as Id | null).filter((x): x is Id => !!x);
+  const hosts = rooms.map((r) => r.hostId).filter((x): x is Id => !!x);
   return {
     ...base,
     locked: false as const,
-    rooms: rooms.map(toRoom),
+    rooms,
+    areas: areaList,
     bannedRooms: [...me.bannedRooms],
     favorites: favorites.map((r) => r.room_id as Id),
     saved,
@@ -361,9 +365,13 @@ export const features = (c: Ctx) => ({
   env: c.cfg.APP_ENV,
   registration: c.cfg.REGISTRATION,
   mail: c.mail.enabled,
-  privateImages: c.cfg.FEATURE_PRIVATE_IMAGES,
-  signal: c.cfg.FEATURE_SIGNAL,
-  games: c.cfg.FEATURE_GAMES,
+  privateImages: c.modules.on('private-images'),
+  signal: c.modules.on('signal'),
+  games: c.modules.on('games'),
+  communities: c.modules.on('communities'),
+  /** True only when there is a service that can really check something. */
+  trust: c.modules.on('trust') && c.proofs.accepted().length > 0,
+  safeZone: c.modules.on('safe-zone') && c.areasOpen,
   pushKey: c.cfg.VAPID_PUBLIC_KEY || null,
   imprint: c.cfg.IMPRINT_URL || null,
   privacy: c.cfg.PRIVACY_URL || null,
@@ -377,14 +385,14 @@ async function ownProfile(c: Ctx, id: Id) {
   return { ...c.people.publicView(p), presence: p.presence, interests: p.interests, titles: titles as TitleId[] };
 }
 
-const listSaved = async (c: Ctx, id: Id) =>
+const listSaved = async (c: Ctx, me: Me) =>
   (
     await c.db.rows(
-      `select s.message_id, s.saved_at, m.channel_id, m.text, p.nick from saved_messages s join messages m on m.id = s.message_id left join profiles p on p.user_id = m.author_id
-        where s.user_id = $1 and m.deleted is null
+      `select s.message_id, s.saved_at, m.channel_id, m.text, coalesce(al.name, p.nick) as nick from saved_messages s join messages m on m.id = s.message_id left join profiles p on p.user_id = m.author_id left join area_aliases al on al.id = m.alias_id
+        where s.user_id = $1 and m.deleted is null and m.channel_id <> all($2)
           and (m.channel_id not like 'dm:%' or exists (select 1 from conversations v where v.channel_id = m.channel_id and $1 in (v.user_a, v.user_b)))
         order by s.saved_at desc limit 200`,
-      [id],
+      [me.id, await hiddenRooms(c.db, me)],
     )
   ).map((r) => ({ messageId: r.message_id as Id, channelId: r.channel_id as Id, authorNick: (r.nick ?? 'Unbekannt') as string, text: r.text as string, savedAt: r.saved_at as number }));
 

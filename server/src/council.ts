@@ -1,18 +1,20 @@
-import { canAssignRole, mayDecideCase, seniority, type Permission } from '../../src/domain/permissions';
+import { canAssignRole, canSomewhere, mayDecideCase, seniority, type Permission } from '../../src/domain/permissions';
 import { nextCase, type CaseEvent } from '../../src/domain/stateMachines';
 import { excerpt } from '../../src/domain/text';
-import type { AuditEvent, CasePriority, Id, ModerationActionKind, ModerationCase, ReportCategory, Role } from '../../src/domain/types';
+import type { AuditEvent, CasePriority, Id, ModerationActionKind, ModerationCase, ReportCategory, Role, Scope } from '../../src/domain/types';
+import { hiddenRooms, isSealed, needsClearance, roomScope, SEALED_SQL } from './access';
 import { audit, refuse, requirePermission } from './audit';
-import { blank, publishIds, toRoom } from './chat';
+import { blank, publishIds } from './chat';
 import { codeHash, readableCode } from './crypto';
 import type { Ctx } from './ctx';
 import { mailToken } from './account';
 import { isUniqueViolation, type Q, type Row } from './db';
 import { conflict, forbidden, invalid, notFound } from './errors';
 import { note, noteMeasure, ring } from './notices';
-import { contribution } from './reputation';
 import { loadGrants, may, type Me } from './session';
+import { roomChanged } from './rooms';
 import { throttle } from './throttle';
+import { admit, endAreaMembership, grantRoom } from './trust';
 
 /* ---------------------------------------------------------------- reports */
 
@@ -39,26 +41,33 @@ export const ACTION_LABEL: Record<ModerationActionKind, string> = {
 };
 
 export async function report(c: Ctx, me: Me, input: { category: ReportCategory; subjectId: Id; messageId?: Id; note?: string }): Promise<{ number: number }> {
-  if (input.subjectId === me.id) throw invalid('Dich selbst kannst du nicht melden.');
-  const subject = await c.people.get(input.subjectId);
-  if (!subject || subject.deleted) throw notFound('Dieses Profil gibt es nicht.');
+  const alias = input.subjectId.startsWith('a:');
+  if (alias && !input.messageId) throw invalid('Ein Pseudonym lässt sich nur mit einer Nachricht melden.');
+  if (!alias) {
+    if (input.subjectId === me.id) throw invalid('Dich selbst kannst du nicht melden.');
+    const subject = await c.people.get(input.subjectId);
+    if (!subject || subject.deleted) throw notFound('Dieses Profil gibt es nicht.');
+  }
   await throttle(c.db, `report:${me.id}`, 20, 86_400, 'Du hast heute schon viele Meldungen gesendet. Bei Gefahr wende dich bitte an 110 oder 112.');
   let msg: Row | undefined;
   if (input.messageId) {
     // Only what the reporter can see themselves, and only the one message.
     msg = await c.db.one(
-      `select m.* from messages m where m.id = $1 and m.author_id = $2
+      `select m.* from messages m where m.id = $1 and case when $5 then m.alias_id::text = $2 else m.author_id::text = $2 and m.alias_id is null end and m.channel_id <> all($4)
          and (m.channel_id not like 'dm:%' or exists (select 1 from conversations v where v.channel_id = m.channel_id and $3 in (v.user_a, v.user_b)))`,
-      [input.messageId, input.subjectId, me.id],
+      [input.messageId, alias ? input.subjectId.slice(2) : input.subjectId, me.id, await hiddenRooms(c.db, me), alias],
     );
     if (!msg) throw notFound('Diese Nachricht gibt es nicht.');
+    if (msg.author_id === me.id) throw invalid('Dich selbst kannst du nicht melden.');
+    if (!msg.author_id) throw notFound('Dieses Profil gibt es nicht.');
   }
+  const subjectId: Id = msg?.author_id ?? input.subjectId;
   const priority = PRIORITY[input.category];
   try {
     const row = await c.db.tx(async (q) => {
       const r = (await q.one(
         `insert into cases (category, priority, status, reporter_id, subject_id, message_id, channel_id, excerpt, note) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id, number`,
-        [input.category, priority, priority === 'critical' ? 'escalated' : 'open', me.id, input.subjectId, msg?.id ?? null, msg?.channel_id ?? null, msg ? excerpt(msg.text, 2000) || null : null, input.note?.trim().slice(0, 500) || null],
+        [input.category, priority, priority === 'critical' ? 'escalated' : 'open', me.id, subjectId, msg?.id ?? null, msg?.channel_id ?? null, msg ? excerpt(msg.text, 2000) || null : null, input.note?.trim().slice(0, 500) || null],
       ))!;
       await q.run(`insert into case_events (case_id, actor_id, text) values ($1, $2, 'Meldung eingegangen')`, [r.id, me.id]);
       return r;
@@ -74,7 +83,30 @@ export async function report(c: Ctx, me: Me, input: { category: ReportCategory; 
 
 /* ------------------------------------------------------------------ cases */
 
-const caseScope = (id?: Id) => ({ kind: 'case' as const, id });
+const caseScope = (id?: Id): Scope => ({ kind: 'case', id });
+
+/**
+ * Cases from a protected room belong to the people assigned to it. Everybody else on the team
+ * learns only how many are waiting there. `rm` is the room of the case.
+ */
+const CASES = `select k.*, to_jsonb(rm) as room, ${SEALED_SQL} as sealed from cases k left join rooms rm on rm.id = k.channel_id`;
+function caseFilter(me: Me): { sql: string; args: [boolean, Id[], Id[]] } {
+  const of = (kind: 'room' | 'area') => me.actor.grants.filter((g) => g.scope.kind === kind && g.scope.id && may(me, 'report.read', { scope: { ...g.scope, sealed: true } })).map((g) => g.scope.id!);
+  return { sql: `(($1 and ${SEALED_SQL} is not true) or rm.id = any($2) or rm.area_id = any($3))`, args: [may(me, 'report.read', { scope: caseScope() }), of('room'), of('area')] };
+}
+/** The scope that decides about one case. */
+const scopeOf = (me: Me, r: Row): Scope => {
+  if (!r.room) return caseScope(r.id);
+  const room = roomScope(r.room);
+  return room.sealed || (!may(me, 'report.read', { scope: caseScope(r.id) }) && may(me, 'report.read', { scope: room })) ? room : caseScope(r.id);
+};
+async function loadCase(c: Ctx, me: Me, id: Id, permission: Permission, entry: Omit<Parameters<typeof requirePermission>[3], 'scope'>): Promise<Row & { scope: Scope }> {
+  const r = await c.db.one(`${CASES} where k.id = $1`, [id]);
+  const scope = r ? scopeOf(me, r) : caseScope(id);
+  await requirePermission(c.db, me, permission, { ...entry, scope });
+  if (!r || r.subject_id === me.id) throw notFound('Diesen Fall gibt es nicht.');
+  return { ...r, scope };
+}
 
 async function toCases(q: Q, rows: Row[], me: Me): Promise<(ModerationCase & { number: number })[]> {
   const events = await q.rows('select * from case_events where case_id = any($1) order by id', [rows.map((r) => r.id)]);
@@ -95,24 +127,31 @@ async function toCases(q: Q, rows: Row[], me: Me): Promise<(ModerationCase & { n
     reason: r.reason ?? undefined,
     createdAt: r.created_at,
     conflict: r.reporter_id === me.id || undefined,
+    sealed: r.sealed || undefined,
     timeline: events.filter((e) => e.case_id === r.id).map((e) => ({ at: e.at, actorId: e.actor_id ?? 'system', text: e.text })),
   }));
 }
 
 export async function listCases(c: Ctx, me: Me, all: boolean) {
-  await requirePermission(c.db, me, 'report.read', { scope: caseScope(), action: 'case.list', objectType: 'case', objectId: '*' });
+  if (!canSomewhere(me.actor, 'report.read')) await requirePermission(c.db, me, 'report.read', { scope: caseScope(), action: 'case.list', objectType: 'case', objectId: '*' });
+  const f = caseFilter(me);
   // Team members never see cases about themselves, not even that they exist.
   const rows = await c.db.rows(
-    `select * from cases where subject_id <> $1 and ($2 or status <> 'resolved')
-      order by status = 'resolved', array_position(array['critical', 'high', 'normal', 'low'], priority), created_at limit 200`,
-    [me.id, all],
+    `${CASES} where ${f.sql} and k.subject_id <> $4 and ($5 or k.status <> 'resolved')
+      order by k.status = 'resolved', array_position(array['critical', 'high', 'normal', 'low'], k.priority), k.created_at limit 200`,
+    [...f.args, me.id, all],
   );
+  // For the senior team: that something is waiting elsewhere, without any detail.
+  const elsewhere = may(me, 'report.handle.escalated', { scope: caseScope() }) ? (await c.db.one(`select count(*) as n from cases k join rooms rm on rm.id = k.channel_id where k.status <> 'resolved' and ${SEALED_SQL} and not ${f.sql} and k.subject_id <> $4`, [...f.args, me.id]))!.n : 0;
   const cases = await toCases(c.db, rows, me);
-  return { cases, people: await c.people.views(cases.flatMap((x) => [x.subjectId, x.reporterId, ...(x.assigneeId ? [x.assigneeId] : []), ...x.timeline.map((t) => t.actorId)]).filter((x) => x !== 'system')) };
+  return { cases, elsewhere: elsewhere as number, people: await c.people.views(cases.flatMap((x) => [x.subjectId, x.reporterId, ...(x.assigneeId ? [x.assigneeId] : []), ...x.timeline.map((t) => t.actorId)]).filter((x) => x !== 'system')) };
 }
 
-export const openCaseCount = async (c: Ctx, me: Me): Promise<number | undefined> =>
-  may(me, 'report.read', { scope: caseScope() }) ? (await c.db.one(`select count(*) as n from cases where status <> 'resolved' and subject_id <> $1`, [me.id]))!.n : undefined;
+export async function openCaseCount(c: Ctx, me: Me): Promise<number | undefined> {
+  if (!canSomewhere(me.actor, 'report.read')) return undefined;
+  const f = caseFilter(me);
+  return (await c.db.one(`select count(*) as n from cases k left join rooms rm on rm.id = k.channel_id where k.status <> 'resolved' and ${f.sql} and k.subject_id <> $4`, [...f.args, me.id]))!.n;
+}
 
 async function lockCase(q: Q, me: Me, id: Id): Promise<Row> {
   const r = await q.one('select * from cases where id = $1 for update', [id]);
@@ -124,12 +163,11 @@ const caseLike = (r: Row) => ({ reporterId: r.reporter_id, subjectId: r.subject_
 
 export async function transition(c: Ctx, me: Me, id: Id, event: Exclude<CaseEvent, 'resolve'>) {
   const permission: Permission = event === 'assign' ? 'report.assign' : event === 'escalate' ? 'report.escalate' : 'report.resolve';
-  const entry = { permission, scope: caseScope(id), action: `case.${event}`, objectType: 'case', objectId: id, caseId: id };
-  await requirePermission(c.db, me, permission, entry);
-  const current = await c.db.one('select * from cases where id = $1', [id]);
-  if (!current || current.subject_id === me.id) throw notFound('Diesen Fall gibt es nicht.');
+  const base = { action: `case.${event}`, objectType: 'case', objectId: id, caseId: id };
+  const current = await loadCase(c, me, id, permission, base);
+  const entry = { ...base, permission, scope: current.scope };
   // Handing a case upwards is always possible; taking it is not.
-  const d = event === 'escalate' ? { allowed: current.reporter_id !== me.id, reason: 'Du bist an diesem Fall beteiligt' } : mayDecideCase(me.actor, caseLike(current), await loadGrants(c.db, current.subject_id));
+  const d = event === 'escalate' ? { allowed: current.reporter_id !== me.id, reason: 'Du bist an diesem Fall beteiligt' } : mayDecideCase(me.actor, caseLike(current), await loadGrants(c.db, current.subject_id), current.scope);
   if (!d.allowed) await refuse(c.db, me, entry, d.reason);
   const text = { assign: 'Fall übernommen', 'start-review': 'Prüfung begonnen', escalate: 'An Senior-Moderation eskaliert', reopen: 'Fall wieder geöffnet' }[event];
   await c.db.tx(async (q) => {
@@ -162,12 +200,14 @@ export interface ResolveInput {
 
 export async function resolve(c: Ctx, me: Me, id: Id, input: ResolveInput) {
   const permission = ACTION_PERMISSION[input.action];
-  const entry = { permission, scope: caseScope(id), action: `case.resolve.${input.action}`, objectType: 'case', objectId: id, caseId: id, reason: input.reason };
-  await requirePermission(c.db, me, 'report.resolve', { ...entry });
-  await requirePermission(c.db, me, permission, entry);
-  const current = await c.db.one('select * from cases where id = $1', [id]);
-  if (!current || current.subject_id === me.id) throw notFound('Diesen Fall gibt es nicht.');
-  const d = mayDecideCase(me.actor, caseLike(current), await loadGrants(c.db, current.subject_id));
+  const base = { action: `case.resolve.${input.action}`, objectType: 'case', objectId: id, caseId: id, reason: input.reason };
+  const current = await loadCase(c, me, id, 'report.resolve', base);
+  // Whoever looks after single rooms decides about those rooms. What concerns the whole account needs a role for the whole platform.
+  const wide = input.action === 'timeout' || input.action === 'restrict' || input.action === 'suspend';
+  const entry = { ...base, permission, scope: current.scope };
+  await requirePermission(c.db, me, permission, entry, { scope: wide ? caseScope(id) : current.scope });
+  const sealed = isSealed(current.room ?? { requires: [] }) ? (current.channel_id as Id) : null;
+  const d = mayDecideCase(me.actor, caseLike(current), await loadGrants(c.db, current.subject_id), current.scope);
   if (!d.allowed) await refuse(c.db, me, entry, d.reason);
   if (input.action === 'room-ban' && (!current.channel_id || current.channel_id.startsWith('dm:') || current.channel_id === 'global')) throw invalid('Eine Raumsperre braucht eine Meldung aus einem Raum.');
   if (input.action === 'remove-message' && !current.message_id) throw invalid('Zu dieser Meldung gehört keine Nachricht.');
@@ -186,8 +226,8 @@ export async function resolve(c: Ctx, me: Me, id: Id, input: ResolveInput) {
       const kind = input.action === 'remove-message' ? 'removal' : input.action;
       const hours = input.action === 'timeout' ? (input.hours ?? 24) : input.action === 'room-ban' ? input.hours : undefined;
       await q.run(
-        `insert into sanctions (user_id, kind, room_id, case_id, reason, created_by, expires_at) values ($1, $2, $3, $4, $5, $6, now() + make_interval(hours => $7))`,
-        [r.subject_id, kind, input.action === 'room-ban' ? r.channel_id : null, id, input.reason, me.id, hours ?? null],
+        `insert into sanctions (user_id, kind, room_id, case_id, reason, created_by, expires_at, sealed_room) values ($1, $2, $3, $4, $5, $6, now() + make_interval(hours => $7), $8)`,
+        [r.subject_id, kind, input.action === 'room-ban' ? r.channel_id : null, id, input.reason, me.id, hours ?? null, sealed],
       );
       await noteMeasure(q, r.subject_id, kind, input.reason);
     }
@@ -217,9 +257,9 @@ function applySanction(c: Ctx, userId: Id, action: ModerationActionKind, channel
 /* -------------------------------------------------------------- sanctions */
 
 export async function revokeSanction(c: Ctx, me: Me, id: Id, reason: string) {
-  const s = await c.db.one('select * from sanctions where id = $1', [id]);
+  const s = await c.db.one(`select s.*, to_jsonb(rm) as room from sanctions s left join rooms rm on rm.id = s.sealed_room where s.id = $1`, [id]);
   const permission: Permission = s?.kind === 'suspend' ? 'user.suspend' : 'user.timeout';
-  const entry = { permission, scope: caseScope(s?.case_id ?? undefined), action: 'sanction.revoke', objectType: 'sanction', objectId: id, reason };
+  const entry = { permission, scope: s?.room ? roomScope(s.room) : caseScope(s?.case_id ?? undefined), action: 'sanction.revoke', objectType: 'sanction', objectId: id, reason };
   await requirePermission(c.db, me, permission, entry);
   if (!s || s.revoked_at) throw notFound('Diese Maßnahme besteht nicht mehr.');
   if (s.user_id === me.id) await refuse(c.db, me, entry, 'Eigene Maßnahmen hebt eine andere Person auf');
@@ -244,13 +284,16 @@ export async function appeal(c: Ctx, me: Me, sanctionId: Id, text: string) {
   c.hub.toAll({ t: 'case' }, (x) => x.team);
 }
 
+/** Objections against decisions from protected rooms go to their senior moderators or to those who decide about complaints. */
+const mayReview = (me: Me, room: Row | null) => (room ? may(me, 'report.handle.escalated', { scope: roomScope(room) }) || may(me, 'trust.appeal') : may(me, 'report.handle.escalated', { scope: caseScope() }));
+
 export async function listAppeals(c: Ctx, me: Me) {
-  await requirePermission(c.db, me, 'report.handle.escalated', { scope: caseScope(), action: 'appeal.list', objectType: 'appeal', objectId: '*' });
-  const rows = await c.db.rows(
-    `select a.id, a.text, a.created_at, s.id as sanction_id, s.kind, s.reason, s.user_id, s.created_by, s.created_at as sanctioned_at from appeals a join sanctions s on s.id = a.sanction_id
+  if (!canSomewhere(me.actor, 'report.handle.escalated')) await requirePermission(c.db, me, 'report.handle.escalated', { scope: caseScope(), action: 'appeal.list', objectType: 'appeal', objectId: '*' });
+  const rows = (await c.db.rows(
+    `select to_jsonb(rm) as room, a.id, a.text, a.created_at, s.id as sanction_id, s.kind, s.reason, s.user_id, s.created_by, s.created_at as sanctioned_at from appeals a join sanctions s on s.id = a.sanction_id left join rooms rm on rm.id = s.sealed_room
       where a.status = 'open' and s.user_id <> $1 order by a.created_at limit 100`,
     [me.id],
-  );
+  )).filter((r) => mayReview(me, r.room));
   return {
     appeals: rows.map((r) => ({ id: r.id, text: r.text, createdAt: r.created_at, kind: r.kind, reason: r.reason, userId: r.user_id, decidedBy: r.created_by, sanctionedAt: r.sanctioned_at, own: r.created_by === me.id })),
     people: await c.people.views(rows.flatMap((r) => [r.user_id, r.created_by]).filter(Boolean)),
@@ -258,9 +301,9 @@ export async function listAppeals(c: Ctx, me: Me) {
 }
 
 export async function decideAppeal(c: Ctx, me: Me, id: Id, overturn: boolean, answer: string) {
-  const a = await c.db.one('select a.*, s.user_id, s.created_by from appeals a join sanctions s on s.id = a.sanction_id where a.id = $1', [id]);
-  const entry = { permission: 'report.handle.escalated' as const, scope: caseScope(), action: overturn ? 'appeal.overturn' : 'appeal.uphold', objectType: 'appeal', objectId: id, reason: answer };
-  await requirePermission(c.db, me, 'report.handle.escalated', entry);
+  const a = await c.db.one('select a.*, s.user_id, s.created_by, to_jsonb(rm) as room from appeals a join sanctions s on s.id = a.sanction_id left join rooms rm on rm.id = s.sealed_room where a.id = $1', [id]);
+  const entry = { permission: 'report.handle.escalated' as const, scope: a?.room ? roomScope(a.room) : caseScope(), action: overturn ? 'appeal.overturn' : 'appeal.uphold', objectType: 'appeal', objectId: id, reason: answer };
+  if (!a || !mayReview(me, a.room)) await requirePermission(c.db, me, 'report.handle.escalated', entry);
   if (!a || a.user_id === me.id) throw notFound('Diesen Widerspruch gibt es nicht.');
   // Four eyes: nobody reviews their own decision.
   if (a.created_by === me.id) await refuse(c.db, me, entry, 'Über einen Widerspruch entscheidet eine andere Person');
@@ -286,6 +329,9 @@ const FILTER: Record<AccountFilter, string> = {
 };
 const ACCOUNT_PAGE = 50;
 
+/** Why somebody was dealt with in a protected room stays with those who may read there. */
+const reasonFor = (me: Me, s: Row): string => (s.room && !may(me, 'report.read', { scope: roomScope(s.room) }) ? 'Entscheidung aus einem geschützten Raum' : s.reason);
+
 export async function findAccounts(c: Ctx, me: Me, query: string, filter: AccountFilter = 'all', offset = 0) {
   const entry = { action: 'user.search', objectType: 'account', objectId: '*' };
   await requirePermission(c.db, me, 'user.warn', entry);
@@ -300,7 +346,7 @@ export async function findAccounts(c: Ctx, me: Me, query: string, filter: Accoun
   rows.length = Math.min(rows.length, ACCOUNT_PAGE);
   const ids = rows.map((r) => r.id);
   const grants = await c.db.rows('select * from role_grants where user_id = any($1) and revoked_at is null', [ids]);
-  const sanctions = await c.db.rows('select * from sanctions where user_id = any($1) and revoked_at is null and (expires_at is null or expires_at > now()) order by created_at desc', [ids]);
+  const sanctions = await c.db.rows('select s.*, to_jsonb(rm) as room from sanctions s left join rooms rm on rm.id = s.sealed_room where user_id = any($1) and revoked_at is null and (expires_at is null or expires_at > now()) order by created_at desc', [ids]);
   return {
     // No e-mail address and no private data: not needed for these tasks.
     accounts: rows.map((r) => ({
@@ -310,7 +356,7 @@ export async function findAccounts(c: Ctx, me: Me, query: string, filter: Accoun
       roleChecked: full ? !!r.role_checked_at : undefined,
       mfa: full ? (r.mfa as boolean) : undefined,
       grants: grants.filter((g) => g.user_id === r.id).map((g) => ({ id: g.id as Id, role: g.role as Role, scopeKind: g.scope_kind as string, scopeId: (g.scope_id ?? undefined) as Id | undefined })),
-      sanctions: sanctions.filter((s) => s.user_id === r.id).map((s) => ({ id: s.id as Id, kind: s.kind as string, reason: s.reason as string, createdAt: s.created_at as number, expiresAt: (s.expires_at ?? undefined) as number | undefined })),
+      sanctions: sanctions.filter((s) => s.user_id === r.id).map((s) => ({ id: s.id as Id, kind: s.kind as string, reason: reasonFor(me, s), createdAt: s.created_at as number, expiresAt: (s.expires_at ?? undefined) as number | undefined })),
     })),
     people: await c.people.views(ids),
     more,
@@ -322,13 +368,13 @@ export async function accountHistory(c: Ctx, me: Me, userId: Id) {
   await requirePermission(c.db, me, 'user.warn', { action: 'user.history', objectType: 'account', objectId: userId });
   if (userId === me.id) throw forbidden('Über dich selbst entscheidet eine andere Person.');
   const [sanctions, cases, profile] = await Promise.all([
-    c.db.rows('select s.*, a.status as appeal from sanctions s left join appeals a on a.sanction_id = s.id where s.user_id = $1 order by s.created_at desc limit 50', [userId]),
-    c.db.rows('select number, category, status, action, created_at from cases where subject_id = $1 and reporter_id <> $2 order by created_at desc limit 50', [userId, me.id]),
+    c.db.rows('select s.*, a.status as appeal, to_jsonb(rm) as room from sanctions s left join appeals a on a.sanction_id = s.id left join rooms rm on rm.id = s.sealed_room where s.user_id = $1 order by s.created_at desc limit 50', [userId]),
+    c.db.rows('select k.number, k.category, k.status, k.action, k.created_at from cases k left join rooms rm on rm.id = k.channel_id where k.subject_id = $1 and k.reporter_id <> $2 and ' + SEALED_SQL + ' is not true order by k.created_at desc limit 50', [userId, me.id]),
     c.db.one('select titles from profiles where user_id = $1', [userId]),
   ]);
   if (!profile) throw notFound('Dieses Profil gibt es nicht.');
   return {
-    sanctions: sanctions.map((s) => ({ id: s.id as Id, kind: s.kind as string, reason: s.reason as string, by: (s.created_by ?? undefined) as Id | undefined, createdAt: s.created_at as number, expiresAt: (s.expires_at ?? undefined) as number | undefined, revokedAt: (s.revoked_at ?? undefined) as number | undefined, appeal: (s.appeal ?? undefined) as string | undefined })),
+    sanctions: sanctions.map((s) => ({ id: s.id as Id, kind: s.kind as string, reason: reasonFor(me, s), by: (s.created_by ?? undefined) as Id | undefined, createdAt: s.created_at as number, expiresAt: (s.expires_at ?? undefined) as number | undefined, revokedAt: (s.revoked_at ?? undefined) as number | undefined, appeal: (s.appeal ?? undefined) as string | undefined })),
     cases: cases.map((r) => ({ number: r.number as number, category: r.category as ReportCategory, status: r.status as string, action: (r.action ?? undefined) as ModerationActionKind | undefined, createdAt: r.created_at as number })),
     titles: profile.titles as string[],
     people: await c.people.views(sanctions.map((s) => s.created_by).filter(Boolean)),
@@ -410,8 +456,10 @@ async function assertBelow(c: Ctx, me: Me, userId: Id, entry: Parameters<typeof 
   if (seniority(await loadGrants(c.db, userId)) >= seniority(me.actor.grants) && !me.actor.grants.some((g) => g.role === 'owner')) await refuse(c.db, me, entry, 'Nur eine höhere Rolle darf das ändern');
 }
 
-export async function grantRole(c: Ctx, me: Me, userId: Id, role: Role, roomId: Id | undefined, reason: string) {
-  const entry = { permission: 'role.assign' as const, action: 'role.grant', objectType: 'account', objectId: userId, reason, diff: [{ field: 'role', after: roomId ? `${role} (${roomId})` : role }] };
+export async function grantRole(c: Ctx, me: Me, userId: Id, role: Role, at: { roomId?: Id; areaId?: Id }, reason: string) {
+  const { roomId, areaId } = at;
+  const where = roomId ?? areaId;
+  const entry = { permission: 'role.assign' as const, action: 'role.grant', objectType: 'account', objectId: userId, reason, diff: [{ field: 'role', after: where ? `${role} (${where})` : role }] };
   await requirePermission(c.db, me, 'role.assign', entry);
   const target = await c.db.one(`select role_checked_at from users where id = $1 and status = 'active'`, [userId]);
   if (!target) throw notFound('Dieses Profil gibt es nicht.');
@@ -421,13 +469,25 @@ export async function grantRole(c: Ctx, me: Me, userId: Id, role: Role, roomId: 
   if (seniority([{ role }]) >= seniority(me.actor.grants) && !me.actor.grants.some((g) => g.role === 'owner')) await refuse(c.db, me, entry, 'Nur niedrigere Rollen als die eigene');
   await assertBelow(c, me, userId, entry);
   if (role === 'host' && !roomId) throw invalid('Ein Host braucht einen Raum.');
+  if (roomId && areaId) throw invalid('Eine Rolle gilt für einen Raum oder einen Bereich.');
+  if (roomId && !['host', 'moderator', 'senior-moderator'].includes(role)) throw invalid('Diese Rolle gibt es nicht für einzelne Räume.');
+  if (areaId && !['moderator', 'senior-moderator', 'trustreviewer'].includes(role)) throw invalid('Diese Rolle gibt es nicht für geschützte Bereiche.');
+  const room = roomId ? await c.db.one('select * from rooms where id = $1', [roomId]) : undefined;
+  if (roomId && !room) throw notFound('Diesen Raum gibt es nicht.');
+  if (areaId && !(await c.db.one('select 1 from areas where id = $1', [areaId]))) throw notFound('Diesen Bereich gibt es nicht.');
+  if (room?.area_id) throw invalid('In geschützten Bereichen gelten Rollen für den ganzen Bereich.');
   try {
     await c.db.tx(async (q) => {
-      await q.run('insert into role_grants (user_id, role, scope_kind, scope_id, granted_by) values ($1, $2, $3, $4, $5)', [userId, role, roomId ? 'room' : 'global', roomId ?? null, me.id]);
+      await q.run('insert into role_grants (user_id, role, scope_kind, scope_id, granted_by) values ($1, $2, $3, $4, $5)', [userId, role, areaId ? 'area' : roomId ? 'room' : 'global', where ?? null, me.id]);
       if (role === 'host') {
-        const n = await q.run('update rooms set host_id = $2 where id = $1', [roomId, userId]);
-        if (!n) throw notFound('Diesen Raum gibt es nicht.');
+        await q.run('update rooms set host_id = $2 where id = $1', [roomId, userId]);
         await q.run('insert into room_members (room_id, user_id) values ($1, $2) on conflict do nothing', [roomId, userId]);
+      }
+      // Nobody can look after a room they may not enter. Reviewing applications needs no such access.
+      if (room && needsClearance(room.kind)) await grantRoom(q, room.id, userId, me.id, 'assignment', null);
+      if (areaId && role !== 'trustreviewer') {
+        if (await q.one(`select 1 from area_members where area_id = $1 and user_id = $2 and status = 'excluded'`, [areaId, userId])) throw conflict('Diese Person ist aus dem Bereich ausgeschlossen.');
+        await admit(q, areaId, userId, null);
       }
       await note(q, userId, { kind: 'role', text: 'Du hast eine neue Aufgabe im Team. Sie wirkt mit zweitem Faktor oder Passkey.', url: '/council' });
       await audit(q, me, entry);
@@ -437,6 +497,7 @@ export async function grantRole(c: Ctx, me: Me, userId: Id, role: Role, roomId: 
     throw e;
   }
   await rolesChanged(c, userId);
+  if (role === 'host') await roomChanged(c, roomId!);
 }
 
 export async function revokeRole(c: Ctx, me: Me, grantId: Id, reason: string) {
@@ -453,8 +514,13 @@ export async function revokeRole(c: Ctx, me: Me, grantId: Id, reason: string) {
     }
     await q.run('update role_grants set revoked_at = now(), revoked_by = $2 where id = $1', [grantId, me.id]);
     if (g.role === 'host') await q.run('update rooms set host_id = null where id = $1 and host_id = $2', [g.scope_id, g.user_id]);
+    // The access that came with the task goes with it.
+    const left = await q.one('select 1 from role_grants where user_id = $1 and scope_kind = $2 and scope_id = $3 and revoked_at is null limit 1', [g.user_id, g.scope_kind, g.scope_id]);
+    if (!left && g.scope_kind === 'room') await q.run(`update room_access set revoked_at = now(), revoked_by = nullif($3::uuid, user_id) where room_id = $1 and user_id = $2 and via = 'assignment' and revoked_at is null`, [g.scope_id, g.user_id, me.id]);
+    if (!left && g.scope_kind === 'area' && g.role !== 'trustreviewer') await endAreaMembership(q, g.scope_id, g.user_id, false);
     await audit(q, me, entry);
   });
+  c.hub.recheck(g.user_id);
   await rolesChanged(c, g.user_id);
 }
 
@@ -515,124 +581,4 @@ export async function listAudit(c: Ctx, me: Me, o: { before?: number; q?: string
     diff: r.diff ?? undefined,
   }));
   return { items, more: rows.length > 100, people: await c.people.views(rows.map((r) => r.actor_id).filter(Boolean)) };
-}
-
-/* ------------------------------------------------------------------ rooms */
-
-export interface RoomPatch {
-  name?: string;
-  description?: string;
-  rules?: string[];
-  announcement?: string | null;
-  slowModeSeconds?: number;
-  status?: 'active' | 'closed' | 'archived';
-  category?: 'lounge' | 'topic';
-  position?: number;
-  maxLength?: number;
-}
-
-const ROOM_ROW = 'select r.*, true as joined from rooms r where id = $1';
-
-export async function updateRoom(c: Ctx, me: Me, id: Id, p: RoomPatch, reason: string) {
-  const room = await c.db.one(ROOM_ROW, [id]);
-  const scope = { kind: 'room' as const, id };
-  const own = room?.host_id === me.id;
-  const entry = (permission: Permission, action: string) => ({ permission, scope, action, objectType: 'room', objectId: id, reason });
-  const text = p.name !== undefined || p.description !== undefined || p.rules !== undefined || p.announcement !== undefined;
-  const layout = p.category !== undefined || p.position !== undefined || p.maxLength !== undefined;
-  const editPermission: Permission = own && !may(me, 'room.update', { scope }) ? 'room.update.own' : 'room.update';
-  if (text) await requirePermission(c.db, me, editPermission, entry(editPermission, 'room.update'), { scope, ownerId: room?.host_id });
-  // Order, area and length concern all rooms, so they are not a host's decision.
-  if (layout) await requirePermission(c.db, me, 'room.update', entry('room.update', 'room.update'));
-  // A host may calm down their own room.
-  const slowPermission: Permission = own && !may(me, 'room.slowmode', { scope }) ? 'room.update.own' : 'room.slowmode';
-  if (p.slowModeSeconds !== undefined) await requirePermission(c.db, me, slowPermission, entry(slowPermission, 'room.slowmode'), { scope, ownerId: room?.host_id });
-  if (p.status !== undefined) await requirePermission(c.db, me, 'room.close', entry('room.close', 'room.status'));
-  if (!room) throw notFound('Diesen Raum gibt es nicht.');
-  if (id === 'global' && (p.status !== undefined || p.name !== undefined || p.category !== undefined || p.position !== undefined)) throw invalid('Der Global Chat bleibt bestehen.');
-  const diff = (
-    [
-      ['name', room.name, p.name],
-      ['description', room.description, p.description],
-      ['announcement', room.announcement, p.announcement],
-      ['rules', room.rules.length, p.rules && p.rules.length],
-      ['slowModeSeconds', room.slow_mode, p.slowModeSeconds],
-      ['status', room.status, p.status],
-      ['category', room.category, p.category],
-      ['position', room.position, p.position],
-      ['maxLength', room.max_length, p.maxLength],
-    ] as const
-  )
-    .filter(([, b, a]) => a !== undefined && a !== b)
-    .map(([field, b, a]) => ({ field, before: String(b ?? ''), after: String(a ?? '') }));
-  if (!diff.length && !p.rules) return;
-  await c.db.tx(async (q) => {
-    await q.run(
-      `update rooms set name = coalesce($2, name), description = coalesce($3, description), rules = coalesce($4, rules),
-         announcement = case when $5 then $6 else announcement end, slow_mode = coalesce($7, slow_mode), status = coalesce($8, status),
-         category = coalesce($9, category), position = coalesce($10, position), max_length = coalesce($11, max_length) where id = $1`,
-      [id, p.name ?? null, p.description ?? null, p.rules ?? null, p.announcement !== undefined, p.announcement || null, p.slowModeSeconds ?? null, p.status ?? null, p.category ?? null, p.position ?? null, p.maxLength ?? null],
-    );
-    await audit(q, me, { ...entry(layout ? 'room.update' : text ? editPermission : p.status !== undefined ? 'room.close' : slowPermission, p.status !== undefined ? 'room.status' : text || layout ? 'room.update' : 'room.slowmode'), diff });
-  });
-  await roomChanged(c, id);
-}
-
-async function roomChanged(c: Ctx, id: Id) {
-  const { joined: _j, ...room } = toRoom((await c.db.one(ROOM_ROW, [id]))!);
-  c.hub.toAll({ t: 'room', room });
-}
-
-export async function propose(c: Ctx, me: Me, name: string, description: string) {
-  if (!may(me, 'room.propose')) throw forbidden();
-  await throttle(c.db, `propose:${me.id}`, 3, 86_400, 'Heute hast du schon mehrere Räume vorgeschlagen.');
-  await c.db.run('insert into room_proposals (user_id, name, description) values ($1, $2, $3)', [me.id, name, description]);
-}
-
-export async function listProposals(c: Ctx, me: Me) {
-  await requirePermission(c.db, me, 'room.create', { action: 'room.proposals', objectType: 'proposal', objectId: '*' });
-  const rows = await c.db.rows(`select * from room_proposals where status = 'submitted' order by created_at limit 100`);
-  return { proposals: rows.map((r) => ({ id: r.id, name: r.name, description: r.description, userId: r.user_id, at: r.created_at })), people: await c.people.views(rows.map((r) => r.user_id)) };
-}
-
-export async function decideProposal(c: Ctx, me: Me, id: Id, approve: boolean, category: 'lounge' | 'topic', answer: string) {
-  const entry = { permission: 'room.create' as const, action: approve ? 'room.approve' : 'room.reject', objectType: 'proposal', objectId: id, reason: answer };
-  await requirePermission(c.db, me, 'room.create', entry);
-  let proposer: Id | null = null;
-  const roomId = await c.db.tx(async (q) => {
-    const p = await q.one(`select * from room_proposals where id = $1 and status = 'submitted' for update`, [id]);
-    if (!p) throw notFound('Dieser Vorschlag ist schon erledigt.');
-    let created: Id | null = null;
-    if (approve) created = await insertRoom(q, p.name, p.description, category);
-    await q.run('update room_proposals set status = $2, room_id = $3, answer = $4, decided_by = $5, decided_at = now() where id = $1', [id, approve ? 'approved' : 'rejected', created, answer, me.id]);
-    if (approve && p.user_id !== me.id) await contribution(q, p.user_id, `proposal:${id}`, me.id, 'Raumvorschlag umgesetzt');
-    await note(q, p.user_id, { kind: 'proposal', text: `${approve ? `Dein Raum „${p.name}“ ist eröffnet.` : `Dein Vorschlag „${p.name}“ wird nicht umgesetzt.`} ${answer}`, url: created ? `/rooms/${created}` : '/rooms' });
-    proposer = p.user_id;
-    await audit(q, me, entry);
-    return created;
-  });
-  if (proposer) ring(c, proposer);
-  if (roomId) await roomChanged(c, roomId);
-}
-
-async function insertRoom(q: Q, name: string, description: string, category: 'lounge' | 'topic'): Promise<Id> {
-  const base = name.toLowerCase().normalize('NFD').replace(/ß/g, 'ss').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'raum';
-  const { n } = (await q.one('select count(*) as n from rooms'))!;
-  const slug = (await q.one('select 1 from rooms where slug = $1 or id = $2', [base, `r-${base}`])) ? `${base}-${n + 1}` : base;
-  const id = `r-${slug}`;
-  await q.run(`insert into channels (id, kind) values ($1, 'room')`, [id]);
-  await q.run('insert into rooms (id, slug, name, description, category, hue, glyph) values ($1, $2, $3, $4, $5, $6, $7)', [id, slug, name, description, category, (n * 67 + 30) % 360, [...name][0]!.toUpperCase()]);
-  return id;
-}
-
-export async function createRoom(c: Ctx, me: Me, name: string, description: string, category: 'lounge' | 'topic') {
-  const entry = { permission: 'room.create' as const, action: 'room.create', objectType: 'room', objectId: name };
-  await requirePermission(c.db, me, 'room.create', entry);
-  const id = await c.db.tx(async (q) => {
-    const created = await insertRoom(q, name, description, category);
-    await audit(q, me, { ...entry, objectId: created });
-    return created;
-  });
-  await roomChanged(c, id);
-  return id;
 }

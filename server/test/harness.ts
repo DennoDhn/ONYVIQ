@@ -99,6 +99,15 @@ export async function setup(env: Record<string, string> = {}, opts: { push?: Par
       app.ctx.people.invalidate(c.id);
       return c;
     },
+    /** Role for a protected area, as the administration would assign it. */
+    async areaTeam(nick: string, role: Role, area = 'safe-zone') {
+      const c = await t.member(nick);
+      await t.sql('update users set role_checked_at = now() where id = $1', [c.id]);
+      await t.sql(`insert into role_grants (user_id, role, scope_kind, scope_id) values ($1, $2, 'area', $3)`, [c.id, role, area]);
+      if (role !== 'trustreviewer') await t.sql(`insert into area_members (area_id, user_id, status, use_alias, confirmed_at) values ($1, $2, 'active', false, now())`, [area, c.id]);
+      await t.sql('update sessions set mfa = true where user_id = $1', [c.id]);
+      return c;
+    },
     async stop() {
       await app.close();
       await db.drop();

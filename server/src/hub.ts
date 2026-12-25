@@ -6,7 +6,8 @@ export interface Conn {
   ws: WebSocket;
   userId: Id;
   sessionId: Id;
-  subs: Set<Id>;
+  /** Streams this connection receives, each with the time its right to read ends. */
+  subs: Map<Id, number>;
   alive: boolean;
   visible: boolean;
   /** May see team events (open case counter). */
@@ -25,6 +26,8 @@ interface Options {
   maxPerUser: number;
   onPresence: (ids: Id[]) => void;
   counters: { dropped: number };
+  /** Which of these rooms a person may still read, and until when. */
+  mayRead: (userId: Id, rooms: Id[]) => Promise<Map<Id, number>>;
 }
 
 const MAX_BUFFERED = 512 * 1024;
@@ -64,7 +67,7 @@ export class Hub {
   }
 
   add(ws: WebSocket, userId: Id, sessionId: Id, team: boolean): Conn {
-    const conn: Conn = { ws, userId, sessionId, subs: new Set(), alive: true, visible: true, team };
+    const conn: Conn = { ws, userId, sessionId, subs: new Map(), alive: true, visible: true, team };
     const mine = this.byUser.get(userId) ?? new Set();
     if (mine.size >= this.o.maxPerUser) {
       const oldest = mine.values().next().value!;
@@ -80,7 +83,7 @@ export class Hub {
 
   remove(conn: Conn) {
     if (!this.conns.delete(conn)) return;
-    for (const c of conn.subs) this.unsubscribe(conn, c);
+    for (const c of [...conn.subs.keys()]) this.unsubscribe(conn, c);
     const mine = this.byUser.get(conn.userId);
     mine?.delete(conn);
     if (mine && !mine.size) {
@@ -89,8 +92,8 @@ export class Hub {
     }
   }
 
-  subscribe(conn: Conn, channelId: Id) {
-    conn.subs.add(channelId);
+  subscribe(conn: Conn, channelId: Id, until = Infinity) {
+    conn.subs.set(channelId, until);
     let set = this.channels.get(channelId);
     if (!set) this.channels.set(channelId, (set = new Set()));
     set.add(conn);
@@ -111,6 +114,36 @@ export class Hub {
   unsubscribeUser(userId: Id, channelId: Id) {
     for (const c of this.byUser.get(userId) ?? []) this.unsubscribe(c, channelId);
   }
+
+  isIn = (userId: Id, channelId: Id) => [...(this.byUser.get(userId) ?? [])].some((c) => c.visible && c.subs.has(channelId));
+
+  /** Takes a stream away from a connection and says so: the app then drops what it holds. */
+  private end(conn: Conn, channelId: Id) {
+    this.unsubscribe(conn, channelId);
+    this.sendTo(conn, { t: 'closed', c: channelId });
+  }
+
+  /** Rights changed for one person, one room or everybody: asks again for every open stream. */
+  recheck(userId?: Id, channelId?: Id) {
+    const list = userId ? (this.byUser.get(userId) ?? []) : channelId ? (this.channels.get(channelId) ?? []) : this.conns;
+    const wanted = new Map<Id, Conn[]>();
+    for (const c of list) if ([...c.subs.keys()].some((k) => k !== 'global' && (!channelId || k === channelId))) wanted.set(c.userId, [...(wanted.get(c.userId) ?? []), c]);
+    return (this.rechecking = this.rechecking.then(async () => {
+      for (const [user, conns] of wanted) {
+        const rooms = [...new Set(conns.flatMap((c) => [...c.subs.keys()]))].filter((k) => k !== 'global');
+        // Without an answer nobody keeps reading.
+        const ok = await this.o.mayRead(user, rooms).catch(() => new Map<Id, number>());
+        for (const c of conns)
+          for (const k of rooms) {
+            if (!c.subs.has(k)) continue;
+            const until = ok.get(k);
+            if (until) c.subs.set(k, until);
+            else this.end(c, k);
+          }
+      }
+    }));
+  }
+  private rechecking: Promise<void> = Promise.resolve();
 
   /* ------------------------------------------------------------- sending */
 
@@ -137,7 +170,12 @@ export class Hub {
     const set = this.channels.get(channelId);
     if (!set) return;
     const s = JSON.stringify(e);
-    for (const c of [...set]) this.sendTo(c, s);
+    const now = Date.now();
+    for (const c of [...set]) {
+      // An access that has run out ends with the first message after it, without waiting for the hourly tidying.
+      if (c.subs.get(channelId)! <= now) this.end(c, channelId);
+      else this.sendTo(c, s);
+    }
   }
 
   toAll(e: HubEvent, filter: (c: Conn) => boolean = () => true) {

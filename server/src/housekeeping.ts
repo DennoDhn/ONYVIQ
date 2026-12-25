@@ -4,7 +4,9 @@ import type { Ctx } from './ctx';
 import { tidyGames } from './games';
 import { eraseUser } from './privacy';
 import { updateReputation } from './reputation';
+import { tidyRooms } from './rooms';
 import { tidySignal } from './signal';
+import { tidyTrust } from './trust';
 
 /** Deadlines and retention. Runs hourly in the service; every step is safe to repeat. */
 export async function housekeeping(c: Ctx) {
@@ -49,6 +51,8 @@ export async function housekeeping(c: Ctx) {
   await db.run(`delete from error_reports where day < current_date - 30`);
   await db.run(`delete from ops_samples where at < now() - interval '14 days'`);
   await db.run(`delete from community_events where ends_at < now() - interval '30 days'`);
+  report.rooms = await tidyRooms(c);
+  report.access = await tidyTrust(c);
   report.ranks = await updateReputation(c);
   report.games = await tidyGames(c);
   report.signal = await tidySignal(c);

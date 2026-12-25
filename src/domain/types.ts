@@ -58,14 +58,19 @@ export type Role =
   | 'communitymanager'
   | 'moderator'
   | 'senior-moderator'
+  | 'trustreviewer'
   | 'administrator'
   | 'owner';
 
-export type ScopeKind = 'global' | 'room' | 'region' | 'case' | 'location';
+export type ScopeKind = 'global' | 'room' | 'region' | 'case' | 'location' | 'area';
 export interface Scope {
   kind: ScopeKind;
   /** Undefined = whole kind (e.g. every room). */
   id?: Id;
+  /** Protected area a room belongs to. */
+  area?: Id;
+  /** Content of a room with restricted access: platform-wide roles do not reach it. */
+  sealed?: true;
 }
 
 export interface PermissionGrant {
@@ -106,6 +111,8 @@ export interface PublicProfile {
   cosmetics?: Cosmetics;
   /** Fictional demo persona with a synthetic portrait; undefined = monogram. */
   portrait?: PortraitId;
+  /** Pseudonym inside a protected area: no profile behind it, no contact through it. */
+  alias?: true;
   /** True only for fictional demo personas. Real accounts never carry it. */
   demo?: true;
 }
@@ -141,6 +148,23 @@ export interface RoomPolicy {
   textOnly: true;
 }
 
+/**
+ * open: everybody reads, members write. moderated: the same, with named moderators and rules to accept.
+ * invite: listed, readable by invitation. private: not even listed. protected: readable after an individual
+ * decision. verified: readable with the required proofs. event: open for a limited time.
+ */
+export type RoomKind = 'open' | 'moderated' | 'invite' | 'private' | 'protected' | 'verified' | 'event';
+/** What a room can require. Each is established on its own; none implies another. */
+export type Requirement = 'email' | 'adult' | 'identity';
+export type RoomNotify = 'all' | 'mentions' | 'none';
+
+export interface RoomGate {
+  read: boolean;
+  /** Proofs this person lacks. */
+  missing: Requirement[];
+  request?: { status: 'open' | 'rejected'; at: Millis; reason?: string };
+}
+
 export interface Room {
   id: Id;
   slug: string;
@@ -158,8 +182,37 @@ export interface Room {
   moderatorIds: Id[];
   rules: string[];
   announcement?: string;
-  /** Reading is open to all members; writing requires membership (never needed for Global). */
+  /** Writing requires membership (never needed for Global). */
   joined?: boolean;
+  /** Absent = open. */
+  kind?: RoomKind;
+  topicId?: Id;
+  areaId?: Id;
+  requires?: Requirement[];
+  /** Rules have to be accepted before joining. */
+  consent?: boolean;
+  opensAt?: Millis;
+  closesAt?: Millis;
+  /** Only present when this person cannot read here (yet). */
+  gate?: RoomGate;
+  notify?: RoomNotify;
+  /** The pseudonym this person writes under in a protected area. */
+  self?: { id: Id; nick: string; on: boolean };
+  /** False = the settings for the protected area are still open; no writing until then. */
+  settled?: false;
+}
+
+/** A theme world (no parent) or a topic inside it. */
+export interface Topic {
+  id: Id;
+  parentId?: Id;
+  areaId?: Id;
+  name: string;
+  description: string;
+  glyph: string;
+  hue: number;
+  position: number;
+  sensitive?: boolean;
 }
 
 export type ReactionKind = 'like' | 'sympathy' | 'funny' | 'helpful' | 'respect';
@@ -206,6 +259,8 @@ export interface Message {
   delivery?: DeliveryState;
   /** Only in private conversations after the recipient's consent. Never in Global or rooms. */
   image?: MessageImage;
+  /** Own message written under a pseudonym: the name others see. */
+  alias?: string;
   /** Why the server refused it (delivery `failed`). */
   failReason?: string;
   /** Monotonic sequence number within the channel (deterministic order). */
@@ -283,6 +338,8 @@ export interface ModerationCase {
   createdAt: Millis;
   /** The signed-in team member is involved and must not decide (conflict of interest). */
   conflict?: boolean;
+  /** From a protected room: only its own moderators see the content and decide. */
+  sealed?: boolean;
   timeline: { at: Millis; actorId: Id; text: string }[];
 }
 
@@ -383,7 +440,7 @@ export interface GameMatch {
   updatedAt: Millis;
 }
 
-export type NoticeKind = 'mention' | 'reply' | 'report' | 'proposal' | 'appeal' | 'sanction' | 'security' | 'rank' | 'event' | 'game' | 'role';
+export type NoticeKind = 'mention' | 'reply' | 'report' | 'proposal' | 'appeal' | 'sanction' | 'security' | 'rank' | 'event' | 'game' | 'role' | 'room' | 'access';
 /** Something that concerns this person and waits until they look. */
 export interface Notice {
   id: number;

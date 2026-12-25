@@ -5,11 +5,14 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { z } from 'zod';
 import { INTERESTS, REACTIONS, REPORT_CATEGORIES, type Role } from '../../src/domain/types';
-import { ROLE_PERMISSIONS } from '../../src/domain/permissions';
+import { canSomewhere, ROLE_PERMISSIONS } from '../../src/domain/permissions';
+import type { ModuleId } from '../../src/domain/modules';
 import { TITLE_META } from '../../src/domain/reputation';
 import { GAME_IDS } from '../../src/domain/games';
 import { SIGNAL_KINDS } from '../../src/domain/signal';
+import * as access from './access';
 import * as account from './account';
+import * as areas from './areas';
 import { requirePermission } from './audit';
 import * as chat from './chat';
 import type { Config } from './config';
@@ -25,16 +28,20 @@ import { housekeeping } from './housekeeping';
 import { Hub, type Conn } from './hub';
 import { createMailer, type Mailer } from './mail';
 import * as media from './media';
+import * as modules from './modules';
 import * as monitor from './monitor';
 import * as notices from './notices';
 import * as passkeys from './passkeys';
 import { People } from './people';
 import * as privacy from './privacy';
+import { Proofs, type ProofProvider } from './proofs';
 import { assertEndpoint, Pusher } from './push';
-import { assertMayWrite, authenticate, may, readCookie, requestToken, setCookie, cookieName, type Me } from './session';
+import * as rooms from './rooms';
+import { authenticate, may, readCookie, requestToken, setCookie, cookieName, type Me } from './session';
 import * as reputation from './reputation';
 import * as signal from './signal';
 import { Buckets } from './throttle';
+import * as trust from './trust';
 
 export interface App {
   server: FastifyInstance;
@@ -44,6 +51,13 @@ export interface App {
 
 const id = z.uuid();
 const channelId = z.string().min(1).max(60);
+/** An account or a pseudonym in a protected area. */
+const person = z.string().regex(/^(a:)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+const roomKind = z.enum(['open', 'moderated', 'invite', 'private', 'protected', 'verified', 'event']);
+const requires = z.array(z.enum(['email', 'adult', 'identity'])).max(3).transform((x) => [...new Set(x)]);
+const key = z.string().regex(/^[a-z0-9-]{2,44}$/);
+const topicKey = z.string().regex(/^t-[a-z0-9-]{2,42}$/);
+const instant = z.number().int().min(0).max(8.64e12);
 const reason = z.string().trim().min(8, 'Bitte begründe die Entscheidung (mindestens 8 Zeichen).').max(300);
 const roomName = z.string().trim().min(3).max(40);
 const roomText = z.string().trim().min(10).max(280);
@@ -51,7 +65,7 @@ const interests = z.array(z.enum(INTERESTS)).max(INTERESTS.length).transform((x)
 const password = z.string().max(400);
 const none = z.object({}).loose();
 
-export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; push?: ConstructorParameters<typeof Pusher>[4]; version?: string } = {}): Promise<App> {
+export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; push?: ConstructorParameters<typeof Pusher>[4]; version?: string; proofs?: ProofProvider[] } = {}): Promise<App> {
   const server = fastify({
     logger: opts.log ? false : { level: cfg.LOG_LEVEL },
     logController: new LogController({ disableRequestLogging: true }),
@@ -68,6 +82,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     max: cfg.MAX_CONNECTIONS,
     maxPerUser: cfg.MAX_CONNECTIONS_PER_USER,
     counters,
+    mayRead: (user, rooms) => access.mayRead(ctx, user, rooms),
     onPresence: (ids) =>
       void people
         .views(ids)
@@ -75,7 +90,10 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
         .catch((e: Error) => log.warn({ err: e.message }, 'presence update failed')),
   });
   const people = new People(db, hub.isOnline);
-  const ctx: Ctx = { cfg, db, hub, people, log, counters, challenges: new Map(), keys: new Keys(cfg.APP_SECRET), mail: opts.mailer ?? createMailer(cfg), push: new Pusher(cfg, db, hub, people, opts.push) };
+  const ctx: Ctx = { cfg, db, hub, people, log, counters, modules: new modules.Modules(cfg), proofs: new Proofs(cfg, opts.proofs), areasOpen: false, challenges: new Map(), keys: new Keys(cfg.APP_SECRET), mail: opts.mailer ?? createMailer(cfg), push: new Pusher(cfg, db, hub, people, opts.push) };
+
+  await ctx.modules.load(db);
+  await areas.loadAreas(ctx);
 
   const loop = monitorEventLoopDelay({ resolution: 20 });
   loop.enable();
@@ -170,12 +188,15 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     });
   }
 
+  /** Module whose routes are being registered: each of them then asks whether it is still switched on. */
+  let owner: ModuleId | undefined;
   function route<B extends z.ZodType = typeof none, Q extends z.ZodType = typeof none>(
     method: Method,
     url: string,
     spec: Spec<B, Q> & { evenIfLocked?: boolean },
     fn: (me: Me, c: Call<z.output<B>, z.output<Q>>) => unknown,
   ) {
+    const module = owner;
     server.route({
       method,
       url: `/api${url}`,
@@ -188,6 +209,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
         }
         if (!(method === 'GET' ? reads : writes).take(me.id)) throw new AppError(429, 'rate_limited', 'Zu viele Anfragen. Bitte warte kurz.', { waitMs: 2000 });
         if (me.actor.suspended && !spec.evenIfLocked) throw forbidden(me.row.status === 'deletion_pending' ? 'Dein Konto ist zur Löschung vorgemerkt.' : 'Dein Konto ist gesperrt.', 'locked');
+        if (module && !ctx.modules.on(module)) throw new AppError(503, 'module_off', 'Dieser Bereich ist gerade abgeschaltet.');
         const out = await fn(me, { req, reply, body: (spec.body ?? none).parse(req.body ?? {}) as z.output<B>, query: (spec.query ?? none).parse(req.query ?? {}) as z.output<Q>, p: params(req, spec.params) });
         return out ?? { ok: true };
       },
@@ -313,7 +335,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   );
   route('GET', '/channels/:channel/changes', { ...ch, query: z.object({ since: cursor }) }, (me, { p, query }) => chat.changes(ctx, me, p.channel!, query.since));
   route('GET', '/channels/:channel/search', { ...ch, query: z.object({ q: z.string().trim().min(2).max(60) }) }, (me, { p, query }) => chat.search(ctx, me, p.channel!, query.q));
-  route('POST', '/messages', { body: z.object({ channelId, clientId: z.string().min(8).max(64), text: z.string().max(12_000), replyToId: id.optional(), mediaId: id.optional() }) }, (me, { body }) => chat.send(ctx, me, body));
+  route('POST', '/messages', { body: z.object({ channelId, clientId: z.string().min(8).max(64), text: z.string().max(12_000), replyToId: id.optional(), mediaId: id.optional(), alias: z.boolean().optional() }) }, (me, { body }) => chat.send(ctx, me, body));
   route('PATCH', '/messages/:message', { body: z.object({ text: z.string().max(12_000) }) }, (me, { p, body }) => chat.edit(ctx, me, p.message!, body.text));
   route('DELETE', '/messages/:message', {}, (me, { p }) => chat.remove(ctx, me, p.message!));
   route('POST', '/messages/:message/remove', { body: z.object({ reason }) }, (me, { p, body }) => chat.removeByTeam(ctx, me, p.message!, body.reason));
@@ -331,19 +353,14 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   /* --------------------------------------------------------------- rooms */
 
   const rm = { params: { room: channelId } };
-  route('PUT', '/rooms/:room/member', { ...rm, body: onOff }, async (me, { p, body }) => {
-    const { room } = await chat.openChannel(db, me, p.room!);
-    if (!room || room.category === 'global') throw notFound('Diesen Raum gibt es nicht.');
-    if (!body.on) return void (await db.run('delete from room_members where room_id = $1 and user_id = $2', [room.id, me.id]));
-    if (room.status !== 'active') throw forbidden('Dieser Raum ist geschlossen.', 'room_closed');
-    assertMayWrite(me);
-    await db.run('insert into room_members (room_id, user_id) values ($1, $2) on conflict do nothing', [room.id, me.id]);
-  });
-  route('PUT', '/rooms/:room/favorite', { ...rm, body: onOff }, async (me, { p, body }) => {
-    const { room } = await chat.openChannel(db, me, p.room!);
-    if (!room) throw notFound('Diesen Raum gibt es nicht.');
-    await db.run(body.on ? 'insert into room_favorites (room_id, user_id) values ($1, $2) on conflict do nothing' : 'delete from room_favorites where room_id = $1 and user_id = $2', [room.id, me.id]);
-  });
+  const inRoom = { params: { room: channelId, person } };
+  route('PUT', '/rooms/:room/member', { ...rm, body: z.object({ on: z.boolean(), accept: z.boolean().optional() }) }, (me, { p, body }) => rooms.setMember(ctx, me, p.room!, body.on, body.accept));
+  route('PUT', '/rooms/:room/favorite', { ...rm, body: onOff }, (me, { p, body }) => rooms.setFavorite(ctx, me, p.room!, body.on));
+  route('PUT', '/rooms/:room/notify', { ...rm, body: z.object({ notify: z.enum(['all', 'mentions', 'none']) }) }, (me, { p, body }) => rooms.setNotify(ctx, me, p.room!, body.notify));
+  route('POST', '/rooms/:room/request', { ...rm, body: z.object({ note: z.string().trim().max(500).default('') }) }, (me, { p, body }) => trust.requestRoom(ctx, me, p.room!, body.note));
+  route('GET', '/rooms/:room/members', rm, (me, { p }) => rooms.members(ctx, me, p.room!));
+  route('POST', '/rooms/:room/invite', { ...rm, body: z.object({ userId: id }) }, (me, { p, body }) => rooms.inviteTo(ctx, me, p.room!, body.userId));
+  route('POST', '/rooms/:room/members/:person/remove', { ...inRoom, body: z.object({ reason }) }, (me, { p, body }) => rooms.removeMember(ctx, me, p.room!, p.person!, body.reason));
   route(
     'PATCH',
     '/rooms/:room',
@@ -359,13 +376,60 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
         category: z.enum(['lounge', 'topic']).optional(),
         position: z.number().int().min(1).max(999).optional(),
         maxLength: z.number().int().min(50).max(2000).optional(),
+        kind: roomKind.optional(),
+        topicId: topicKey.optional(),
+        requires: requires.optional(),
+        consent: z.boolean().optional(),
+        opensAt: instant.nullable().optional(),
+        closesAt: instant.nullable().optional(),
+        permanent: z.boolean().optional(),
         reason,
       }),
     },
-    (me, { p, body: { reason: why, ...patch } }) => council.updateRoom(ctx, me, p.room!, patch, why),
+    (me, { p, body: { reason: why, ...patch } }) => rooms.updateRoom(ctx, me, p.room!, patch, why),
   );
-  route('POST', '/rooms', { body: z.object({ name: roomName, description: roomText, category: z.enum(['lounge', 'topic']) }) }, async (me, { body }) => ({ id: await council.createRoom(ctx, me, body.name, body.description, body.category) }));
-  route('POST', '/proposals', { body: z.object({ name: roomName, description: roomText }) }, (me, { body }) => council.propose(ctx, me, body.name, body.description));
+  const newRoom = z.object({ name: roomName, description: roomText, category: z.enum(['lounge', 'topic']).default('topic'), topicId: topicKey.optional(), templateId: key.optional(), kind: roomKind.optional(), opensAt: instant.optional(), closesAt: instant.optional() });
+  route('POST', '/rooms', { body: newRoom }, async (me, { body }) => ({ id: await rooms.createRoom(ctx, me, body) }));
+  route('POST', '/proposals', { body: z.object({ name: roomName, description: roomText, topicId: topicKey.optional(), kind: z.enum(['open', 'moderated', 'invite', 'private', 'protected', 'event']).optional() }) }, (me, { body }) => rooms.propose(ctx, me, body));
+  route('GET', '/communities', {}, (me) => rooms.communities(ctx, me));
+  route('PUT', '/topics/:topic/follow', { params: { topic: topicKey }, body: onOff }, (me, { p, body }) => rooms.follow(ctx, me, p.topic!, body.on));
+
+  /* ----------------------------------------------- proofs and access */
+
+  route('GET', '/trust', {}, (me) => trust.overview(ctx, me));
+  route('POST', '/trust/proofs', { body: z.object({ kind: z.enum(['adult', 'identity']) }) }, (me, { body }) => trust.startProof(ctx, me, body.kind));
+  route('POST', '/trust/proofs/:request', { body: z.object({ token: z.string().min(1).max(4000) }) }, (me, { p, body }) => trust.finishProof(ctx, me, p.request!, body.token));
+  route('POST', '/trust/requests/:request/withdraw', {}, (me, { p }) => trust.withdraw(ctx, me, p.request!));
+  route('POST', '/trust/decisions/:decision/complaint', { body: z.object({ text: z.string().trim().min(10).max(1000) }) }, (me, { p, body }) => trust.complain(ctx, me, p.decision!, body.text));
+  const area = { params: { area: key } };
+  route('GET', '/help', {}, () => areas.help(ctx));
+  route('POST', '/areas/:area/apply', { ...area, body: z.object({ note: z.string().trim().max(500).default('') }) }, (me, { p, body }) => areas.apply(ctx, me, p.area!, body.note));
+  route('PATCH', '/areas/:area', { ...area, body: z.object({ alias: z.string().max(60), useAlias: z.boolean(), noRequests: z.boolean(), confirm: z.literal(true) }).partial() }, (me, { p, body }) => areas.settings(ctx, me, p.area!, body));
+  route('POST', '/areas/:area/leave', area, (me, { p }) => areas.leave(ctx, me, p.area!));
+
+  route('GET', '/council/access', {}, (me) => trust.council(ctx, me));
+  route('POST', '/council/access/requests/:request', { body: z.object({ approve: z.boolean(), reason, days: z.number().int().min(1).max(1095).optional() }) }, (me, { p, body }) => trust.decide(ctx, me, p.request!, body.approve, body.reason, body.days));
+  route('POST', '/council/access/revoke', { body: z.object({ kind: z.enum(['proof', 'room', 'area']), userId: id, target: channelId, reason, exclude: z.boolean().default(false) }) }, (me, { body }) => trust.revoke(ctx, me, body.kind, body.userId, body.target, body.reason, body.exclude));
+  route('POST', '/council/access/complaints/:decision', { body: z.object({ overturn: z.boolean(), answer: reason }) }, (me, { p, body }) => trust.decideComplaint(ctx, me, p.decision!, body.overturn, body.answer));
+
+  route('GET', '/council/structure', {}, (me) => rooms.structure(ctx, me));
+  const topicName = z.string().trim().min(3).max(40);
+  const topic = z.object({ name: topicName, description: z.string().trim().max(280), parentId: topicKey, glyph: z.string().trim().min(1).max(4), hue: z.number().int().min(0).max(360), position: z.number().int().min(1).max(999), status: z.enum(['active', 'hidden']), sensitive: z.boolean(), templateId: key }).partial();
+  route('POST', '/council/topics', { body: topic.extend({ name: topicName }) }, (me, { body }) => rooms.saveTopic(ctx, me, undefined, body));
+  route('PATCH', '/council/topics/:topic', { params: { topic: topicKey }, body: topic }, (me, { p, body }) => rooms.saveTopic(ctx, me, p.topic, body));
+  route('DELETE', '/council/topics/:topic', { params: { topic: topicKey } }, (me, { p }) => rooms.deleteTopic(ctx, me, p.topic!));
+  const template = z.object({ name: topicName, description: z.string().trim().max(280).default(''), kind: roomKind, rules: z.array(z.string().trim().min(3).max(120)).max(8), consent: z.boolean(), requires, slowModeSeconds: z.number().int().min(0).max(3600), maxLength: z.number().int().min(50).max(2000) });
+  route('POST', '/council/templates', { body: template }, (me, { body }) => rooms.saveTemplate(ctx, me, undefined, body));
+  route('PUT', '/council/templates/:template', { params: { template: key }, body: template }, (me, { p, body }) => rooms.saveTemplate(ctx, me, p.template, body));
+  route('DELETE', '/council/templates/:template', { params: { template: key } }, (me, { p }) => rooms.deleteTemplate(ctx, me, p.template!));
+
+  route('GET', '/council/areas', {}, (me) => areas.manage(ctx, me));
+  route('PATCH', '/council/areas/:area', { ...area, body: z.object({ name: z.string().trim().min(3).max(60).optional(), description: z.string().trim().max(400).optional(), admission: z.string().trim().max(1500).optional(), requires: requires.optional(), memberDays: z.number().int().min(1).max(1095).optional(), releaseNote: z.string().trim().max(400).optional(), reason }) }, (me, { p, body: { reason: why, ...patch } }) => areas.configure(ctx, me, p.area!, patch, why));
+  route('POST', '/council/areas/:area/open', { ...area, body: z.object({ open: z.boolean(), reason }) }, (me, { p, body }) => areas.setOpen(ctx, me, p.area!, body.open, body.reason));
+  route('PUT', '/council/help', { body: z.object({ items: z.array(z.object({ name: z.string().trim().min(3).max(80), text: z.string().trim().max(280).default(''), phone: z.string().trim().max(40).default(''), url: z.string().trim().max(300).regex(/^(https:\/\/.*)?$/, 'Bitte eine https-Adresse angeben.').default('') })).max(20) }) }, (me, { body }) => areas.saveHelp(ctx, me, body.items));
+
+  route('GET', '/council/modules', {}, (me) => modules.list(ctx, me));
+  route('PUT', '/council/modules/:module', { params: { module: z.enum(['communities', 'trust', 'safe-zone', 'signal', 'games', 'private-images']) }, body: z.object({ on: z.boolean(), reason }) }, (me, { p, body }) => modules.setModule(ctx, me, p.module as ModuleId, body.on, body.reason));
 
   /* -------------------------------------------------------------- events */
 
@@ -377,7 +441,9 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
 
   /* ------------------------------------------- modules, off by default */
 
+  // Off in the configuration: the addresses do not exist. Switched off while running: a clear answer.
   if (cfg.FEATURE_SIGNAL) {
+    owner = 'signal';
     const when = z.number().int().min(0).max(8.64e12).optional();
     const item = z.object({
       kind: z.enum(SIGNAL_KINDS),
@@ -397,12 +463,14 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     route('PUT', '/signal/regions', { body: z.object({ regions: z.array(z.object({ id: z.string().regex(/^[a-z0-9-]{2,40}$/), name: z.string().trim().min(2).max(60) })).max(60) }) }, (me, { body }) => signal.saveRegions(ctx, me, body.regions));
   }
   if (cfg.FEATURE_GAMES) {
+    owner = 'games';
     route('GET', '/conversations/:conv/game', {}, (me, { p }) => games.current(ctx, me, p.conv!));
     route('POST', '/conversations/:conv/game', { body: z.object({ game: z.enum(GAME_IDS) }) }, (me, { p, body }) => games.invite(ctx, me, p.conv!, body.game));
     route('POST', '/games/:match/respond', { body: z.object({ accept: z.boolean() }) }, (me, { p, body }) => games.respond(ctx, me, p.match!, body.accept));
     route('POST', '/games/:match/move', { body: z.object({ at: z.number().int().min(0).max(100), count: z.number().int().min(0).max(100) }) }, (me, { p, body }) => games.move(ctx, me, p.match!, body.at, body.count));
     route('POST', '/games/:match/leave', {}, (me, { p }) => games.leave(ctx, me, p.match!));
   }
+  owner = undefined;
 
   /* ------------------------------------------------------- conversations */
 
@@ -420,7 +488,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
 
   /* ------------------------------------------------------------- council */
 
-  route('POST', '/reports', { body: z.object({ category: z.enum(REPORT_CATEGORIES.map((r) => r.id)), subjectId: id, messageId: id.optional(), note: z.string().max(500).optional() }) }, (me, { body }) => council.report(ctx, me, body));
+  route('POST', '/reports', { body: z.object({ category: z.enum(REPORT_CATEGORIES.map((r) => r.id)), subjectId: person, messageId: id.optional(), note: z.string().max(500).optional() }) }, (me, { body }) => council.report(ctx, me, body));
   route('GET', '/council/cases', { query: z.object({ all: z.enum(['0', '1']).default('0') }) }, (me, { query }) => council.listCases(ctx, me, query.all === '1'));
   route('POST', '/council/cases/:case/transition', { body: z.object({ event: z.enum(['assign', 'start-review', 'escalate', 'reopen']) }) }, (me, { p, body }) => council.transition(ctx, me, p.case!, body.event));
   route(
@@ -439,7 +507,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   route('POST', '/council/accounts/:user/sanctions', { body: z.object({ action: z.enum(['warn', 'timeout', 'restrict', 'suspend']), reason, hours: z.number().int().min(1).max(24 * 90).optional() }) }, (me, { p, body }) => council.sanctionDirectly(ctx, me, p.user!, body.action, body.reason, body.hours));
   route('POST', '/council/sanctions/:sanction/revoke', { body: z.object({ reason }) }, (me, { p, body }) => council.revokeSanction(ctx, me, p.sanction!, body.reason));
   route('PUT', '/council/accounts/:user/role-check', { body: z.object({ on: z.boolean(), reason }) }, (me, { p, body }) => council.setRoleCheck(ctx, me, p.user!, body.on, body.reason));
-  route('POST', '/council/accounts/:user/roles', { body: z.object({ role: z.enum(Object.keys(ROLE_PERMISSIONS) as Role[]), roomId: channelId.optional(), reason }) }, (me, { p, body }) => council.grantRole(ctx, me, p.user!, body.role, body.roomId, body.reason));
+  route('POST', '/council/accounts/:user/roles', { body: z.object({ role: z.enum(Object.keys(ROLE_PERMISSIONS) as Role[]), roomId: channelId.optional(), areaId: key.optional(), reason }) }, (me, { p, body }) => council.grantRole(ctx, me, p.user!, body.role, body, body.reason));
   route('POST', '/council/roles/:grant/revoke', { body: z.object({ reason }) }, (me, { p, body }) => council.revokeRole(ctx, me, p.grant!, body.reason));
   route('GET', '/council/invites', {}, (me) => council.listInvites(ctx, me));
   route('POST', '/council/invites', { body: z.object({ label: z.string().trim().max(60).default(''), maxUses: z.number().int().min(1).max(100).default(1), days: z.number().int().min(1).max(60).default(14) }) }, async (me, { body }) => {
@@ -448,11 +516,11 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   });
   route('DELETE', '/council/invites/:invite', {}, (me, { p }) => council.revokeInvite(ctx, me, p.invite!));
   route('GET', '/council/audit', { query: z.object({ before: cursor.optional(), q: z.string().trim().max(60).optional(), outcome: z.enum(['success', 'denied', 'error']).optional() }) }, (me, { query }) => council.listAudit(ctx, me, query));
-  route('GET', '/council/proposals', {}, (me) => council.listProposals(ctx, me));
-  route('POST', '/council/proposals/:proposal', { body: z.object({ approve: z.boolean(), category: z.enum(['lounge', 'topic']).default('topic'), answer: reason }) }, (me, { p, body }) => council.decideProposal(ctx, me, p.proposal!, body.approve, body.category, body.answer));
+  route('GET', '/council/proposals', {}, (me) => rooms.listProposals(ctx, me));
+  route('POST', '/council/proposals/:proposal', { body: z.object({ approve: z.boolean(), category: z.enum(['lounge', 'topic']).default('topic'), topicId: topicKey.optional(), templateId: key.optional(), kind: roomKind.optional(), closesAt: instant.optional(), answer: reason }) }, (me, { p, body }) => rooms.decideProposal(ctx, me, p.proposal!, body.approve, body, body.answer));
   route('GET', '/council/status', {}, async (me) => {
     if (!may(me, 'user.suspend')) throw forbidden();
-    return { ...(await metrics()), ...(await monitor.overview(ctx)), registration: cfg.REGISTRATION, modules: { signal: cfg.FEATURE_SIGNAL, games: cfg.FEATURE_GAMES, privateImages: cfg.FEATURE_PRIVATE_IMAGES, mail: ctx.mail.enabled, push: ctx.push.enabled } };
+    return { ...(await metrics()), ...(await monitor.overview(ctx)), registration: cfg.REGISTRATION, figures: await trust.figures(ctx), modules: { signal: ctx.modules.on('signal'), games: ctx.modules.on('games'), privateImages: ctx.modules.on('private-images'), mail: ctx.mail.enabled, push: ctx.push.enabled } };
   });
 
   /* ----------------------------------------------------------- operation */
@@ -525,7 +593,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   });
 
   function connect(ws: WebSocket, me: Me) {
-    const conn = hub.add(ws, me.id, me.sessionId, may(me, 'report.read', { scope: { kind: 'case' } }));
+    const conn = hub.add(ws, me.id, me.sessionId, canSomewhere(me.actor, 'report.read') || canSomewhere(me.actor, 'trust.review') || may(me, 'trust.appeal'));
     ws.on('pong', () => (conn.alive = true));
     ws.on('close', () => hub.remove(conn));
     ws.on('error', () => ws.terminate());
@@ -555,7 +623,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     if (!row) return conn.ws.close(4401, 'session ended');
     const bans = await db.rows(`select kind, room_id from sanctions where user_id = $1 and revoked_at is null and (expires_at is null or expires_at > now())`, [conn.userId]);
     if (bans.some((b) => b.kind === 'suspend')) return conn.ws.close(4403, 'suspended');
-    const as = { id: conn.userId, bannedRooms: new Set(bans.filter((b) => b.kind === 'room-ban').map((b) => b.room_id)) } as unknown as Me;
+    const as = { id: conn.userId, bannedRooms: new Set<string>(bans.filter((b) => b.kind === 'room-ban').map((b) => b.room_id)), view: access.view(ctx) };
     let target: chat.Channel;
     try {
       target = await chat.openChannel(db, as, cmd.c);
@@ -565,13 +633,15 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     }
     if (cmd.t === 'sub') {
       if (target.room && conn.subs.size < 5) {
-        if (conn.ws.readyState === conn.ws.OPEN) hub.subscribe(conn, cmd.c);
+        if (conn.ws.readyState === conn.ws.OPEN) hub.subscribe(conn, cmd.c, target.until);
         hub.sendTo(conn, { t: 'subscribed', c: cmd.c });
       }
       return;
     }
     if (bans.some((b) => b.kind === 'timeout' || b.kind === 'restrict')) return;
     if (target.room) {
+      // Who is about to write shows who is there. Not in a protected area.
+      if (target.room.area_id) return;
       const p = await people.get(conn.userId);
       if (p && people.visiblePresence(p) !== 'offline' && (target.room.category === 'global' || target.room.joined)) hub.setTyping(cmd.c, conn.userId, true);
     } else if (target.conv!.state === 'accepted') {

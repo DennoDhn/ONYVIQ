@@ -1,3 +1,4 @@
+import { refusesContacts } from './areas';
 import { randomUUID } from 'node:crypto';
 import type { Conversation, Id, Message } from '../../src/domain/types';
 import { normalizeInput } from '../../src/domain/text';
@@ -88,7 +89,7 @@ export async function requestContact(c: Ctx, me: Me, peerId: Id, rawNote: string
     throw forbidden('Diese Person hat deine Anfrage abgelehnt. Bitte respektiere das.', 'declined');
   }
   const mine = await c.people.get(me.id);
-  if (peer.prefs.allowRequests === 'nobody' || (peer.prefs.allowRequests === 'shared-interest' && !peer.interests.some((i) => mine!.interests.includes(i)))) {
+  if (peer.prefs.allowRequests === 'nobody' || (await refusesContacts(c, peerId)) || (peer.prefs.allowRequests === 'shared-interest' && !peer.interests.some((i) => mine!.interests.includes(i)))) {
     throw forbidden(`${peer.nick} nimmt zurzeit keine Anfrage von dir an.`, 'requests_closed');
   }
   await throttle(c.db, `request:${me.id}`, isNewcomerRow(me.row) ? 5 : 20, 86_400, 'Für heute hast du genug Anfragen gesendet. Morgen geht es weiter.');
@@ -143,7 +144,7 @@ export interface Flags {
 
 export async function patchFlags(c: Ctx, me: Me, id: Id, f: Flags): Promise<ConversationOut> {
   const cur = await getConversation(c.db, me.id, id);
-  if ((f.imagesAllowed !== undefined || f.askImages) && !c.cfg.FEATURE_PRIVATE_IMAGES) throw forbidden('Private Bilder sind nicht freigeschaltet.', 'feature_off');
+  if ((f.imagesAllowed !== undefined || f.askImages) && !c.modules.on('private-images')) throw forbidden('Private Bilder sind nicht freigeschaltet.', 'feature_off');
   if (f.askImages && cur.state !== 'accepted') throw forbidden('Erst nach angenommener Anfrage möglich.');
   await c.db.run(
     `update conversation_members set favorite = coalesce($3, favorite), archived = coalesce($4, archived), muted = coalesce($5, muted),

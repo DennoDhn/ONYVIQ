@@ -38,8 +38,8 @@ export async function updateReputation(c: Ctx): Promise<number> {
   // Thanks count once per person and day, only from accounts older than a week, and only while they stand.
   await c.db.run(
     `insert into reputation_events (user_id, kind, source, day)
-     select distinct m.author_id, 'helpful-thanks', r.user_id::text, m.created_at::date from messages m join reactions r on r.message_id = m.id join users u on u.id = r.user_id
-      where m.created_at > now() - interval '3 days' and m.channel_id not like 'dm:%' and m.author_id is not null and r.user_id <> m.author_id
+     select distinct m.author_id, 'helpful-thanks', r.user_id::text, m.created_at::date from messages m join reactions r on r.message_id = m.id join users u on u.id = r.user_id left join rooms rm on rm.id = m.channel_id
+      where rm.area_id is null and m.created_at > now() - interval '3 days' and m.channel_id not like 'dm:%' and m.author_id is not null and r.user_id <> m.author_id
         and r.kind in ('helpful', 'respect') and u.status = 'active' and u.created_at < now() - interval '7 days'
      on conflict do nothing`,
   );

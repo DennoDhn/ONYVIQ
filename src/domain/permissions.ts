@@ -28,6 +28,12 @@ export type Permission =
   | 'room.update'
   | 'room.close'
   | 'room.slowmode'
+  | 'room.members.own'
+  | 'room.members'
+  | 'structure.manage'
+  | 'area.manage'
+  | 'trust.review'
+  | 'trust.appeal'
   | 'event.submit'
   | 'event.approve'
   | 'article.draft'
@@ -40,49 +46,14 @@ export type Permission =
   | 'flags.manage'
   | 'council.access';
 
-export const PERMISSION_LABEL: Record<Permission, string> = {
-  'message.send': 'Nachrichten senden',
-  'message.edit.own': 'Eigene Nachrichten bearbeiten',
-  'message.delete.own': 'Eigene Nachrichten löschen',
-  'message.remove': 'Nachrichten entfernen (Moderation)',
-  'report.create': 'Melden',
-  'report.read': 'Meldungen einsehen',
-  'report.assign': 'Meldungen zuweisen',
-  'report.resolve': 'Meldungen abschließen',
-  'report.escalate': 'Meldungen eskalieren',
-  'report.handle.escalated': 'Eskalierte Meldungen entscheiden',
-  'user.warn': 'Verwarnen',
-  'user.timeout': 'Zeitlich stummschalten',
-  'user.suspend': 'Account sperren',
-  'user.manage': 'Konten verwalten',
-  'invite.manage': 'Einladungen verwalten',
-  'room.propose': 'Raum vorschlagen',
-  'room.create': 'Raum erstellen',
-  'room.update.own': 'Eigenen Raum bearbeiten',
-  'room.update': 'Räume bearbeiten',
-  'room.close': 'Räume schließen',
-  'room.slowmode': 'Slow Mode steuern',
-  'event.submit': 'Veranstaltung einreichen',
-  'event.approve': 'Veranstaltung freigeben',
-  'article.draft': 'Artikel entwerfen',
-  'article.review': 'Artikel prüfen',
-  'article.publish': 'Artikel veröffentlichen',
-  'location.update.own': 'Eigene Location pflegen',
-  'support.handle': 'Supporttickets bearbeiten',
-  'role.assign': 'Rollen vergeben',
-  'audit.read': 'Audit einsehen',
-  'flags.manage': 'Feature Flags verwalten',
-  'council.access': 'Council-Arbeitsbereich',
-};
-
 const BASE: Permission[] = ['message.send', 'message.edit.own', 'message.delete.own', 'report.create', 'room.propose'];
-const MOD: Permission[] = ['council.access', 'report.read', 'report.assign', 'report.resolve', 'report.escalate', 'message.remove', 'user.warn', 'user.timeout', 'room.slowmode'];
+const MOD: Permission[] = ['council.access', 'report.read', 'report.assign', 'report.resolve', 'report.escalate', 'message.remove', 'user.warn', 'user.timeout', 'room.slowmode', 'room.members'];
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   member: BASE,
   supporter: [...BASE, 'council.access', 'support.handle'],
   scout: [...BASE, 'council.access'],
-  host: [...BASE, 'council.access', 'room.create', 'room.update.own', 'event.submit'],
+  host: [...BASE, 'council.access', 'room.update.own', 'room.members.own', 'event.submit'],
   eventmanager: [...BASE, 'council.access', 'event.submit'],
   reporter: [...BASE, 'council.access', 'article.draft'],
   journalist: [...BASE, 'council.access', 'article.draft'],
@@ -93,12 +64,14 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   communitymanager: [...BASE, 'council.access', 'room.propose', 'event.submit', 'event.approve'],
   moderator: [...BASE, ...MOD],
   'senior-moderator': [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'audit.read'],
-  administrator: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve'],
-  owner: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve', 'flags.manage'],
+  // Decides who gets in, without any insight into rooms or cases. Complaints go to somebody else.
+  trustreviewer: [...BASE, 'council.access', 'trust.review'],
+  administrator: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve', 'structure.manage', 'area.manage', 'trust.appeal'],
+  owner: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve', 'structure.manage', 'area.manage', 'trust.review', 'trust.appeal', 'flags.manage'],
 };
 
 /** Permissions withheld from a grant on probation. */
-const PROBATION_DENY: Permission[] = ['user.suspend', 'role.assign', 'room.close', 'article.publish', 'flags.manage'];
+const PROBATION_DENY: Permission[] = ['user.suspend', 'role.assign', 'room.close', 'article.publish', 'flags.manage', 'trust.review', 'trust.appeal', 'area.manage'];
 
 /**
  * Roles beyond member. They require a separate role check (identity and suitability of
@@ -132,10 +105,12 @@ export interface Decision {
 }
 
 function scopeCovers(grant: Scope, target: Scope | undefined): boolean {
-  if (grant.kind === 'global') return true;
+  // Protected rooms are closed to platform-wide roles: access there is always assigned on its own.
+  if (grant.kind === 'global') return !target?.sealed;
   if (!target) return false;
+  if (grant.kind === 'area') return !!grant.id && grant.id === (target.kind === 'area' ? target.id : target.area);
   if (grant.kind !== target.kind) return false;
-  return grant.id === undefined || grant.id === target.id;
+  return grant.id === undefined ? !target.sealed : grant.id === target.id;
 }
 
 /**
@@ -187,9 +162,9 @@ export function seniority(grants: readonly Pick<PermissionGrant, 'role'>[]): num
  * Conflict of interest: nobody decides a case they reported or that concerns themselves,
  * and nobody sanctions someone of equal or higher team seniority.
  */
-export function mayDecideCase(actor: Actor, c: { reporterId: Id; subjectId: Id; status: string }, subjectGrants: readonly Pick<PermissionGrant, 'role'>[] = []): Decision {
+export function mayDecideCase(actor: Actor, c: { reporterId: Id; subjectId: Id; status: string }, subjectGrants: readonly Pick<PermissionGrant, 'role'>[] = [], scope: Scope = { kind: 'case' }): Decision {
   if (c.subjectId === actor.id || c.reporterId === actor.id) return { allowed: false, reason: 'Du bist an diesem Fall beteiligt' };
-  if (c.status === 'escalated' && !can(actor, 'report.handle.escalated', { scope: { kind: 'case' } })) return { allowed: false, reason: 'Eskalierte Fälle entscheidet die Senior-Moderation' };
+  if (c.status === 'escalated' && !can(actor, 'report.handle.escalated', { scope })) return { allowed: false, reason: 'Eskalierte Fälle entscheidet die Senior-Moderation' };
   if (seniority(subjectGrants) > 0 && seniority(actor.grants) <= seniority(subjectGrants)) return { allowed: false, reason: 'Teammitglieder prüft nur eine höhere Rolle' };
   return { allowed: true, reason: 'zulässig' };
 }

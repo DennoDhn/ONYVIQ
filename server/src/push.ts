@@ -50,17 +50,11 @@ export class Pusher {
     if (this.enabled) webpush.setVapidDetails(cfg.VAPID_SUBJECT, cfg.VAPID_PUBLIC_KEY, cfg.VAPID_PRIVATE_KEY);
   }
 
-  async onMessage(m: Message, ch: Channel) {
+  async onPrivate(m: Message, ch: Channel) {
     if (!this.enabled || m.kind !== 'user') return;
-    if (ch.conv) {
-      const peer = peerOf(ch.conv, m.authorId);
-      const muted = await this.db.one('select 1 from conversation_members where conversation_id = $1 and user_id = $2 and muted', [ch.conv.id, peer]);
-      if (!muted) await this.notify(peer, 'private', m.authorId, `#/private/${ch.conv.id}`);
-      return;
-    }
-    const targets = new Set([...m.mentions, ...(m.replyTo ? [m.replyTo.authorId] : [])]);
-    targets.delete(m.authorId);
-    for (const t of targets) if (t !== 'system') await this.notify(t, 'mention', m.authorId, ch.id === 'global' ? '#/global' : `#/rooms/${ch.id}`);
+    const peer = peerOf(ch.conv!, m.authorId);
+    const muted = await this.db.one('select 1 from conversation_members where conversation_id = $1 and user_id = $2 and muted', [ch.conv!.id, peer]);
+    if (!muted) await this.notify(peer, 'private', m.authorId, `#/private/${ch.conv!.id}`);
   }
 
   async onRequest(to: Id) {
@@ -74,7 +68,7 @@ export class Pusher {
   }
 
   async notify(userId: Id, kind: Kind, from?: Id, url = TEXT[kind].url) {
-    if (this.hub.isWatching(userId)) return;
+    if (!this.enabled || this.hub.isWatching(userId)) return;
     const p = await this.people.get(userId);
     const pref = PREF[kind];
     if (!p || p.deleted || (pref && !p.prefs[pref])) return;

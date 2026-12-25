@@ -14,12 +14,12 @@ import type { Me } from './session';
 export async function exportData(c: Ctx, me: Me) {
   const q = c.db;
   const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
-  const [profile, sessions, messages, reactions, rooms, favorites, saved, blocks, mutes, reports, sanctions, grants, proposals, passkeys, notices, thanks, reminders, games, signal] = await Promise.all([
+  const [profile, sessions, messages, reactions, rooms, favorites, saved, blocks, mutes, reports, sanctions, grants, proposals, passkeys, notices, thanks, reminders, games, signal, follows, clearances, areas, proofs, requests, decisions] = await Promise.all([
     q.one('select * from profiles where user_id = $1', [me.id]),
     q.rows('select device, created_at, seen_at, expires_at from sessions where user_id = $1', [me.id]),
-    q.rows('select channel_id, text, created_at, edited_at, deleted from messages where author_id = $1 order by created_at', [me.id]),
+    q.rows('select channel_id, text, alias_id is not null as unter_pseudonym, created_at, edited_at, deleted from messages where author_id = $1 order by created_at', [me.id]),
     q.rows('select message_id, kind from reactions where user_id = $1', [me.id]),
-    q.rows('select room_id, joined_at from room_members where user_id = $1', [me.id]),
+    q.rows('select room_id, joined_at, notify, consented_at from room_members where user_id = $1', [me.id]),
     q.rows('select room_id from room_favorites where user_id = $1', [me.id]),
     q.rows('select message_id, saved_at from saved_messages where user_id = $1', [me.id]),
     q.rows('select p.nick, b.created_at from blocks b join profiles p on p.user_id = b.target_id where b.user_id = $1', [me.id]),
@@ -27,13 +27,19 @@ export async function exportData(c: Ctx, me: Me) {
     q.rows('select category, note, created_at, status from cases where reporter_id = $1', [me.id]),
     q.rows('select s.kind, s.reason, s.created_at, s.expires_at, s.revoked_at, a.text as appeal, a.answer from sanctions s left join appeals a on a.sanction_id = s.id where s.user_id = $1', [me.id]),
     q.rows('select role, scope_kind, scope_id, granted_at, revoked_at from role_grants where user_id = $1', [me.id]),
-    q.rows('select name, description, status, answer, created_at from room_proposals where user_id = $1', [me.id]),
+    q.rows('select name, description, topic_id, kind, status, answer, created_at from room_proposals where user_id = $1', [me.id]),
     q.rows('select label, synced, created_at, used_at from passkeys where user_id = $1', [me.id]),
     q.rows('select n.kind, n.text, p.nick as von, n.created_at, n.seen_at from notices n left join profiles p on p.user_id = n.actor_id where n.user_id = $1 order by n.id', [me.id]),
     q.rows(`select kind, day::text as tag, reason from reputation_events where user_id = $1 order by day`, [me.id]),
     q.rows('select e.title, e.starts_at from event_reminders r join community_events e on e.id = r.event_id where r.user_id = $1', [me.id]),
     q.rows('select game, status, winner_id = $1 as gewonnen, created_at from game_matches where $1 in (player_a, player_b)', [me.id]),
     q.rows('select kind, status, title, body, created_at from signal_items where author_id = $1', [me.id]),
+    q.rows('select t.name, f.created_at from topic_follows f join topics t on t.id = f.topic_id where f.user_id = $1 order by t.name', [me.id]),
+    q.rows('select r.name as raum, a.via, a.created_at, a.expires_at, a.revoked_at from room_access a join rooms r on r.id = a.room_id where a.user_id = $1 order by a.created_at', [me.id]),
+    q.rows('select a.name as bereich, m.status, m.since as since_at, m.expires_at, m.use_alias, m.no_requests, al.name as pseudonym from area_members m join areas a on a.id = m.area_id left join area_aliases al on al.area_id = m.area_id and al.user_id = m.user_id where m.user_id = $1', [me.id]),
+    q.rows('select kind, provider, reference, created_at, valid_until as valid_until_at, revoked_at from trust_proofs where user_id = $1 order by created_at', [me.id]),
+    q.rows('select kind, target, note, status, created_at, decided_at from access_requests where user_id = $1 order by created_at', [me.id]),
+    q.rows('select kind, target, outcome, reason, created_at, valid_until as valid_until_at, complaint, complaint_status, complaint_answer from access_decisions where user_id = $1 order by created_at', [me.id]),
   ]);
   const conversations = await listConversations(q, me.id);
   const nicks = await c.people.load(conversations.map((x) => x.peerId));
@@ -61,6 +67,8 @@ export async function exportData(c: Ctx, me: Me) {
     erinnerungen: reminders.map((r) => ({ termin: r.title, beginn: iso(r.starts_at) })),
     spiele: times(games),
     signalBeitraege: times(signal),
+    gemerkteThemen: times(follows),
+    zugaenge: { nachweise: times(proofs), raumfreigaben: times(clearances), geschuetzteBereiche: times(areas), antraege: times(requests), entscheidungen: times(decisions) },
   };
 }
 
@@ -92,7 +100,9 @@ export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'>, userId: Id)
     const touched = (await q.rows('select distinct channel_id from messages where author_id = $1 order by channel_id', [userId])).map((r) => r.channel_id as Id);
     for (const ch of touched) await blankAll(q, ch, userId);
     await q.run('update messages set mentions = array_remove(mentions, $1) where mentions @> array[$1::uuid]', [userId]);
-    for (const t of ['reactions', 'saved_messages', 'room_favorites', 'room_members', 'sessions', 'email_tokens', 'push_subscriptions', 'mutes', 'blocks', 'room_proposals', 'passkeys', 'notices', 'reputation_events', 'event_reminders']) await q.run(`delete from ${t} where user_id = $1`, [userId]);
+    for (const t of ['reactions', 'saved_messages', 'room_favorites', 'room_members', 'sessions', 'email_tokens', 'push_subscriptions', 'mutes', 'blocks', 'room_proposals', 'passkeys', 'notices', 'reputation_events', 'event_reminders', 'topic_follows', 'room_access', 'area_members', 'trust_proofs', 'access_requests', 'access_decisions']) await q.run(`delete from ${t} where user_id = $1`, [userId]);
+    // The empty shell keeps answers to old posts readable without leading back to anybody.
+    await q.run(`update area_aliases set user_id = null, name = 'Weg-' || left(id::text, 8), name_key = 'weg-' || id where user_id = $1`, [userId]);
     await q.run('delete from mutes where target_id = $1', [userId]);
     await q.run('delete from blocks where target_id = $1', [userId]);
     await q.run(`update conversations set state = 'ended', note = case when requested_by = $1 then null else note end where user_a = $1 or user_b = $1`, [userId]);

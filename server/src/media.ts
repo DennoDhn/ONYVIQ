@@ -53,7 +53,7 @@ export function cleanJpeg(b: Buffer): { data: Buffer; width: number; height: num
 }
 
 export function assertEnabled(c: Ctx) {
-  if (!c.cfg.FEATURE_PRIVATE_IMAGES) throw forbidden('Private Bilder sind nicht freigeschaltet.', 'feature_off');
+  if (!c.modules.on('private-images')) throw forbidden('Private Bilder sind nicht freigeschaltet.', 'feature_off');
 }
 
 export async function upload(c: Ctx, me: Me, conversationId: Id, body: Buffer) {
