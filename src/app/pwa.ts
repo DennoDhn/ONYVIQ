@@ -55,7 +55,7 @@ export function initPwa() {
       };
       setInterval(() => check(0), 60 * 60_000);
       document.addEventListener('visibilitychange', () => !document.hidden && check(15 * 60_000));
-      window.addEventListener('onyviq:check-update', () => check(60_000));
+      window.addEventListener('onyviq:check-update', () => check(0));
     },
     onNeedRefresh: () => patch({ updateReady: true }),
     onOfflineReady: () => patch({ offlineReady: true }),

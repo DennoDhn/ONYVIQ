@@ -1482,6 +1482,14 @@ a.btn {
 
 /* Phones held sideways: heads and input give their height to the conversation. */
 @media (max-height: 480px) and (max-width: 950px) {
+  .app .tabbar {
+    height: calc(46px + var(--safe-bottom));
+    padding-top: 4px;
+  }
+  .app .tabbar__item {
+    flex-direction: row;
+    gap: 8px;
+  }
   .app .ec-head__hero {
     display: none;
   }

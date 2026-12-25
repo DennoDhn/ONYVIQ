@@ -45,3 +45,35 @@ test('welcome screen has no serious axe violations', async ({ page }) => {
   await page.goto('./#/welcome');
   expect(await seriousViolations(page)).toEqual([]);
 });
+
+test('the message list is one stop with Tab; arrows move, Enter opens the actions', async ({ page }) => {
+  await startAs(page, 'Amaro');
+  await expect(page.locator('.mlist [data-focus]').nth(3)).toBeVisible();
+  await expect(page.locator('.mlist [data-focus][tabindex="0"]')).toHaveCount(1);
+  await page.locator('.mlist [data-focus][tabindex="0"]').focus();
+  const first = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.focus);
+  await page.keyboard.press('ArrowUp');
+  const second = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.focus);
+  expect(second).toBeTruthy();
+  expect(second).not.toBe(first);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('a phone held sideways and 200 % zoom keep the conversation readable', async ({ page }) => {
+  await startAs(page, 'Amaro');
+  for (const [width, height, min] of [[844, 390, 180], [640, 360, 150], [320, 568, 220]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await page.locator('.mlist').boundingBox())!.height).toBeGreaterThanOrEqual(min);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('broken links lead back into the app instead of a blank page', async ({ page }) => {
+  await startAs(page, 'Amaro');
+  for (const hash of ['#/rooms/%E0%A4%A', '#/private/unbekannt', '#/nirgendwo', '#/council/xyz']) {
+    await page.goto(`./${hash}`);
+    await expect(page.locator('.app')).toBeVisible();
+    await expect(page.getByText('Das hat nicht geklappt')).toHaveCount(0);
+  }
+});

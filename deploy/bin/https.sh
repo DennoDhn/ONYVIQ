@@ -24,6 +24,8 @@ render() {
   local site=/etc/nginx/sites-available/onyviq
   [ ! -f "$site" ] || cp "$site" "$site.before"
   sed -e "s|@DOMAIN@|$DOMAIN|g" -e "s|@NAMES@|$names|g" -e "s|@CERT@|${cert:-}|g" "$here/nginx/$1" >"$site.new"
+  # Servers without IPv6 cannot open these addresses.
+  [ -s /proc/net/if_inet6 ] || sed -i '/listen \[::\]/d' "$site.new"
   mv "$site.new" "$site"
   ln -sfn ../sites-available/onyviq /etc/nginx/sites-enabled/onyviq
   rm -f /etc/nginx/sites-enabled/default
