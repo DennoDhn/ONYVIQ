@@ -13,12 +13,13 @@ export default defineConfig({
   // The restart hits everyone on the server, so it runs alone at the end.
   projects: [
     { name: 'live', testIgnore: /restart/, use: { ...devices['Pixel 7'] } },
-    { name: 'restart', testMatch: /restart/, dependencies: ['live'], use: { ...devices['Pixel 7'] } },
+    { name: 'restart', testMatch: /restart/, dependencies: process.env.ALL_ENGINES ? ['live', 'webkit', 'firefox'] : ['live'], use: { ...devices['Pixel 7'] } },
     // The engines of Safari and Firefox (not installed everywhere): conversation, private chats, connection loss.
+    // One after the other: they share one chat, and WebKit draws slowly on machines without a graphics card.
     ...(process.env.ALL_ENGINES
       ? [
-          { name: 'webkit', testMatch: /talk|private/, use: { ...devices['iPhone 15'] } },
-          { name: 'firefox', testMatch: /talk|private/, use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', testMatch: /talk|private/, dependencies: ['live'], use: { ...devices['iPhone 15'], actionTimeout: 25_000 } },
+          { name: 'firefox', testMatch: /talk|private/, dependencies: ['webkit'], use: { ...devices['Desktop Firefox'] } },
         ]
       : []),
   ],
