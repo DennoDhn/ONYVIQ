@@ -2,6 +2,17 @@ import { expect, test } from '@playwright/test';
 import { composer, messageWith, openActions, send, startAs } from './helpers';
 
 test.describe('Global Chat', () => {
+  test('an aborted deletion does not carry over to the next message', async ({ page }) => {
+    await startAs(page, 'Amaro');
+    for (const t of ['Bleibt eins', 'Bleibt zwei']) await send(page, t);
+    await openActions(page, 'Bleibt eins');
+    await page.getByRole('button', { name: 'Löschen' }).click();
+    await expect(page.getByText('Nachricht für alle löschen?')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await openActions(page, 'Bleibt zwei');
+    await expect(page.getByText('Nachricht für alle löschen?')).toHaveCount(0);
+  });
+
   test('sends, replies, reacts, edits and deletes own messages', async ({ page }) => {
     await startAs(page, 'Amaro');
     await expect(page.getByRole('heading', { name: 'Global' }).first()).toBeVisible();

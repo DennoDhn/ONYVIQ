@@ -4,7 +4,6 @@
   position: fixed;
   inset: 0;
   overflow-y: auto;
-  background: var(--atmosphere, var(--surface-0));
 }
 /* One key light falls on the mark from above; nothing else glows. */
 .welcome__light {
@@ -17,8 +16,6 @@
     radial-gradient(420px 260px at 50% 90px, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
 }
 .welcome__inner {
-  position: relative;
-  z-index: 2;
   width: 100%;
   max-width: 480px;
   margin: 0 auto;
@@ -38,13 +35,6 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 116px;
-  height: 116px;
-  clip-path: polygon(29.3% 0, 70.7% 0, 100% 29.3%, 100% 70.7%, 70.7% 100%, 29.3% 100%, 0 70.7%, 0 29.3%);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0 27%, transparent 27.5%),
-    radial-gradient(90% 70% at 30% 12%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 65%),
-    var(--brushed-dark, linear-gradient(160deg, var(--surface-4), var(--surface-1)));
   animation: mark-in 900ms var(--ease-out) both;
 }
 .welcome__mark::after {
@@ -64,13 +54,7 @@
 }
 .welcome__word {
   margin-top: 28px;
-  font-weight: 500;
   font-size: 24px;
-  letter-spacing: var(--tracking-wordmark, 0.42em);
-  margin-right: calc(var(--tracking-wordmark, 0.42em) * -1);
-  background: var(--metal);
-  -webkit-background-clip: text;
-  background-clip: text;
   color: transparent;
   animation: rise-in 700ms 380ms var(--ease-out) both;
 }
@@ -94,9 +78,7 @@
   gap: 12px;
   padding: 13px 15px;
   border-radius: var(--r-card);
-  background: var(--mat-satin);
   border: 1px solid var(--line-2);
-  box-shadow: inset 2px 0 0 var(--accent-line), inset 0 1px 0 var(--edge-hi);
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text-2);
@@ -126,10 +108,7 @@
   gap: 14px;
   width: 100%;
   padding: 12px 14px;
-  border-radius: var(--r-card);
-  background: var(--mat-satin);
   border: 1px solid var(--line-1);
-  box-shadow: inset 0 1px 0 var(--edge-hi);
   text-align: left;
   overflow: hidden;
   transition:
@@ -642,8 +621,6 @@
 }
 .profile-card__nick {
   margin-top: 6px;
-  font-family: var(--font-display);
-  font-weight: 400;
   font-size: 34px;
   line-height: 1.1;
   overflow-wrap: anywhere;
@@ -737,8 +714,6 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
   font-size: calc(34px * var(--font-scale));
   line-height: 1.05;
 }
@@ -1204,7 +1179,6 @@
   color: var(--accent);
 }
 .event__title {
-  font-family: var(--font-display);
   font-size: 24px;
   line-height: 1.1;
 }
@@ -1453,19 +1427,6 @@
 .ops-card__note {
   font-size: var(--fs-xs);
   color: var(--text-4);
-}
-.flag-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 6px;
-}
-.flag-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 12px;
-  border-radius: var(--r-control);
-  background: var(--mat-satin);
 }
 
 /* ========================================================== Demo studio */

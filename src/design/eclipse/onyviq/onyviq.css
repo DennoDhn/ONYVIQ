@@ -41,7 +41,6 @@
 }
 .ov-edge {
   background-image: url('./fx/champagne-edge.svg');
-  --ov-w: 94px;
 }
 .ov-facet {
   background-image: url('./fx/champagne-facet.svg');

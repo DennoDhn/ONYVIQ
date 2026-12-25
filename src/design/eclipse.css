@@ -16,9 +16,7 @@
   --ec-frame: var(--surface-1);
   --ec-frame-hi: var(--surface-3);
   --ec-ink: #18120a;
-  --ec-champagne: linear-gradient(180deg, #f6ead2 0%, #e0c9a0 38%, #c3a576 70%, #93774d 100%);
   --ec-row-line: color-mix(in srgb, var(--text-1) 8%, transparent);
-  --ec-brush: none;
   /* send blade metal (champagne titanium) */
   --send-t0: #f0cfa6;
   --send-t1: #fbe6c8;
@@ -55,7 +53,6 @@
   --ec-frame: #0a0f1a;
   --ec-frame-hi: #18202f;
   --ec-ink: #0a1020;
-  --ec-champagne: linear-gradient(180deg, #f8fafd 0%, #d5ddea 38%, #a7b4c9 70%, #6f7d97 100%);
   --ec-mat-champagne:
     linear-gradient(176deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 30%),
     linear-gradient(100deg, #7d8aa3 0%, #dfe6f1 22%, #ffffff 38%, #c3cfe2 56%, #8f9fba 74%, #dce4f0 90%, #7f8da6 100%);
@@ -82,7 +79,6 @@
   --ec-frame: #dfe2e6;
   --ec-frame-hi: #eef0f2;
   --ec-ink: #12161c;
-  --ec-champagne: linear-gradient(180deg, #ffffff 0%, #e4e7eb 40%, #b8bec6 75%, #8c949e 100%);
   --ec-mat-champagne:
     linear-gradient(176deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 30%),
     linear-gradient(100deg, #5d6570 0%, #a9b0b9 22%, #e9ecef 38%, #9aa2ac 56%, #646c77 74%, #b3bac2 90%, #575f69 100%);
@@ -112,18 +108,11 @@
   /* baked by scripts/render-textures.mjs: bitmaps are decoded once, SVG filters re-rasterise per paint */
   --ec-tex-brush: url('./eclipse/tex/brush.png');
   --ec-tex-grain: url('./eclipse/tex/grain.png');
-  --ec-mat-obsidian-glass:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 38%),
-    radial-gradient(120% 80% at 50% -20%, rgba(255, 255, 255, 0.05), transparent 60%),
-    linear-gradient(180deg, #070707, #0c0b0b);
   --ec-mat-graphite: linear-gradient(180deg, #1a1918, #121110 55%, #0d0c0c);
   --ec-mat-champagne:
     linear-gradient(176deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 30%),
     linear-gradient(100deg, #b9875c 0%, #f1d3ad 22%, #fff2df 38%, #e2bb92 56%, #c79a70 74%, #f0d2ad 90%, #b98c64 100%);
-  --ec-mat-platinum: linear-gradient(180deg, #f7f7f5, #d9dadb 50%, #b7b9bc);
-  --ec-edge-precision: linear-gradient(180deg, rgba(255, 244, 222, 0.55), rgba(255, 244, 222, 0.08) 40%, rgba(0, 0, 0, 0.5));
   --ec-ambient: radial-gradient(90% 60% at 60% 0%, rgba(255, 210, 160, 0.06), transparent 70%);
-  --ec-specular: radial-gradient(closest-side, #fff 0%, rgba(255, 246, 228, 0.8) 18%, rgba(255, 196, 130, 0.32) 46%, transparent 100%);
   --ec-contact: 0 1px 0 rgba(0, 0, 0, 0.8), 0 6px 14px -6px rgba(0, 0, 0, 0.9);
   /* layer intensities. Both effect levels keep the full material depth: Ruhig differs from
      Lebendig only in motion and reactions, never in material quality. */
@@ -235,7 +224,6 @@
   fill: none;
 }
 .ec-l-contact {
-  fill: none;
   stroke: #000;
   stroke-width: 7;
   opacity: var(--ec-o-contact);
@@ -820,12 +808,9 @@
 /* Mentions: a champagne-lined capsule inside the text. */
 .mention {
   display: inline-block;
-  padding: 0 8px;
   margin: 0 1px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--ec-light) 70%, transparent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  color: var(--ec-light);
   font-weight: 500;
   line-height: 1.32;
   text-decoration: none;
@@ -1020,7 +1005,6 @@
   box-shadow: 0 0 6px var(--glint-4);
   opacity: 0.6;
   pointer-events: none;
-  transition: opacity var(--dur-medium);
 }
 .composer.is-ready::after,
 .composer:focus-within::after {
@@ -1146,7 +1130,6 @@
 }
 .ec-send__bloom {
   stroke-width: 5;
-  opacity: 0.75;
 }
 .ec-send__glow {
   stroke-width: 1.3;
@@ -1600,8 +1583,6 @@
 .ec-page .ec-head__row {
   justify-content: space-between;
   align-items: center;
-  min-height: 74px;
-  padding: 6px 14px 18px 24px;
   margin-bottom: -6px;
 }
 .ec-page__title.page-head__title {

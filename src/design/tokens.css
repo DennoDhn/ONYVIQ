@@ -16,12 +16,7 @@
   --fs-xs: calc(11.5px * var(--font-scale));
   --fs-sm: calc(13px * var(--font-scale));
   --fs-md: calc(14.5px * var(--font-scale));
-  --fs-msg: calc(15px * var(--font-scale));
   --fs-lg: calc(17px * var(--font-scale));
-  --fs-xl: calc(22px * var(--font-scale));
-  --fs-2xl: calc(32px * var(--font-scale));
-  --fs-3xl: calc(46px * var(--font-scale));
-  --lh-tight: 1.2;
   --lh-ui: 1.38;
   --lh-msg: 1.47;
   --fw-regular: 420;
@@ -31,26 +26,17 @@
   --tracking-wordmark: 0.34em;
 
   /* Space (4px grid) */
-  --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
   --s-4: 16px;
-  --s-5: 20px;
-  --s-6: 24px;
-  --s-8: 32px;
-  --s-10: 40px;
-  --s-12: 48px;
 
   /* Radii – themes rescale these through --geo */
   --r-xs: 6px;
-  --r-sm: 9px;
   --r-md: 12px;
   --r-lg: 16px;
-  --r-xl: 22px;
   --r-pill: 999px;
 
   /* Lines */
-  --hairline: 1px;
 
   /* Z */
   --z-header: 20;
@@ -71,7 +57,6 @@
   --dur-long: 560ms;
 
   /* Layout */
-  --header-h: 56px;
   --nav-h: 62px;
   --demo-bar-h: 22px;
   --rail-w: 248px;
@@ -87,9 +72,7 @@
   /* Rank palette (cosmetic). Themes may retune; meanings stay fixed. */
   --rank-member: #9aa0a8;
   --rank-regular: #c3cbd4;
-  --rank-insider: #8fb6ea;
   --rank-ambassador: #74c9a8;
-  --rank-elite: #e2c690;
   --rank-legacy: #efe7d6;
   --foil-legacy: linear-gradient(115deg, #f6efe2 0%, #d9bf8c 32%, #f3ecdf 50%, #b9c6d8 70%, #efe3c8 100%);
   --frame-member: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
@@ -102,7 +85,6 @@
   /* Official roles: one neutral, engraved language – never coloured like ranks. */
   --role-ink: #0c0e11;
   --role-plate: linear-gradient(180deg, #f6f5f2, #d9d8d3);
-  --role-line: rgba(242, 241, 238, 0.42);
 }
 
 /* ======================================================================
@@ -130,15 +112,12 @@
   --line-3: rgba(243, 241, 236, 0.16);
   --accent: #d8bf8e;
   --accent-hi: #f0e0bd;
-  --accent-lo: #a3875a;
   --accent-ink: #17120a;
   --accent-soft: rgba(216, 191, 142, 0.1);
   --accent-line: rgba(216, 191, 142, 0.36);
   --metal: linear-gradient(135deg, #f6e8c9 0%, #d8bf8e 36%, #9f8355 62%, #ecd8ae 100%);
   --brushed: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px), linear-gradient(135deg, #f3e3c0 0%, #d4b986 40%, #a78b5d 64%, #e6d0a3 100%);
-  --sheen: linear-gradient(90deg, transparent, rgba(216, 191, 142, 0.5), transparent);
   --positive: #4cb391;
-  --positive-soft: rgba(54, 159, 124, 0.14);
   --danger: #e78d9a;
   --danger-soft: rgba(120, 47, 67, 0.34);
   --warning: #dcae6a;
@@ -150,7 +129,6 @@
     radial-gradient(900px 620px at 8% -12%, rgba(216, 191, 142, 0.11), transparent 62%),
     radial-gradient(700px 520px at 108% 108%, rgba(120, 140, 170, 0.06), transparent 60%),
     linear-gradient(180deg, #0a0b0e 0%, #07080a 100%);
-  --glow: radial-gradient(1000px 420px at 12% -160px, rgba(216, 191, 142, 0.07), transparent 70%);
   --grain-opacity: 0.04;
 
   /* Materials */
@@ -159,7 +137,6 @@
   --mat-chrome: rgba(10, 12, 15, 0.74);
   --mat-chrome-solid: #0c0e12;
   --edge-hi: rgba(255, 245, 225, 0.07);
-  --edge-key: rgba(216, 191, 142, 0.28);
   --blur: 18px;
 
   /* Geometry */
@@ -178,11 +155,8 @@
 
   --focus: #f0e0bd;
   --selection: rgba(216, 191, 142, 0.3);
-  --shadow-1: inset 0 1px 0 var(--edge-hi), 0 1px 2px rgba(0, 0, 0, 0.45);
   --shadow-2: inset 0 1px 0 var(--edge-hi), 0 12px 32px -14px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.35);
   --shadow-3: inset 0 1px 0 var(--edge-hi), 0 40px 90px -24px rgba(0, 0, 0, 0.9), 0 10px 28px rgba(0, 0, 0, 0.5);
-  --role: #f3f1ec;
-  --role-bg: rgba(243, 241, 236, 0.08);
   --logo-a: #f6e8c9;
   --logo-b: #d8bf8e;
   --logo-c: #8f7448;
@@ -213,27 +187,23 @@
   --line-3: rgba(214, 226, 250, 0.17);
   --accent: #c6d1e2;
   --accent-hi: #eef2f8;
-  --accent-lo: #7d8aa2;
   --accent-ink: #0a1020;
   --accent-soft: rgba(160, 180, 215, 0.11);
   --accent-line: rgba(182, 198, 226, 0.34);
   --metal: linear-gradient(135deg, #f6f8fb 0%, #c7d0dd 36%, #7f8ba1 62%, #e2e7ef 100%);
   --brushed: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 3px), linear-gradient(135deg, #f0f3f8 0%, #bfc9d8 40%, #75829b 66%, #dbe1eb 100%);
-  --sheen: linear-gradient(90deg, transparent, rgba(182, 198, 226, 0.5), transparent);
   --info: #9cc0f0;
   --atmosphere: 
     linear-gradient(118deg, transparent 0 58%, rgba(170, 196, 240, 0.045) 58.2% 58.6%, transparent 58.8% 63%, rgba(170, 196, 240, 0.03) 63.1% 63.3%, transparent 63.5%),
     radial-gradient(760px 600px at 96% -14%, rgba(150, 180, 232, 0.12), transparent 62%),
     radial-gradient(900px 640px at -10% 110%, rgba(36, 56, 120, 0.15), transparent 64%),
     linear-gradient(180deg, #070a14 0%, #04060e 100%);
-  --glow: radial-gradient(900px 420px at 92% -160px, rgba(150, 184, 240, 0.08), transparent 70%);
   --grain-opacity: 0.03;
   --mat-satin: linear-gradient(180deg, rgba(200, 220, 255, 0.03), rgba(200, 220, 255, 0) 60%), var(--surface-2);
   --mat-raised: linear-gradient(180deg, rgba(200, 220, 255, 0.05), rgba(200, 220, 255, 0.01)), var(--surface-3);
   --mat-chrome: rgba(8, 12, 23, 0.72);
   --mat-chrome-solid: #0a0f1c;
   --edge-hi: rgba(210, 225, 255, 0.08);
-  --edge-key: rgba(150, 184, 240, 0.3);
   --r-bubble: 19px;
   --bevel: 8px;
   --r-card: 18px;
@@ -246,7 +216,6 @@
   --glint-own: #d4deee;
   --focus: #dfe7f4;
   --selection: rgba(140, 165, 215, 0.3);
-  --shadow-1: inset 0 1px 0 var(--edge-hi), 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-2: inset 0 1px 0 var(--edge-hi), 0 14px 36px -14px rgba(0, 4, 20, 0.85), 0 2px 6px rgba(0, 0, 0, 0.35);
   --shadow-3: inset 0 1px 0 var(--edge-hi), 0 40px 90px -24px rgba(0, 4, 20, 0.92), 0 10px 28px rgba(0, 0, 0, 0.5);
   --rank-elite: #d8c08f;
@@ -304,15 +273,12 @@
   --line-3: rgba(18, 24, 36, 0.18);
   --accent: #46505c;
   --accent-hi: #2b323b;
-  --accent-lo: #98a1ab;
   --accent-ink: #ffffff;
   --accent-soft: rgba(70, 80, 92, 0.08);
   --accent-line: rgba(70, 80, 92, 0.3);
   --metal: linear-gradient(135deg, #8a939e 0%, #5b6470 42%, #353c45 70%, #7c8590 100%);
   --brushed: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 3px), linear-gradient(135deg, #8f98a3 0%, #5e6773 44%, #39404a 70%, #7d8691 100%);
-  --sheen: linear-gradient(90deg, transparent, rgba(70, 80, 92, 0.32), transparent);
   --positive: #1d7859;
-  --positive-soft: rgba(29, 120, 89, 0.1);
   --danger: #a02f47;
   --danger-soft: rgba(160, 47, 71, 0.1);
   --warning: #8a5a10;
@@ -323,14 +289,12 @@
     repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 1px, transparent 1px 4px),
     radial-gradient(800px 600px at 100% 100%, rgba(150, 160, 175, 0.22), transparent 62%),
     linear-gradient(180deg, #eef0f2 0%, #e3e5e8 100%);
-  --glow: radial-gradient(1000px 420px at 50% -160px, rgba(255, 255, 255, 0.9), transparent 70%);
   --grain-opacity: 0;
   --mat-satin: linear-gradient(180deg, #ffffff, #fafbfc);
   --mat-raised: linear-gradient(180deg, #ffffff, #f6f7f9);
   --mat-chrome: rgba(246, 247, 249, 0.8);
   --mat-chrome-solid: #f4f5f7;
   --edge-hi: rgba(255, 255, 255, 0.9);
-  --edge-key: rgba(70, 80, 92, 0.22);
   --r-bubble: 20px;
   --bevel: 7px;
   --r-card: 18px;
@@ -343,7 +307,6 @@
   --glint-own: #46505c;
   --focus: #2b323b;
   --selection: rgba(70, 80, 92, 0.2);
-  --shadow-1: 0 1px 2px rgba(18, 24, 36, 0.06), 0 0 0 0.5px rgba(18, 24, 36, 0.02);
   --shadow-2: 0 14px 34px -16px rgba(18, 24, 36, 0.28), 0 2px 6px rgba(18, 24, 36, 0.06);
   --shadow-3: 0 40px 90px -28px rgba(18, 24, 36, 0.38), 0 8px 24px rgba(18, 24, 36, 0.08);
   --rank-member: #6a7079;
@@ -356,9 +319,6 @@
   --frame-member: linear-gradient(160deg, rgba(18, 24, 36, 0.2), rgba(18, 24, 36, 0.06));
   --role-ink: #ffffff;
   --role-plate: linear-gradient(180deg, #2a2f38, #12151a);
-  --role-line: rgba(18, 24, 36, 0.4);
-  --role: #12151a;
-  --role-bg: rgba(18, 24, 36, 0.07);
   --logo-a: #8a939e;
   --logo-b: #4d5662;
   --logo-c: #1f242b;

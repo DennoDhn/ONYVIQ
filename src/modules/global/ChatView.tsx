@@ -373,6 +373,7 @@ export function ChatView(p: Props) {
 
       <Suspense fallback={null}>
         <ActionsSheet
+          key={actionsFor?.id}
           message={actionsFor}
           author={actionsFor ? profiles[actionsFor.authorId] : undefined}
           own={actionsFor?.authorId === meId}
