@@ -98,6 +98,7 @@ test('the administration does the daily work without a console', async ({ browse
   await o.getByLabel(/Begründung/).fill('Neue Ordnung der Räume');
   await o.getByRole('button', { name: 'Änderungen speichern' }).click();
   await expect(o.getByText('Raum aktualisiert')).toBeVisible();
+  await expect(o.getByRole('dialog')).toHaveCount(0);
 
   await o.goto('./#/council/events');
   await o.getByLabel('Titel').fill('Würfelabend');

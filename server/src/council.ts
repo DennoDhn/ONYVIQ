@@ -9,7 +9,7 @@ import type { Ctx } from './ctx';
 import { mailToken } from './account';
 import { isUniqueViolation, type Q, type Row } from './db';
 import { conflict, forbidden, invalid, notFound } from './errors';
-import { note, ring } from './notices';
+import { note, noteMeasure, ring } from './notices';
 import { contribution } from './reputation';
 import { loadGrants, may, type Me } from './session';
 import { throttle } from './throttle';
@@ -189,6 +189,7 @@ export async function resolve(c: Ctx, me: Me, id: Id, input: ResolveInput) {
         `insert into sanctions (user_id, kind, room_id, case_id, reason, created_by, expires_at) values ($1, $2, $3, $4, $5, $6, now() + make_interval(hours => $7))`,
         [r.subject_id, kind, input.action === 'room-ban' ? r.channel_id : null, id, input.reason, me.id, hours ?? null],
       );
+      await noteMeasure(q, r.subject_id, kind, input.reason);
     }
     await q.run(`update cases set status = 'resolved', action = $2, reason = $3, resolved_at = now(), assignee_id = coalesce(assignee_id, $4) where id = $1`, [id, input.action, input.reason, me.id]);
     await q.run('insert into case_events (case_id, actor_id, text) values ($1, $2, $3)', [id, me.id, `Abgeschlossen: ${ACTION_LABEL[input.action]}`]);
@@ -209,6 +210,7 @@ function applySanction(c: Ctx, userId: Id, action: ModerationActionKind, channel
   else {
     if (action === 'room-ban' && channelId) c.hub.unsubscribeUser(userId, channelId);
     c.hub.toUser(userId, { t: 'me' });
+    ring(c, userId);
   }
 }
 
@@ -384,6 +386,7 @@ export async function sanctionDirectly(c: Ctx, me: Me, userId: Id, action: 'warn
   if (!(await c.people.get(userId))) throw notFound('Dieses Profil gibt es nicht.');
   await c.db.tx(async (q) => {
     await q.run('insert into sanctions (user_id, kind, reason, created_by, expires_at) values ($1, $2, $3, $4, now() + make_interval(hours => $5))', [userId, action, reason, me.id, action === 'timeout' ? (hours ?? 24) : null]);
+    await noteMeasure(q, userId, action, reason);
     await audit(q, me, entry);
   });
   applySanction(c, userId, action);

@@ -44,7 +44,10 @@ function useFocusTrap(ref: React.RefObject<HTMLElement | null>, open: boolean, i
     const el = ref.current;
     if (!el) return;
     const first = (initialFocus && el.querySelector<HTMLElement>(initialFocus)) || el.querySelector<HTMLElement>('[data-autofocus]') || el;
-    requestAnimationFrame(() => first.focus({ preventScroll: true }));
+    // Whoever is faster than the next frame keeps the field they chose.
+    requestAnimationFrame(() => {
+      if (document.activeElement === el || !el.contains(document.activeElement)) first.focus({ preventScroll: true });
+    });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return;
       const items = [...el.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),textarea,input:not([disabled]),select,[tabindex]:not([tabindex="-1"])')].filter((n) => n.offsetParent !== null);

@@ -4,7 +4,7 @@ import { LIMITS, excerpt, extractMentionNicks, nickKey, normalizeInput, tokenize
 import { audit, requirePermission } from './audit';
 import type { Ctx } from './ctx';
 import { isUniqueViolation, type Q, type Row } from './db';
-import { onMessage } from './notices';
+import { noteMeasure, onMessage, ring } from './notices';
 import { conflict, forbidden, invalid, limited, notFound } from './errors';
 import { assertMayWrite, isNewcomerRow, may, type Me } from './session';
 
@@ -250,10 +250,14 @@ export async function removeByTeam(c: Ctx, me: Me, id: Id, reason: string) {
   await c.db.tx(async (q) => {
     await blank(q, id, m.channel_id, 'moderation');
     if (m.author_id) await q.run(`insert into sanctions (user_id, kind, reason, created_by) values ($1, 'removal', $2, $3)`, [m.author_id, reason, me.id]);
+    if (m.author_id) await noteMeasure(q, m.author_id, 'removal', reason);
     await audit(q, me, { permission: 'message.remove', scope, action: 'message.remove', objectType: 'message', objectId: id, reason });
   });
   await publish(c, { id: m.channel_id }, [id]);
-  if (m.author_id) c.hub.toUser(m.author_id, { t: 'me' });
+  if (m.author_id) {
+    c.hub.toUser(m.author_id, { t: 'me' });
+    ring(c, m.author_id);
+  }
 }
 
 export async function publishIds(c: Ctx, channelId: Id, ids: Id[]) {

@@ -79,7 +79,7 @@ function Cases() {
             { value: 'all', label: 'Alle' },
           ]}
         />
-        <span className="muted num">{list.length} Fälle</span>
+        <span className="muted num">{list.length === 1 ? '1 Fall' : `${list.length} Fälle`}</span>
       </div>
       {list.length === 0 ? (
         <EmptyState icon={<CheckCircle2 size={22} />} title="Keine offenen Meldungen">

@@ -19,6 +19,10 @@ export interface NewNotice {
 export const note = (q: Q, userId: Id, n: NewNotice) =>
   q.run('insert into notices (user_id, kind, actor_id, message_id, text, url) values ($1, $2, $3, $4, $5, $6)', [userId, n.kind, n.actorId ?? null, n.messageId ?? null, (n.text ?? '').slice(0, 400), n.url ?? '']);
 
+const MEASURE: Record<string, string> = { warn: 'Verwarnung', removal: 'Eine Nachricht von dir wurde entfernt', timeout: 'Schreibpause', 'room-ban': 'Raumsperre', restrict: 'Konto eingeschränkt', suspend: 'Konto gesperrt' };
+/** Every measure against an account can be read again later, with the way to object in the profile. */
+export const noteMeasure = (q: Q, userId: Id, kind: string, reason: string) => note(q, userId, { kind: 'sanction', text: `${MEASURE[kind]}: ${reason}`, url: '/profile' });
+
 export const ring = (c: Ctx, userId: Id, channelId?: Id) => c.hub.toUser(userId, { t: 'notice', c: channelId });
 
 /** Both in one step, for events without a transaction of their own. */

@@ -1681,3 +1681,23 @@
     z-index: 3;
   }
 }
+/* 200 % zoom and phones held sideways: everything around the conversation gives way. */
+@media (max-height: 420px) and (max-width: 950px) {
+  .app .ec-head--hero .ec-head__row {
+    min-height: 44px;
+    padding-bottom: 0;
+  }
+  .app .composer-wrap {
+    padding-block: 2px;
+  }
+  .app .composer {
+    min-height: 44px;
+  }
+  .app .tabbar {
+    height: calc(44px + var(--safe-bottom));
+    padding-top: 0;
+  }
+  .app .msg {
+    padding-block: 4px;
+  }
+}
