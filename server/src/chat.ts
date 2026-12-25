@@ -298,6 +298,11 @@ export async function history(c: Ctx, me: Me, channelId: Id, before?: number, un
   return { items, people: await c.people.views(peopleOf(items)), rev: last_rev, more: rows.length > size };
 }
 
+/** Position of a message, so a client can load down to it. Rights are checked by `history`. */
+export async function seqOf(c: Ctx, channelId: Id, messageId: Id): Promise<number | undefined> {
+  return (await c.db.one('select seq from messages where id = $1 and channel_id = $2', [messageId, channelId]))?.seq;
+}
+
 export async function changes(c: Ctx, me: Me, channelId: Id, since: number): Promise<PageOut> {
   const ch = await openChannel(c.db, me, channelId);
   const { last_rev } = (await c.db.one('select last_rev from channels where id = $1', [ch.id]))!;

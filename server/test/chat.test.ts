@@ -116,6 +116,11 @@ describe('history, search and resuming', () => {
     const found = (await bela.get('channels/r-music/search?q=Schallplatten')).body.items;
     expect(found.map((m: Message) => m.seq)).toEqual([7]);
     const jump = (await bela.get('channels/r-music/messages?before=241&until=7')).body.items;
+    // The same jump by id, as search results and quotes use it.
+    const byId = (await bela.get(`channels/r-music/messages?before=241&message=${jump[0].id}`)).body.items;
+    expect(byId.map((m: Message) => m.seq)).toEqual(jump.map((m: Message) => m.seq));
+    const gone = await bela.get(`channels/r-music/messages?before=241&message=${randomUUID()}`);
+    expect(gone.status).toBe(200);
     expect(jump[0].seq).toBeLessThanOrEqual(7);
     expect(jump.at(-1).seq).toBe(240);
     expect((await bela.get('channels/r-music/search?q=%25%25')).body.items).toEqual([]);

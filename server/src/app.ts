@@ -259,7 +259,9 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
 
   const ch = { params: { channel: channelId } };
   const cursor = z.coerce.number().int().min(0);
-  route('GET', '/channels/:channel/messages', { ...ch, query: z.object({ before: cursor.optional(), until: cursor.optional() }) }, (me, { p, query }) => chat.history(ctx, me, p.channel!, query.before, query.until));
+  route('GET', '/channels/:channel/messages', { ...ch, query: z.object({ before: cursor.optional(), until: cursor.optional(), message: id.optional() }) }, async (me, { p, query }) =>
+    chat.history(ctx, me, p.channel!, query.before, query.until ?? (query.message ? await chat.seqOf(ctx, p.channel!, query.message) : undefined)),
+  );
   route('GET', '/channels/:channel/changes', { ...ch, query: z.object({ since: cursor }) }, (me, { p, query }) => chat.changes(ctx, me, p.channel!, query.since));
   route('GET', '/channels/:channel/search', { ...ch, query: z.object({ q: z.string().trim().min(2).max(60) }) }, (me, { p, query }) => chat.search(ctx, me, p.channel!, query.q));
   route('POST', '/messages', { body: z.object({ channelId, clientId: z.string().min(8).max(64), text: z.string().max(12_000), replyToId: id.optional(), mediaId: id.optional() }) }, (me, { body }) => chat.send(ctx, me, body));

@@ -121,8 +121,8 @@ test('quick filter moves the champagne plate', async ({ page }) => {
   const seg = page.getByRole('radiogroup', { name: 'Schnellfilter nach Interesse' });
   await expect(seg.locator('.ec-seg__plate')).toHaveCount(1);
   await expect(seg).toHaveAttribute('style', /--i:\s*0/);
-  await seg.getByRole('radio', { name: 'Freunde' }).click();
-  await expect(seg.getByRole('radio', { name: 'Freunde' })).toHaveAttribute('aria-checked', 'true');
+  await seg.getByRole('radio', { name: 'Freundschaft' }).click();
+  await expect(seg.getByRole('radio', { name: 'Freundschaft' })).toHaveAttribute('aria-checked', 'true');
   await expect(seg).toHaveAttribute('style', /--i:\s*1/);
   await seg.getByRole('radio', { name: 'Alle' }).click();
   await expect(seg).toHaveAttribute('style', /--i:\s*0/);
