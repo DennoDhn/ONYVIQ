@@ -2,7 +2,26 @@
 
 Bis v0.5.0 gab es nur die Demo ohne echte Konten und ohne echten Nachrichtenaustausch.
 
-## 0.6.0 – in Vorbereitung
+## 0.7.0 – in Vorbereitung
+
+Vervollständigung vor der Installation auf dem Server. Noch nicht in Betrieb.
+
+### Neu
+- **Mitteilungen** in der App: Erwähnungen, Antworten, Entscheidungen des Teams.
+- **Passkeys** zum Anmelden und als zweiter Faktor.
+- **Einladungslinks** und erste Schritte für neue Mitglieder, Termine mit Erinnerung.
+- **Ränge** steigen durch geprüfte Beiträge, nie durch die Menge der Nachrichten.
+- **Verwaltung** vollständig: Konten, Räume, Termine, Einladungen, Widersprüche, Betrieb.
+- **ONYVIQ Signal** und **Spiele** als eigene Module, beide abgeschaltet.
+- **Entwürfe** für Rechtstexte, Regeln und Moderation, ausdrücklich ungeprüft.
+
+### Verbessert
+- 7 % weniger CSS bei unverändertem Aussehen, mehr sichtbare Nachrichten bei starkem Zoom.
+
+### Behoben
+- Liste in [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md#behobene-fehler).
+
+## 0.6.0 – 25.12.2026
 
 Erste Version mit eigenem Server. Noch nicht in Betrieb. Stand: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
 

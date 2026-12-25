@@ -16,14 +16,16 @@ Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebed
 ## B – Geschlossene Alpha (nur mit Einladung)
 
 **Recht**
+- [ ] [Entwürfe](rechtsentwuerfe/README.md) ausgefüllt und fachlich geprüft. Ungeprüft nicht veröffentlichen
 - [ ] Impressum und Datenschutzerklärung online, auch für den Test
 - [ ] Nutzungsbedingungen und Regeln online, `TERMS_VERSION` gesetzt
 - [ ] Geprüft, ob die Selbstauskunft 18+ für den Test genügt (JMStV, JuSchG)
 - [ ] Verarbeitungsverzeichnis und Auftragsverarbeitung mit dem Hoster
-- [ ] Löschfristen bestätigt (Räume 90 Tage, Fälle 180, Konten 7, Backups 14)
+- [ ] Löschfristen bestätigt (Räume 90 Tage, Fälle 180, Mitteilungen 60, Konten 7, Backups 14); Frist für Protokoll und Maßnahmen entschieden
 
 **Moderation**
 - [ ] Mindestens zwei Personen mit geprüfter Rolle und zweitem Faktor
+- [ ] [Anleitung für Moderatoren](rechtsentwuerfe/08-anleitung-moderation.md) gelesen
 - [ ] Probelauf: Beleidigung, Belästigung, Verdacht auf Minderjährige, strafbarer Inhalt, Notlage
 - [ ] Erreichbarkeit und Notfallkontakte geklärt
 
@@ -33,7 +35,10 @@ Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebed
 - [ ] Push auf beiden Geräten, falls eingeschaltet
 - [ ] Letzter CI-Lauf grün, genau dieses Release installiert
 
-**Bleibt aus:** öffentliche Registrierung, private Bilder, ONYVIQ Signal.
+- [ ] Passkey auf je einem echten iPhone und Android-Gerät eingerichtet und benutzt
+- [ ] [Checkliste für Testnutzer](rechtsentwuerfe/09-checkliste-testnutzer.md) an alle verteilt
+
+**Bleibt aus:** öffentliche Registrierung, private Bilder, ONYVIQ Signal, Spiele.
 
 ## C – Öffentlich (1.0)
 
@@ -57,4 +62,11 @@ Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebed
 ## E – ONYVIQ Signal
 
 - [ ] Redaktionelle Verantwortung, Quellenregeln und Haftung geklärt
-- [ ] Funktion entwickelt und getestet. Bisher bestehen nur Regeln und Datentypen
+- [x] Funktion entwickelt und getestet (v0.7)
+- [ ] Zwei Personen mit Redaktionsrollen, da niemand den eigenen Beitrag freigibt
+- [ ] Danach `FEATURE_SIGNAL=true`
+
+## F – Spiele
+
+- [ ] Vom Betreiber ausprobiert und abgenommen
+- [ ] Danach `FEATURE_GAMES=true`

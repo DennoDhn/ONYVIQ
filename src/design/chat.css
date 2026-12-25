@@ -764,10 +764,6 @@
   border: 1px solid var(--line-2);
   box-shadow: inset 0 1px 0 var(--edge-hi), var(--shadow-2);
 }
-.msg--own .msg__tools {
-  right: auto;
-  left: 40px;
-}
 @media (hover: hover) {
   .msg:hover .msg__tools,
   .msg:focus-within .msg__tools {
@@ -890,7 +886,6 @@
 .msg--compact .msg__tools {
   top: -14px;
   right: 8px;
-  left: auto;
 }
 .msg--compact .msg__image {
   width: min(240px, 60vw);

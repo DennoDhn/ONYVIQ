@@ -25,7 +25,7 @@ npm run build:live && npm run build:server
 npm run dev:live
 ```
 
-Tests: `npm test`, `npm run test:server`, `npm run e2e`, `npm run e2e:live`. Die Servertests lesen `TEST_DATABASE_URL`. Lastmessung: `npm run load -- 300 5 15` (Verbindungen, Nachrichten pro Sekunde, Sekunden).
+Tests: `npm test`, `npm run test:server`, `npm run e2e`, `npm run e2e:live`. Die Servertests lesen `TEST_DATABASE_URL`. Lastmessung: `npm run load -- 300 5 15` (Verbindungen, Nachrichten pro Sekunde, Sekunden). Gesamtsystem unter den Grenzen eines kleinen Servers, nur als root unter Linux mit cgroups v1: `npm run load:system -- 200 5 40 800` (zusätzlich MB Arbeitsspeicher).
 
 ## Neue Version einspielen
 
@@ -39,6 +39,17 @@ sudo onyviq deploy onyviq-<version>.tar.gz
 Ablauf: Prüfsumme → Konfiguration prüfen → Backup → Migrationen → umschalten → warten, bis die neue Version antwortet. Antwortet sie nicht, geht der Server von selbst zur vorherigen Version zurück. Offene Apps verbinden sich neu und holen Verpasstes nach.
 
 Nur Releases aus grünen CI-Läufen einspielen. Eine automatische Auslieferung auf den Server gibt es bewusst nicht.
+
+## Module und Bedingungen
+
+Einstellungen in `/etc/onyviq/onyviq.env`, danach `sudo onyviq check-config` und `sudo systemctl restart onyviq`.
+
+| Einstellung | Wirkung |
+|---|---|
+| `FEATURE_GAMES` | Spiele im privaten Gespräch, voreingestellt aus |
+| `FEATURE_SIGNAL` | ONYVIQ Signal, voreingestellt aus, braucht `PUBLIC_RELEASE_APPROVED=true` |
+| `NOTICE_RETENTION_DAYS` | Tage bis zur Löschung von Mitteilungen, voreingestellt 60 |
+| `TERMS_VERSION` | Ein neuer Wert fragt alle beim nächsten Öffnen erneut nach Zustimmung |
 
 ## Zurückgehen
 

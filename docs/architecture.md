@@ -31,8 +31,11 @@ Ein Node.js-Prozess (Fastify, ws, pg) neben PostgreSQL 16, davor Nginx. Gebünde
 - **Schreiben über HTTP, Lesen in Echtzeit über WebSocket** (`/api/live`).
 - **Keine verlorenen oder doppelten Nachrichten:** Jeder Kanal zählt `seq` (Reihenfolge) und `rev` (Änderungen) lückenlos in derselben Transaktion. Nach einer Unterbrechung holt die App alles seit ihrer letzten `rev`. Jede Nachricht trägt eine `clientId`; ein wiederholter Versand wird einmal gespeichert.
 - **Konten:** Argon2id, Sitzungen als zufälliges Cookie (`__Host-`, `HttpOnly`, `Secure`), in der Datenbank nur als Hash. Schreibende Anfragen und WebSockets brauchen den passenden `Origin`.
-- **Rechte:** `src/domain/permissions.ts`, Default Deny ([Rechte-Matrix](permission-matrix.md)). Team-Rechte brauchen Rollenprüfung und zweiten Faktor.
+- **Rechte:** `src/domain/permissions.ts`, Default Deny ([Rechte-Matrix](permission-matrix.md)). Team-Rechte brauchen Rollenprüfung und zweiten Faktor. Ein Passkey zählt als solcher.
 - **Protokoll:** Der Datenbankbenutzer der Anwendung kann Audit-Einträge nur anfügen. Migrationen führt ein eigener Benutzer aus.
+- **Module:** Signal und Spiele registrieren ihre Schnittstellen nur, wenn `FEATURE_SIGNAL` oder `FEATURE_GAMES` eingeschaltet ist.
+- **Beobachtung:** Fehler aus Server und App werden ohne Personenbezug gezählt, Messwerte alle fünf Minuten festgehalten. Anzeige im Council unter „Betrieb“.
+- **Neustart:** Laufende Anfragen werden bis zu sechs Sekunden lang beendet, neue abgewiesen. Die App verbindet sich selbst wieder.
 - **Fristen:** Stündlich werden alte Raumnachrichten, erledigte Fälle, abgelaufene Sitzungen und vorgemerkte Konten gelöscht.
 
 ## Entscheidungen

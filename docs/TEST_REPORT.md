@@ -1,4 +1,4 @@
-# Testbericht v0.6.0
+# Testbericht v0.7.0
 
 Stand: 25.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine simulierte Datenbank.
 
@@ -7,10 +7,10 @@ Stand: 25.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine
 | Prüfung | Ergebnis | Wo |
 |---|---|---|
 | Lint, TypeScript strict | ohne Befund | lokal, CI |
-| Unit-Tests | 82 von 82 | lokal, CI |
-| Server, API und Datenbank | 74 von 74 | lokal, CI |
-| Demo im Browser (mobil und Desktop) | 73 bestanden, 3 übersprungen | lokal, CI |
-| Live-App im Browser, Chrome-Engine | 8 von 8 | lokal, CI |
+| Unit-Tests | 86 von 86 | lokal, CI |
+| Server, API und Datenbank | 113 von 113 | lokal, CI |
+| Demo im Browser (mobil und Desktop) | 75 bestanden, 3 übersprungen | lokal, CI |
+| Live-App im Browser, Chrome-Engine | 16 von 16 | lokal, CI |
 | Live-App, Engines von Safari und Firefox | je 3 von 3 | CI |
 | Installation auf Ubuntu 24.04 mit systemd | alle Prüfungen bestanden | CI |
 
@@ -22,7 +22,15 @@ Die übersprungenen Tests gelten nur für eine Bildschirmgröße (mobil oder Des
 
 **Verbindung und Haltbarkeit:** offline geschriebene Nachrichten werden genau einmal zugestellt, Verpasstes kommt nach, Neustart des Servers und der Datenbank ohne Verlust, viele gleichzeitige Schreiber ohne Lücke in der Reihenfolge.
 
-**Rechte und Moderation:** fremde Inhalte, fremde Räume, private Gespräche, Eigenzuweisung von Rollen, Befangenheit, doppelte Entscheidungen. Von der Meldung über Sperre und Abmeldung bis zum Widerspruch auch im Browser.
+**Rechte und Moderation:** fremde Inhalte, fremde Räume, private Gespräche, Eigenzuweisung von Rollen, Befangenheit, doppelte Entscheidungen. Im Browser: Meldung, Maßnahme durch eine Moderatorin ohne Sperrrecht, Mitteilung, Widerspruch und Aufhebung durch eine zweite Person.
+
+**Verwaltung im Browser:** Räume, Termine, Konten, Einladungen, Passwort-Links, Betrieb und Protokoll ohne Konsole.
+
+**Stabilität:** 20 Personen handeln gleichzeitig über drei Neustarts hinweg. Nichts geht verloren, nichts erscheint doppelt, alle sehen denselben Verlauf.
+
+**Übernahme:** Eine Datenbank im Stand von v0.6 mit Konten und Nachrichten wird ohne Verlust aktualisiert.
+
+**Passkeys, Mitteilungen, Signal, Spiele, geänderte Bedingungen:** je ein vollständiger Ablauf im Browser. Passkeys mit dem simulierten Gerät von Chrome, nicht mit echten Geräten.
 
 **Datenschutz:** kein Geburtsdatum und kein Klarname gespeichert, Schalter aus Sicht eines zweiten Kontos, Auskunft nur mit eigenen Daten, Löschung überlebt das Einspielen eines alten Backups, Push ohne Namen und Texte.
 
@@ -43,7 +51,26 @@ Die übersprungenen Tests gelten nur für eine Bildschirmgröße (mobil oder Des
 | 300 | 30 | 15 s | 135.000 von 135.000 | 40 ms | 45 ms | 51 ms | 15 % | 135 MB |
 | 400 | 20 | 45 s | 360.000 von 360.000 | 42 ms | 48 ms | 57 ms | 15 % | 140 MB |
 
-Rund 40 ms davon sind Absicht: Der Server bündelt Nachrichten, bevor er sie verteilt. Wiederholen: `npm run load -- 400 20 45`.
+Diese Tabelle stammt aus v0.6.0. Rund 40 ms davon sind Absicht: Der Server bündelt Nachrichten, bevor er sie verteilt. Wiederholen: `npm run load -- 400 20 45`.
+
+### Gesamtsystem unter nachgebildeten Grenzen
+
+PostgreSQL, Nginx mit TLS und der Server teilen sich **eine CPU** und **800 MB** ohne Swap (Linux cgroups). Die übrigen gut 200 MB sind für das Betriebssystem angenommen. Verwendet werden die ausgelieferten Konfigurationen und 200.000 vorhandene Nachrichten. Neben dem Chat öffnet jede Sekunde jemand die App, alle zwei Sekunden meldet sich jemand an. Dauer je 40 Sekunden.
+
+**Auch das ist nicht der VPS.** Prozessor, Datenträger und Netz sind andere, das Betriebssystem ist nicht enthalten.
+
+| Verbindungen | Nachrichten/s | Speicher | Zugestellt | p50 | p95 | App öffnen p95 | Anmelden p95 | CPU | Speicherspitze ohne Cache | 95 % wieder verbunden nach Neustart |
+|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 200 | 5 | 800 MB | 40.000 von 40.000 | 44 ms | 51 ms | 29 ms | 63 ms | 11 % | 345 MB | 1,8 s |
+| 400 | 10 | 800 MB | 160.000 von 160.000 | 48 ms | 54 ms | 30 ms | 81 ms | 25 % | 364 MB | 2,4 s |
+| 800 | 20 | 800 MB | 640.000 von 640.000 | 59 ms | 73 ms | 40 ms | 83 ms | 58 % | 391 MB | 3,1 s |
+| 200 | 5 | 450 MB | 40.000 von 40.000 | 44 ms | 49 ms | 24 ms | 63 ms | 11 % | 339 MB | 2,3 s |
+
+Kein Prozess wurde wegen Speichermangels beendet. Wiederholen: `npm run load:system -- 400 10 40 800`.
+
+Der Dauerlauf mit dieser Version wird ergänzt, sobald er abgeschlossen ist.
+
+### Einzelwerte
 
 | Weitere Messung | Wert |
 |---|---|
@@ -53,7 +80,7 @@ Rund 40 ms davon sind Absicht: Der Server bündelt Nachrichten, bevor er sie ver
 | Suche, 1 Mio. Nachrichten, seltenes Wort | p95 65 ms (vorher 3.378 ms, ohne HTTP gemessen) |
 | Datenbank mit 1 Mio. Nachrichten | 383 MB |
 | Server nach der Installation (CI, systemd) | 71 MB |
-| Start-JavaScript der Live-App | 118,7 kB gzip |
+| Start-JavaScript der Live-App | 118,5 kB gzip |
 
 **Grenzen auf dem VPS:** Server höchstens 450 MB, PostgreSQL 128 MB gemeinsamer Speicher und 20 Verbindungen, 400 offene Chats, 2 GB Swap als Reserve. Die 400 sind ein vorsichtiger Startwert.
 
@@ -65,6 +92,7 @@ Rund 40 ms davon sind Absicht: Der Server bündelt Nachrichten, bevor er sie ver
 | Let's-Encrypt-Zertifikat und Erneuerung | Domain |
 | Start nach Neustart des ganzen Servers | VPS |
 | Backup am zweiten Ort, Alarm von außen | VPS und Zielorte |
+| Passkeys mit Fingerabdruck oder Gesicht | echte Geräte |
 | iPhone: Tastatur, Installation, Push, flüssige Effekte | echtes Gerät |
 | Android: Installation, Push | echtes Gerät |
 | VoiceOver, TalkBack, NVDA | Geräte und Personen |

@@ -40,6 +40,7 @@ Seit v0.6.0 gibt es neben der Demo eine Live-App mit eigenem Server: echte Konte
 - [Betrieb und Auslieferung](docs/DEPLOYMENT.md)
 - [Testbericht](docs/TEST_REPORT.md)
 - [Release-Checkliste](docs/RELEASE_CHECKLIST.md)
+- [Entwürfe für Rechtstexte und Moderation (ungeprüft)](docs/rechtsentwuerfe/README.md)
 
 ## Entwicklung
 
@@ -58,6 +59,7 @@ npm run test:server  # Server an echter PostgreSQL
 npm run e2e          # Demo im Browser
 npm run e2e:live     # Live-App im Browser, mehrere Personen
 npm run load         # Lastmessung
+npm run load:system  # Gesamtsystem unter den Grenzen eines kleinen Servers
 npm run release      # Paket für den Server
 ```
 
