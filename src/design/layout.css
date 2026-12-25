@@ -503,6 +503,8 @@
   left: 50%;
   top: calc(var(--demo-bar-h) + var(--safe-top) + 10px);
   transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -512,5 +514,8 @@
   border: 1px solid var(--accent-line);
   box-shadow: var(--shadow-3);
   font-size: var(--fs-sm);
-  white-space: nowrap;
+  line-height: 1.35;
+}
+.update-bar .btn {
+  flex: none;
 }

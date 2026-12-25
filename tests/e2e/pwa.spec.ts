@@ -50,6 +50,15 @@ test('starts offline and offers a new version without losing the draft', async (
   await page.evaluate(() => window.dispatchEvent(new Event('onyviq:check-update')));
   const bar = page.locator('.update-bar');
   await expect(bar).toBeVisible();
+  // Whole on the smallest phone too.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const part of [bar, bar.getByRole('button')]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await page.setViewportSize(size);
   await expect(page.locator('.composer__input').first()).toHaveValue('angefangener Satz');
   await Promise.all([page.waitForEvent('load'), bar.getByRole('button', { name: /aktualisieren|laden/i }).click()]);
   await expect(page.locator('.composer__input').first()).toHaveValue('angefangener Satz');

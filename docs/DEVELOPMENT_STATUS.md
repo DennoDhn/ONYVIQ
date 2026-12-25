@@ -86,6 +86,7 @@ Zusätzlich entstanden ist das Modul **Spiele** (kleine Runden im privaten Gespr
   - In der Kontenverwaltung schloss sich das Fenster eines Kontos, wenn eine ältere Antwort der Liste verspätet eintraf oder das Konto durch die eigene Änderung aus dem Filter fiel.
   - Jede Anmeldung mit Passwort ließ Speicher beim Prozess, bis zu 115 MB. Es war kein Leck im Programm, sondern die Speicherverwaltung des Systems.
   - Bei 200 % Zoom und auf sehr kleinen Telefonen waren Teile der Navigation abgeschnitten.
+  - Der Hinweis auf eine neue Version war auf dem Telefon breiter als der Bildschirm.
   - Unterlängen in Raumnamen waren abgeschnitten, etwa bei „g“.
   - In SAPHIR erschienen Fenster und Karten im Braunton von OBSIDIAN.
   - Die Farbe der Browserleiste passte nach einem Themenwechsel nicht zum Theme.
