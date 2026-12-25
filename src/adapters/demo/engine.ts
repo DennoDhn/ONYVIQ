@@ -1,27 +1,10 @@
 import type { Conversation, Id, Message, PublicProfile, ReactionKind } from '../../domain/types';
 import { createRng, hashString, uid, type Rng } from '../../domain/random';
 import { excerpt } from '../../domain/text';
-import { BOT_COUNT, DM_REPLIES, DM_SCRIPTS, GLOBAL_ROOM_ID, RESPONSES_TO_ME, SEED, THREADS, botId, botProfile, personaProfile } from './seed';
-import {
-  SCENARIOS,
-  allPersonas,
-  appendMessages,
-  currentPersona,
-  dmChannel,
-  emptyChannel,
-  engineHooks,
-  flushPending,
-  meProfile,
-  patchChannel,
-  patchConversation,
-  prependMessages,
-  putChannel,
-  toggleReaction,
-  updateMessage,
-  upsertProfiles,
-  useApp,
-  audit,
-} from '../../state/store';
+import { BOT_COUNT, DM_REPLIES, DM_SCRIPTS, GLOBAL_ROOM_ID, RESPONSES_TO_ME, ROOM_PRESENCE, SEED, THREADS, botId, botProfile, demoEvents, personaProfile } from './seed';
+import { appendMessages, dmChannel, emptyChannel, patchChannel, prependMessages, putChannel, updateMessage, upsertProfiles, useApp } from '../../state/core';
+import { SCENARIOS, allPersonas, currentPersona, demoRooms, meProfile, publicMe, useDemo } from './state';
+import { audit, engineHooks, flushPending, mayAsk, patchConversation, react, syncMe} from './actions';
 
 /**
  * Local demo simulation. Everything here is fictional and runs only in this browser tab.
@@ -43,7 +26,7 @@ const ROOM_WRITERS = 18;
 const rng = createRng(SEED);
 
 function writersFor(): number {
-  return Math.max(SCENARIOS[useApp.getState().demo.scenario].writers, 9);
+  return Math.max(SCENARIOS[useDemo.getState().scenario].writers, 9);
 }
 
 function ensureBots(count: number) {
@@ -140,11 +123,17 @@ class Director {
   }
 }
 
-function pickWith(r: Rng, writers: number, base = 0) {
+/** People under a measure decided in the Council no longer write. */
+function isSilenced(id: Id, channelId: Id): boolean {
+  const m = useDemo.getState().silenced[id];
+  return !!m && m.until > Date.now() && (m.rooms === 'all' || m.rooms.includes(channelId));
+}
+
+function pickWith(r: Rng, writers: number, base = 0, channelId?: Id) {
   return (exclude: Id[]) => {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       const id = botId(base + r.int(0, writers - 1));
-      if (!exclude.includes(id)) return id;
+      if (!exclude.includes(id) && !(channelId && isSilenced(id, channelId))) return id;
     }
     return botId(base + r.int(0, writers - 1));
   };
@@ -218,11 +207,16 @@ class DemoEngine {
     engineHooks.onRequestAccepted = (id) => this.onRequestAccepted(id);
     engineHooks.onImagesAllowed = (id) => this.onImagesAllowed(id);
     engineHooks.onImageConsentAsked = (id) => this.onImageConsentAsked(id);
-    engineHooks.ensureChannel = (id) => this.ensureChannel(id);
+    engineHooks.onStop = () => this.stop();
     document.addEventListener('visibilitychange', () => this.onVisibility());
     window.addEventListener('online', () => this.reconnect());
+    // A real connection loss is treated like the simulated one: nothing is reported as sent.
+    window.addEventListener('offline', () => this.disconnect());
+    if (!navigator.onLine) this.disconnect();
+    useApp.setState({ rooms: demoRooms(), events: demoEvents(), link: 'online' });
+    this.publishPresence();
+    syncMe();
     if (currentPersona()) this.restart();
-    useApp.setState({ ready: true });
   }
 
   /* ----------------------------------------------------------- lifecycle */
@@ -232,8 +226,8 @@ class DemoEngine {
     const persona = currentPersona();
     if (!persona) return;
     ensureBots(Math.max(writersFor(), BOT_COUNT));
-    upsertProfiles(allPersonas(useApp.getState().custom).map(personaProfile));
-    const me = meProfile();
+    upsertProfiles(allPersonas().map(personaProfile));
+    const me = publicMe();
     if (me) upsertProfiles([me]);
     this.ensureChannel(GLOBAL_ROOM_ID);
     this.seedConversations();
@@ -268,17 +262,27 @@ class DemoEngine {
 
   private onVisibility() {
     const hidden = document.hidden;
-    useApp.setState((s) => ({ demo: { ...s.demo, metrics: { ...s.demo.metrics, hidden } } }));
+    useDemo.setState((s) => ({ metrics: { ...s.metrics, hidden } }));
     if (!hidden && this.started) this.scheduleNext();
   }
 
   reconnect() {
-    useApp.setState((s) => ({ demo: { ...s.demo, offline: false } }));
+    useDemo.setState({ offline: false });
+    useApp.setState({ link: 'online', linkNote: null });
     flushPending();
   }
 
+  disconnect(simulated = false) {
+    useDemo.setState({ offline: true });
+    useApp.setState({ link: 'offline', linkNote: simulated ? 'Offline (simuliert). Nachrichten werden gesendet, sobald die Verbindung zurück ist.' : null });
+  }
+
+  private publishPresence() {
+    useApp.setState({ online: { ...ROOM_PRESENCE, [GLOBAL_ROOM_ID]: SCENARIOS[useDemo.getState().scenario].presence + 1 } });
+  }
+
   focusRoom(roomId: Id | null) {
-    this.focusedRoom = roomId;
+    this.focusedRoom = roomId && useApp.getState().rooms.find((r) => r.id === roomId)?.status === 'active' ? roomId : null;
     if (roomId) this.ensureChannel(roomId);
   }
 
@@ -335,15 +339,15 @@ class DemoEngine {
   /* ------------------------------------------------------------ generation */
 
   private currentRate(): number {
-    const { demo } = useApp.getState();
+    const demo = useDemo.getState();
     if (Date.now() < demo.burstUntil) return 100;
     return demo.rateOverride ?? SCENARIOS[demo.scenario].rate;
   }
 
   private scheduleNext() {
     clearTimeout(this.genTimer);
-    const { demo, personaId } = useApp.getState();
-    if (!personaId || !demo.running || document.hidden) return;
+    const demo = useDemo.getState();
+    if (!demo.personaId || !demo.running || document.hidden) return;
     const rate = this.currentRate();
     if (rate >= 8) {
       // High rate: fixed 50ms tick with Poisson-ish counts.
@@ -370,7 +374,7 @@ class DemoEngine {
     if (!s.channels[target]) return;
     const writers = target === GLOBAL_ROOM_ID ? writersFor() : ROOM_WRITERS;
     ensureBots(writers);
-    const step = this.director(target).next(pickWith(rng, writers));
+    const step = this.director(target).next(pickWith(rng, writers, 0, target));
     const msg = makeMessage(target, this.nextSeq(target), step.authorId, step.text, Date.now(), step.replyTo ? { replyTo: { messageId: step.replyTo.id, authorId: step.replyTo.authorId, excerpt: excerpt(step.replyTo.text) } } : {});
     step.done(msg);
     const buffered = this.buffer.get(target) ?? [];
@@ -401,21 +405,21 @@ class DemoEngine {
     const max = this.batchMs.length ? Math.max(...this.batchMs) : 0;
     const s = useApp.getState();
     const totalHeld = Object.values(s.channels).reduce((a, c) => a + c.ids.length, 0);
-    useApp.setState({
-      demo: { ...s.demo, metrics: { ...s.demo.metrics, processedPerSec: this.processed.length, avgBatchMs: avg, maxBatchMs: max, totalHeld, renderedRows: this.rendered } },
-    });
+    useDemo.setState((d) => ({ metrics: { ...d.metrics, processedPerSec: this.processed.length, avgBatchMs: avg, maxBatchMs: max, totalHeld, renderedRows: this.rendered } }));
+    const busy = this.currentRate() >= 1;
+    if (busy !== s.busy) useApp.setState({ busy });
     this.batchMs = this.batchMs.slice(-10);
   }
 
   /** Reactions, typing indicators and presence changes. Calm by design. */
   private ambient() {
     const s = useApp.getState();
-    if (!s.demo.running || document.hidden || !s.personaId) return;
+    if (!useDemo.getState().running || document.hidden || !s.me) return;
     const ch = s.channels[GLOBAL_ROOM_ID];
     const writers = writersFor();
     if (ch && ch.ids.length && rng.chance(0.55)) {
       const m = ch.byId[ch.ids[ch.ids.length - rng.int(1, Math.min(12, ch.ids.length))]!];
-      if (m && m.kind === 'user' && !m.deleted) toggleReaction(GLOBAL_ROOM_ID, m.id, rng.pick(REACTION_KINDS), botId(rng.int(0, writers - 1)));
+      if (m && m.kind === 'user' && !m.deleted) react(GLOBAL_ROOM_ID, m.id, rng.pick(REACTION_KINDS), botId(rng.int(0, writers - 1)));
     }
     if (rng.chance(0.35)) {
       const n = rng.int(1, 3);
@@ -433,14 +437,14 @@ class DemoEngine {
   /* ----------------------------------------------------- reacting to the user */
 
   private onOwnMessage(channelId: Id, m: Message) {
-    const s = useApp.getState();
-    const me = meProfile(s);
+    const me = meProfile();
     if (!me) return;
     if (channelId.startsWith('dm:')) return this.dmReply(channelId, m);
     // Someone reacts, one person answers.
-    this.later(() => toggleReaction(channelId, m.id, rng.pick(REACTION_KINDS), botId(rng.int(0, 20))), rng.int(1200, 3500));
+    this.later(() => react(channelId, m.id, rng.pick(REACTION_KINDS), botId(rng.int(0, 20))), rng.int(1200, 3500));
     if (!rng.chance(0.75)) return;
     const responder = botId(rng.int(0, Math.min(writersFor(), 40) - 1));
+    if (isSilenced(responder, channelId)) return;
     this.later(() => patchChannel(channelId, { typing: [responder] }), 900);
     this.later(() => {
       patchChannel(channelId, { typing: [] });
@@ -475,7 +479,7 @@ class DemoEngine {
 
   private seedConversations() {
     const s = useApp.getState();
-    const me = currentPersona(s);
+    const me = currentPersona();
     if (!me) return;
     const now = Date.now();
     const specs: { peer: number; state: Conversation['state']; requestedBy: 'me' | 'peer'; unread: number; note?: string; script?: number; imageOffer?: boolean; imagesAllowed?: boolean; minutesAgo: number }[] = [
@@ -489,8 +493,9 @@ class DemoEngine {
     for (const spec of specs) {
       const peerId = botId(spec.peer);
       if (s.blocked.includes(peerId)) continue;
+      if (spec.state === 'pending' && !mayAsk(peerId)) continue;
       const id = `conv-${spec.peer}`;
-      const flags = s.convFlags[peerId];
+      const flags = useDemo.getState().convFlags[peerId];
       const conv: Conversation = {
         id,
         peerId,
@@ -654,24 +659,26 @@ class DemoEngine {
   /* ------------------------------------------------------------- controls */
 
   setRunning(running: boolean) {
-    useApp.setState((s) => ({ demo: { ...s.demo, running } }));
+    useDemo.setState({ running });
     if (running) this.scheduleNext();
     else clearTimeout(this.genTimer);
   }
 
   setScenario(scenario: keyof typeof SCENARIOS) {
-    useApp.setState((s) => ({ demo: { ...s.demo, scenario, rateOverride: null } }));
+    useDemo.setState({ scenario, rateOverride: null });
+    this.publishPresence();
+    useApp.setState((s) => ({ rooms: s.rooms.map((r) => (r.id === GLOBAL_ROOM_ID ? { ...r, policy: { ...r.policy, slowModeSeconds: SCENARIOS[scenario].slowMode } } : r)) }));
     ensureBots(writersFor());
     this.scheduleNext();
   }
 
   setRate(rate: number | null) {
-    useApp.setState((s) => ({ demo: { ...s.demo, rateOverride: rate } }));
+    useDemo.setState({ rateOverride: rate });
     this.scheduleNext();
   }
 
   burst(seconds = 3) {
-    useApp.setState((s) => ({ demo: { ...s.demo, burstUntil: Date.now() + seconds * 1000 } }));
+    useDemo.setState({ burstUntil: Date.now() + seconds * 1000 });
     this.scheduleNext();
     this.later(() => this.scheduleNext(), seconds * 1000 + 20);
   }

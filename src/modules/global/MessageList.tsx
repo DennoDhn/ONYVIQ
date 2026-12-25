@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { ArrowDown, AtSign, Pause, Play } from 'lucide-react';
 import type { Density, Id, Message, PublicProfile } from '../../domain/types';
+import { Button } from '../../design/components/primitives';
+import { isDirect, useApp } from '../../state/core';
 import { MessageRow, type RowAction } from './MessageRow';
 
 /**
@@ -37,6 +39,11 @@ interface Props {
   density: Density;
   blocked: Set<Id>;
   hiddenIds: Set<Id>;
+  /** Nothing has arrived yet. */
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
+  channelId: Id;
   historyLeft: number;
   loadingOlder: boolean;
   onLoadOlder: () => void;
@@ -64,12 +71,16 @@ function dayLabel(t: number): string {
 
 export function MessageList(p: Props) {
   const { list } = p;
+  const offline = useApp((s) => s.link !== 'online');
+  const readSeq = useApp((s) => (isDirect(p.channelId) ? (s.conversations[p.channelId.slice(3)]?.peerReadSeq ?? 0) : 0));
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [follow, setFollow] = useState(true);
   const [startId, setStartId] = useState<Id | null>(null);
   const [endId, setEndId] = useState<Id | null>(null);
   const [highlight, setHighlight] = useState<Id | null>(null);
+  /** The one row that takes part in the tab order. Arrow keys move it. */
+  const [active, setActive] = useState<Id | null>(null);
   const anchor = useRef<{ id: Id; offset: number } | null>(null);
   const wantOlder = useRef(false);
   const seen = useRef(new Set<Id>());
@@ -258,6 +269,19 @@ export function MessageList(p: Props) {
     if (e.deltaY < 0) hold(400);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
+    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-focus]');
+    if (row && row === e.target && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      const all = [...scroller.current!.querySelectorAll<HTMLElement>('[data-focus]')];
+      const next = all[all.indexOf(row) + (e.key === 'ArrowUp' ? -1 : 1)];
+      e.preventDefault();
+      if (next) {
+        hold(500);
+        setActive(next.dataset.focus!);
+        next.focus({ preventScroll: true });
+        next.scrollIntoView({ block: 'nearest' });
+      }
+      return;
+    }
     if (e.key === 'PageUp' || e.key === 'ArrowUp' || e.key === 'Home') hold(500);
   };
   const onPointerDown = (e: React.PointerEvent) => {
@@ -324,6 +348,8 @@ export function MessageList(p: Props) {
     }
   }
 
+  const last = visible.findLast((m) => m.kind === 'user')?.id;
+  const tabRow = active && visible.some((m) => m.id === active) ? active : last;
   for (const m of visible) {
     if (!prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString()) {
       rows.push(
@@ -342,8 +368,9 @@ export function MessageList(p: Props) {
     }
     rows.push(
       <MessageRow
-        key={m.id}
+        key={m.clientId ? `${m.authorId}:${m.clientId}` : m.id}
         message={m}
+        inTabOrder={m.id === tabRow}
         author={p.profiles[m.authorId]}
         meId={p.meId}
         meNick={p.meNick}
@@ -359,6 +386,8 @@ export function MessageList(p: Props) {
         reduceCosmetics={p.reduceCosmetics}
         allowLinks={p.allowLinks}
         quickTools={!isTouch}
+        offline={offline}
+        read={own && !!m.seq && m.seq <= readSeq}
         onAction={p.onAction}
       />,
     );
@@ -383,7 +412,20 @@ export function MessageList(p: Props) {
         aria-label="Nachrichtenverlauf"
         tabIndex={-1}
       >
-        {n === 0 && !p.loadingOlder ? (
+        {n === 0 && p.error ? (
+          <div className="mlist__empty" role="alert">
+            <p>{p.error}</p>
+            <Button size="sm" onClick={p.onRetry}>
+              Erneut versuchen
+            </Button>
+          </div>
+        ) : n === 0 && p.loading ? (
+          <div className="mlist__empty" aria-busy="true">
+            <div className="list-skeleton" role="status" aria-label="Nachrichten werden geladen">
+              <span /> <span /> <span />
+            </div>
+          </div>
+        ) : n === 0 && !p.loadingOlder ? (
           <div className="mlist__empty">{p.emptyLabel}</div>
         ) : (
           <div className={`mlist__content mlist__content--${p.density}`} ref={content}>

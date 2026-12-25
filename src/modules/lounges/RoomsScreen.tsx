@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Info, Lightbulb, Lock, MoreHorizontal, Star } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Info, Lightbulb, Lock, LogOut, MoreHorizontal, Settings2, Star } from 'lucide-react';
 import type { Room } from '../../domain/types';
-import { allRooms, proposeRoom, roomById, slowModeFor, toggleFavoriteRoom, useApp } from '../../state/store';
+import { permit, proposeRoom, setMembership, slowModeFor, toggleFavoriteRoom, useApp, useRoom, writeBlock } from '../../state/store';
 import { navigate } from '../../app/router';
-import { engine } from '../../adapters/demo/engine';
-import { EVENTS, eventStart } from '../../adapters/demo/seed';
+import { RoomAdmin } from '#adapter/ui';
 import { Sheet } from '../../design/components/Sheet';
 import { Button, EmptyState, IconButton } from '../../design/components/primitives';
 import { ChatView } from '../global/ChatView';
@@ -14,7 +13,7 @@ import { RoomEmblem, Subline } from '../global/parts';
 type Tab = 'lounges' | 'topics' | 'favorites';
 
 export function RoomsScreen({ roomId }: { roomId?: string }) {
-  const room = roomId ? roomById(roomId) : undefined;
+  const room = useRoom(roomId ?? '');
   const valid = room && room.category !== 'global';
   return (
     <div className={`screen screen--split ${roomId ? 'has-detail' : ''}`}>
@@ -40,7 +39,8 @@ function RoomList({ activeId }: { activeId?: string }) {
   const favorites = useApp((s) => s.favoritesRooms);
   const [tab, setTab] = useState<Tab>('lounges');
   const [proposeOpen, setProposeOpen] = useState(false);
-  const rooms = useMemo(() => allRooms().filter((r) => r.category !== 'global'), []);
+  const all = useApp((s) => s.rooms);
+  const rooms = useMemo(() => all.filter((r) => r.category !== 'global'), [all]);
   const shown = useMemo(() => {
     if (tab === 'favorites') return rooms.filter((r) => favorites.includes(r.id));
     return rooms.filter((r) => (tab === 'lounges' ? r.category === 'lounge' : r.category === 'topic'));
@@ -70,8 +70,8 @@ function RoomList({ activeId }: { activeId?: string }) {
         />
       </div>
       {shown.length === 0 ? (
-        <EmptyState icon={<Star size={22} />} title="Noch keine Favoriten">
-          Markiere Räume mit dem Stern, um sie hier schnell wiederzufinden.
+        <EmptyState icon={<Star size={22} />} title={tab === 'favorites' ? 'Noch keine Favoriten' : 'Hier gibt es noch keine Räume'}>
+          {tab === 'favorites' ? 'Markiere Räume mit dem Stern, um sie hier schnell wiederzufinden.' : 'Schlage einen Raum vor, wenn dir ein Thema fehlt.'}
         </EmptyState>
       ) : (
         <ul className="room-list">
@@ -89,7 +89,8 @@ const timeFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-di
 
 function RoomItem({ room, active, favorite }: { room: Room; active: boolean; favorite: boolean }) {
   const closed = room.status !== 'active';
-  const event = EVENTS.find((e) => e.roomId === room.id);
+  const event = useApp((s) => s.events.find((e) => e.roomId === room.id));
+  const online = useApp((s) => s.online[room.id]);
   return (
     <li className={`room-item ${active ? 'is-active' : ''} ${closed ? 'is-closed' : ''}`}>
       <button className="room-item__main" onClick={() => navigate(`/rooms/${room.id}`)} aria-current={active ? 'page' : undefined}>
@@ -104,10 +105,15 @@ function RoomItem({ room, active, favorite }: { room: Room; active: boolean; fav
               </span>
             ) : (
               <>
-                <span className="num">{room.simulatedPresence}</span>&nbsp;online
+                {online !== undefined && (
+                  <span>
+                    <span className="num">{online}</span>&nbsp;online
+                  </span>
+                )}
+                {room.joined === false && <span>Beitritt möglich</span>}
                 {event && (
                   <span className="room-item__event">
-                    · <span className="num">{timeFmt.format(eventStart(event))}</span> {event.title}
+                    · <span className="num">{timeFmt.format(event.startsAt)}</span> {event.title}
                   </span>
                 )}
               </>
@@ -125,13 +131,13 @@ function RoomItem({ room, active, favorite }: { room: Room; active: boolean; fav
 function RoomChat({ room }: { room: Room }) {
   const [infoOpen, setInfoOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const slow = useApp((s) => slowModeFor(room.id, s));
   const favorite = useApp((s) => s.favoritesRooms.includes(room.id));
-  useEffect(() => {
-    engine.focusRoom(room.status === 'active' ? room.id : null);
-    engine.ensureChannel(room.id);
-    return () => engine.focusRoom(null);
-  }, [room.id, room.status]);
+  const online = useApp((s) => s.online[room.id]);
+  const blocked = useApp((s) => writeBlock(room.id, s));
+  const banned = useApp((s) => s.bannedRooms.includes(room.id));
+  const mayManage = useApp((s) => permit('room.update', { scope: { kind: 'room', id: room.id } }, s).allowed || permit('room.update.own', { scope: { kind: 'room', id: room.id }, ownerId: room.hostId }, s).allowed);
   const closed = room.status !== 'active';
   return (
     <>
@@ -139,7 +145,7 @@ function RoomChat({ room }: { room: Room }) {
         channelId={room.id}
         kind="room"
         title={room.name}
-        subtitle={<Subline channelId={room.id} presence={closed ? undefined : room.simulatedPresence} extra={closed ? 'Archivierter Raum' : undefined} />}
+        subtitle={<Subline channelId={room.id} presence={closed ? undefined : online} extra={closed ? 'Archivierter Raum' : undefined} />}
         emblem={<RoomEmblem room={room} size={38} />}
         onBack={() => navigate('/rooms')}
         onTitle={() => setInfoOpen(true)}
@@ -147,7 +153,19 @@ function RoomChat({ room }: { room: Room }) {
         placeholder={`Nachricht in ${room.name}`}
         maxLength={room.policy.maxLength}
         slowModeSeconds={slow}
-        composerDisabled={closed ? 'Dieser Raum ist geschlossen. Nur Lesen möglich.' : undefined}
+        composerDisabled={blocked}
+        footer={
+          !closed && !banned && room.joined === false ? (
+            <div className="conv-gate">
+              <p>Du liest mit. Tritt dem Raum bei, um mitzuschreiben.</p>
+              <div className="conv-gate__actions">
+                <Button variant="primary" onClick={() => void setMembership(room.id, true)}>
+                  Raum beitreten
+                </Button>
+              </div>
+            </div>
+          ) : undefined
+        }
         banner={room.announcement && !closed ? <div className="banner banner--accent">{room.announcement}</div> : undefined}
         actions={<IconButton label="Mehr zum Raum" icon={<MoreHorizontal size={19} />} onClick={() => setMenuOpen(true)} />}
       />
@@ -163,9 +181,24 @@ function RoomChat({ room }: { room: Room }) {
               <Info size={18} aria-hidden="true" /> Rauminfo und Regeln
             </button>
           </li>
+          {room.joined && RoomAdmin !== null && (
+            <li>
+              <button className="menu__item" onClick={() => (void setMembership(room.id, false), setMenuOpen(false))}>
+                <LogOut size={18} aria-hidden="true" /> Raum verlassen
+              </button>
+            </li>
+          )}
+          {mayManage && RoomAdmin !== null && (
+            <li>
+              <button className="menu__item" onClick={() => (setMenuOpen(false), setAdminOpen(true))}>
+                <Settings2 size={18} aria-hidden="true" /> Raum verwalten
+              </button>
+            </li>
+          )}
         </ul>
       </Sheet>
       <RoomInfo room={room} open={infoOpen} onClose={() => setInfoOpen(false)} />
+      {RoomAdmin !== null && adminOpen && <RoomAdmin room={room} onClose={() => setAdminOpen(false)} />}
     </>
   );
 }
@@ -218,7 +251,8 @@ function RoomInfo({ room, open, onClose }: { room: Room; open: boolean; onClose:
 function ProposeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
-  const valid = name.trim().length >= 3 && desc.trim().length >= 10;
+  const [busy, setBusy] = useState(false);
+  const valid = !busy && name.trim().length >= 3 && desc.trim().length >= 10;
   return (
     <Sheet
       open={open}
@@ -234,8 +268,11 @@ function ProposeSheet({ open, onClose }: { open: boolean; onClose: () => void })
           <Button
             variant="primary"
             disabled={!valid}
-            onClick={() => {
-              proposeRoom(name, desc);
+            onClick={async () => {
+              setBusy(true);
+              const done = await proposeRoom(name, desc);
+              setBusy(false);
+              if (!done) return;
               setName('');
               setDesc('');
               onClose();

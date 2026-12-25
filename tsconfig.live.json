@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.live.tsbuildinfo",
+    "paths": {
+      "#adapter": ["./src/adapters/api/index.ts"],
+      "#adapter/ui": ["./src/adapters/api/ui/index.tsx"],
+      "#portraits": ["./src/adapters/api/portraits.ts"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["src/adapters/demo"]
+}

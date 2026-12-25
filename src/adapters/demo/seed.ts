@@ -1,4 +1,4 @@
-import type { Interest, PermissionGrant, PortraitId, PresenceState, PublicProfile, Rank, Room, TitleId } from '../../domain/types';
+import type { CommunityEvent, Interest, PermissionGrant, PortraitId, PresenceState, PublicProfile, Rank, Room, TitleId } from '../../domain/types';
 import { createRng, hashString } from '../../domain/random';
 
 /**
@@ -111,7 +111,6 @@ export const ROOMS: Room[] = [
     glyph: '◎',
     moderatorIds: ['p-selin'],
     rules: ['Respektvoll bleiben.', 'Keine privaten Kontaktdaten öffentlich teilen.', 'Keine Werbung, kein Spam.', 'Keine Bilder oder Videos im Global Chat.'],
-    simulatedPresence: 0,
   },
   {
     id: 'r-midnight',
@@ -127,7 +126,6 @@ export const ROOMS: Room[] = [
     moderatorIds: ['p-selin'],
     rules: ['Leise Töne, gute Gespräche.', 'Kennenlernen mit Respekt.'],
     announcement: 'Freitag ab 23 Uhr: „Lieblingsplatten der Nacht“.',
-    simulatedPresence: 214,
   },
   {
     id: 'r-stammtisch',
@@ -143,7 +141,6 @@ export const ROOMS: Room[] = [
     moderatorIds: ['p-selin'],
     rules: ['Jede Meinung darf an den Tisch – freundlich bleiben.'],
     announcement: 'Dienstag 20 Uhr: Stammtisch-Runde mit Edda.',
-    simulatedPresence: 96,
   },
   {
     id: 'r-motor',
@@ -157,7 +154,6 @@ export const ROOMS: Room[] = [
     glyph: '⌁',
     moderatorIds: [],
     rules: ['Fachsimpeln erwünscht.'],
-    simulatedPresence: 61,
   },
   {
     id: 'r-afterhours',
@@ -171,7 +167,6 @@ export const ROOMS: Room[] = [
     glyph: '✦',
     moderatorIds: ['p-selin'],
     rules: ['Flirten mit Respekt. Ein Nein ist ein Nein.', 'Keine expliziten Inhalte.'],
-    simulatedPresence: 143,
   },
   {
     id: 'r-tech',
@@ -185,7 +180,6 @@ export const ROOMS: Room[] = [
     glyph: '⌘',
     moderatorIds: [],
     rules: ['Hilfe unter Mitgliedern ersetzt keinen offiziellen Support.'],
-    simulatedPresence: 37,
   },
   {
     id: 'r-work',
@@ -199,7 +193,6 @@ export const ROOMS: Room[] = [
     glyph: '▤',
     moderatorIds: [],
     rules: ['Keine Personalunterlagen oder Dokumente posten.'],
-    simulatedPresence: 22,
   },
   {
     id: 'r-music',
@@ -213,7 +206,6 @@ export const ROOMS: Room[] = [
     glyph: '♪',
     moderatorIds: [],
     rules: [],
-    simulatedPresence: 48,
   },
   {
     id: 'r-archive',
@@ -227,11 +219,13 @@ export const ROOMS: Room[] = [
     glyph: '❄',
     moderatorIds: [],
     rules: [],
-    simulatedPresence: 0,
   },
 ];
 
-export const GLOBAL_ROOM_ID = 'global';
+/** Simulated presence, always labelled as such. */
+export const ROOM_PRESENCE: Record<string, number> = { 'r-midnight': 214, 'r-stammtisch': 96, 'r-motor': 61, 'r-afterhours': 143, 'r-tech': 37, 'r-work': 22, 'r-music': 48, 'r-archive': 0 };
+
+export { GLOBAL_ROOM_ID } from '../../state/core';
 
 /* ------------------------------------------------------------------ bots */
 
@@ -462,21 +456,15 @@ export const DM_REPLIES = [
 
 /* ---------------------------------------------------------------- events */
 
-export interface CommunityEvent {
-  id: string;
-  title: string;
-  roomId: string;
-  hostNick: string;
+interface DemoEvent extends Omit<CommunityEvent, 'startsAt'> {
   /** Offset in minutes from "now" when the demo starts, so the demo always shows upcoming events. */
   startsInMinutes: number;
-  durationMinutes: number;
-  description: string;
 }
 
-export const EVENTS: CommunityEvent[] = [
-  { id: 'e-1', title: 'Stammtisch-Runde', roomId: 'r-stammtisch', hostNick: 'Edda', startsInMinutes: 95, durationMinutes: 90, description: 'Offene Runde: Was hat euch diese Woche bewegt?' },
-  { id: 'e-2', title: 'Lieblingsplatten der Nacht', roomId: 'r-midnight', hostNick: 'Anker', startsInMinutes: 60 * 26, durationMinutes: 120, description: 'Jeder bringt einen Song mit und erzählt die Geschichte dazu.' },
-  { id: 'e-3', title: 'Technik-Sprechstunde', roomId: 'r-tech', hostNick: 'Hauke', startsInMinutes: 60 * 50, durationMinutes: 60, description: 'Fragen rund um Handy und PC – Mitglieder helfen Mitgliedern.' },
+export const EVENTS: DemoEvent[] = [
+  { id: 'e-1', title: 'Stammtisch-Runde', roomId: 'r-stammtisch', hostNick: 'Edda', startsInMinutes: 95, description: 'Offene Runde: Was hat euch diese Woche bewegt?' },
+  { id: 'e-2', title: 'Lieblingsplatten der Nacht', roomId: 'r-midnight', hostNick: 'Anker', startsInMinutes: 60 * 26, description: 'Jeder bringt einen Song mit und erzählt die Geschichte dazu.' },
+  { id: 'e-3', title: 'Technik-Sprechstunde', roomId: 'r-tech', hostNick: 'Hauke', startsInMinutes: 60 * 50, description: 'Fragen rund um Handy und PC – Mitglieder helfen Mitgliedern.' },
 ];
 
 const EVENT_EPOCH = Date.now();
@@ -485,3 +473,5 @@ export function eventStart(e: { startsInMinutes: number }): number {
   const q15 = 15 * 60_000;
   return Math.round((EVENT_EPOCH + e.startsInMinutes * 60_000) / q15) * q15;
 }
+
+export const demoEvents = (): CommunityEvent[] => EVENTS.map(({ startsInMinutes, ...e }) => ({ ...e, startsAt: eventStart({ startsInMinutes }) }));

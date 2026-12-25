@@ -1,5 +1,8 @@
 node_modules
 dist
+dist-live
+dist-server
+release
 dev-dist
 test-results
 playwright-report

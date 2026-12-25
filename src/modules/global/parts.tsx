@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { Id, PublicProfile, Room } from '../../domain/types';
 import { LogoMark } from '../../design/Logo';
+import { TEXT } from '#adapter/ui';
 import { useApp } from '../../state/store';
 
 export const RoomEmblem = memo(function RoomEmblem({ room, size = 40 }: { room: Pick<Room, 'hue' | 'glyph' | 'category'>; size?: number }) {
@@ -27,14 +28,24 @@ function typingText(ids: Id[], profiles: Record<Id, PublicProfile>): string {
 }
 
 /** Fixed-height subline: presence count or typing indicator, never shifting the header. */
-export function Subline({ channelId, presence, simulated = true, extra, lead }: { channelId: Id; presence?: number; simulated?: boolean; extra?: string; lead?: string }) {
+export function Subline({ channelId, presence, extra, lead }: { channelId: Id; presence?: number; extra?: string; lead?: string }) {
   const typing = useApp((s) => s.channels[channelId]?.typing);
   const profiles = useApp((s) => s.profiles);
   const blocked = useApp((s) => s.blocked);
   const t = typingText((typing ?? []).filter((id) => !blocked.includes(id)), profiles);
+  const mark = lead && (
+    <>
+      <span className="subline__lead">{lead}</span>
+      <span className="subline__dot" aria-hidden="true">
+        •
+      </span>
+    </>
+  );
   return (
     <span className="subline">
       {t ? (
+        <>
+        {mark}
         <span className="subline__typing" aria-live="polite">
           <span className="typing-dots" aria-hidden="true">
             <i />
@@ -43,16 +54,10 @@ export function Subline({ channelId, presence, simulated = true, extra, lead }: 
           </span>
           <span className="truncate">{t}</span>
         </span>
+        </>
       ) : (
         <span className="subline__presence">
-          {lead && (
-            <>
-              <span className="subline__lead">{lead}</span>
-              <span className="subline__dot" aria-hidden="true">
-                •
-              </span>
-            </>
-          )}
+          {mark}
           {presence !== undefined && (
             <>
               <span className="presence-dot presence-dot--online presence-dot--inline" aria-hidden="true" />
@@ -60,7 +65,7 @@ export function Subline({ channelId, presence, simulated = true, extra, lead }: 
             </>
           )}
           {extra && <span className="subline__extra">{extra}</span>}
-          {simulated && <span className="subline__sim">&nbsp;· simuliert</span>}
+          {TEXT.simulated && !lead && <span className="subline__sim">&nbsp;· {TEXT.simulated}</span>}
         </span>
       )}
     </span>

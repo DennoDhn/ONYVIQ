@@ -1,5 +1,5 @@
 import { forwardRef, memo, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { portraitFor } from '../eclipse/onyviq/portraits';
+import { portraitFor } from '#portraits';
 import type { PresenceState, PublicProfile, Rank, TitleId } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 
@@ -138,6 +138,7 @@ export const PRESENCE_LABEL: Record<PresenceState, string> = {
   dnd: 'Nicht stören',
   open: 'Offen für Gespräche',
   invisible: 'Unsichtbar',
+  offline: 'Offline',
 };
 
 export function PresenceLabel({ state }: { state: PresenceState }) {

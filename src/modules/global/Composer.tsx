@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CornerUpLeft, ImagePlus, Pencil, Smile, Timer, X } from 'lucide-react';
 import type { Id, Message, MessageImage, PublicProfile } from '../../domain/types';
-import { checkSend, DEFAULT_SEND_POLICY } from '../../domain/rateLimit';
 import { graphemeLength, validateMessage, validationMessage } from '../../domain/text';
 import { EMOJI_GROUPS, pushRecentEmoji, recentEmojis } from './emoji';
-import { useApp } from '../../state/store';
+import { ImagePicker, TEXT } from '#adapter/ui';
+import { checkOutgoing, sendTyping, useApp } from '../../state/store';
 import { ui } from '../../state/ui';
 import { Avatar } from '../../design/components/primitives';
 import { EclipseSendButton } from '../../design/eclipse/Eclipse';
@@ -12,7 +12,7 @@ import { EclipseSendButton } from '../../design/eclipse/Eclipse';
 const drafts = new Map<Id, string>();
 try {
   const raw = sessionStorage.getItem('onyviq.drafts');
-  if (raw) for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, string>)) drafts.set(k, v);
+  if (raw) for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, unknown>)) if (typeof v === 'string' && k.includes('|')) drafts.set(k, v);
 } catch {
   /* ignore */
 }
@@ -24,11 +24,16 @@ function saveDrafts() {
   }
 }
 
-export const DEMO_IMAGES: MessageImage[] = [
-  { src: 'demo/weser-sunset.svg', alt: 'Illustration: Sonnenuntergang über einem Fluss (fiktives Demo-Bild)', width: 1200, height: 800 },
-  { src: 'demo/harbour-night.svg', alt: 'Illustration: Hafen bei Nacht mit Lichtern (fiktives Demo-Bild)', width: 1200, height: 800 },
-  { src: 'demo/coffee-table.svg', alt: 'Illustration: Kaffeetasse auf einem Holztisch (fiktives Demo-Bild)', width: 1200, height: 900 },
-];
+/** Drafts belong to one person on one device: another account or persona never sees them. */
+const draftKey = (channelId: Id) => `${useApp.getState().me?.id ?? ''}|${channelId}`;
+window.addEventListener('onyviq:forget', () => {
+  drafts.clear();
+  try {
+    sessionStorage.removeItem('onyviq.drafts');
+  } catch {
+    /* ignore */
+  }
+});
 
 interface Props {
   channelId: Id;
@@ -39,8 +44,9 @@ interface Props {
   replyNick?: string;
   editing: Message | null;
   onCancelContext: () => void;
-  onSend: (text: string, image?: MessageImage) => void;
-  onEdit: (text: string) => void;
+  /** Both return why it was refused, or null. */
+  onSend: (text: string, image?: MessageImage) => string | null;
+  onEdit: (text: string) => Promise<string | null>;
   disabledReason?: string;
   allowImages: boolean;
   mentionPool: PublicProfile[];
@@ -59,7 +65,7 @@ function useCountdown(until: number) {
 export function Composer(p: Props) {
   const narrow = useNarrow();
   const ref = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(() => drafts.get(p.channelId) ?? '');
+  const [text, setText] = useState(() => drafts.get(draftKey(p.channelId)) ?? '');
   const [error, setError] = useState<string | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [imagesOpen, setImagesOpen] = useState(false);
@@ -70,7 +76,6 @@ export function Composer(p: Props) {
   const [caret, setCaret] = useState(0);
   const enterPref = useApp((s) => s.prefs.enter);
   const sendLog = useApp((s) => s.sendLog[p.channelId]);
-  const recentOwn = useApp((s) => s.recentOwn[p.channelId]);
   const [blockedUntil, setBlockedUntil] = useState(0);
   const [sending, setSending] = useState(false);
   const [sentCount, setSentCount] = useState(0);
@@ -80,13 +85,16 @@ export function Composer(p: Props) {
 
   // Channel switch: restore that channel's draft.
   useEffect(() => {
-    setText(drafts.get(p.channelId) ?? '');
+    setText(drafts.get(draftKey(p.channelId)) ?? '');
     setError(null);
     setImage(null);
   }, [p.channelId]);
 
   // Editing: prefill.
+  const wasEditing = useRef(false);
   useEffect(() => {
+    if (!p.editing && wasEditing.current) setText(drafts.get(draftKey(p.channelId)) ?? '');
+    wasEditing.current = !!p.editing;
     if (p.editing) {
       setText(p.editing.text);
       requestAnimationFrame(() => {
@@ -95,7 +103,7 @@ export function Composer(p: Props) {
         ref.current?.setSelectionRange(len, len);
       });
     }
-  }, [p.editing]);
+  }, [p.editing, p.channelId]);
 
   useEffect(() => {
     if (p.replyTo) ref.current?.focus();
@@ -116,12 +124,25 @@ export function Composer(p: Props) {
     el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
   }, [text]);
 
+  // Tell the others while something is being written, at most every three seconds.
+  const typedAt = useRef(0);
+  const stopTyping = useCallback(() => {
+    if (typedAt.current) sendTyping(p.channelId, false);
+    typedAt.current = 0;
+  }, [p.channelId]);
+  useEffect(() => stopTyping, [stopTyping]);
+
   const update = (v: string) => {
     setText(v);
     setError(null);
     if (!p.editing) {
-      if (v) drafts.set(p.channelId, v);
-      else drafts.delete(p.channelId);
+      if (!v) stopTyping();
+      else if (Date.now() - typedAt.current > 3000) {
+        typedAt.current = Date.now();
+        sendTyping(p.channelId, true);
+      }
+      if (v) drafts.set(draftKey(p.channelId), v);
+      else drafts.delete(draftKey(p.channelId));
       saveDrafts();
     }
   };
@@ -154,28 +175,26 @@ export function Composer(p: Props) {
   /* -------------------------------------------------------------- submit */
 
   const length = graphemeLength(text);
-  const canSend = (!!text.trim() || !!image) && !p.disabledReason && wait === 0 && length <= p.maxLength;
+  const canSend = (!!text.trim() || !!image) && !p.disabledReason && (wait === 0 || !!p.editing) && length <= p.maxLength;
 
-  const submit = useCallback(() => {
+  const submit = useCallback(async () => {
     if (p.disabledReason) return;
     if (p.editing) {
       const issue = validateMessage(text, { maxLength: p.maxLength });
       if (issue) return setError(validationMessage(issue));
-      p.onEdit(text);
-      setText(drafts.get(p.channelId) ?? '');
+      setError(null);
+      const refused = await p.onEdit(text);
+      if (refused) setError(refused);
       return;
     }
-    if (!image) {
-      const issue = validateMessage(text, { maxLength: p.maxLength, recentOwnTexts: recentOwn });
-      if (issue) return setError(validationMessage(issue));
+    const refused = checkOutgoing(p.channelId, text, image ?? undefined);
+    if (refused) {
+      if (refused.waitMs) setBlockedUntil(Date.now() + refused.waitMs);
+      return setError(refused.message);
     }
-    const check = checkSend(sendLog ?? [], Date.now(), { ...DEFAULT_SEND_POLICY, slowModeSeconds: p.slowModeSeconds });
-    if (!check.ok) {
-      setBlockedUntil(Date.now() + check.waitMs);
-      setError(check.reason === 'slow-mode' ? 'Slow Mode ist aktiv. Gleich kannst du wieder schreiben.' : 'Kurz durchatmen – du hast gerade viele Nachrichten gesendet.');
-      return;
-    }
-    p.onSend(text, image ?? undefined);
+    const failed = p.onSend(text, image ?? undefined);
+    if (failed) return setError(failed);
+    stopTyping();
     // Short confirmation on the send blade: one light sweep, the plane lifts off and returns.
     clearTimeout(sendTimer.current);
     setSending(true);
@@ -183,11 +202,11 @@ export function Composer(p: Props) {
     sendTimer.current = setTimeout(() => setSending(false), 620);
     setText('');
     setImage(null);
-    drafts.delete(p.channelId);
+    drafts.delete(draftKey(p.channelId));
     saveDrafts();
     setEmojiOpen(false);
     ref.current?.focus();
-  }, [p, text, image, recentOwn, sendLog]);
+  }, [p, text, image, stopTyping]);
 
   const isTouch = typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches;
   const enterSends = enterPref === 'send' || (enterPref === 'auto' && !isTouch);
@@ -210,13 +229,12 @@ export function Composer(p: Props) {
       if (p.editing || p.replyTo) {
         e.preventDefault();
         p.onCancelContext();
-        if (p.editing) setText(drafts.get(p.channelId) ?? '');
       }
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && enterSends) {
       e.preventDefault();
-      submit();
+      void submit();
     }
   };
 
@@ -252,31 +270,13 @@ export function Composer(p: Props) {
 
       {emojiOpen && <EmojiPanel onPick={addEmoji} onClose={() => setEmojiOpen(false)} />}
 
-      {imagesOpen && (
-        <div className="image-pick" role="dialog" aria-label="Demo-Bild auswählen">
-          <p className="image-pick__note">Nur fiktive, lokal mitgelieferte Demo-Bilder. Es wird nichts hochgeladen.</p>
-          <div className="image-pick__grid">
-            {DEMO_IMAGES.map((img) => (
-              <button
-                key={img.src}
-                className="image-pick__item"
-                onClick={() => {
-                  setImage(img);
-                  setImagesOpen(false);
-                }}
-              >
-                <img src={img.src} alt={img.alt} />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {imagesOpen && <ImagePicker channelId={p.channelId} onPick={(img) => (setImage(img), setImagesOpen(false))} onClose={() => setImagesOpen(false)} />}
 
       {(p.replyTo || p.editing || image) && (
         <div className="composer-context">
           {p.editing ? <Pencil size={14} aria-hidden="true" /> : p.replyTo ? <CornerUpLeft size={14} aria-hidden="true" /> : <ImagePlus size={14} aria-hidden="true" />}
           <div className="composer-context__text">
-            <span className="composer-context__label">{p.editing ? 'Nachricht bearbeiten' : p.replyTo ? `Antwort an ${p.replyNick ?? ''}` : 'Demo-Bild angehängt'}</span>
+            <span className="composer-context__label">{p.editing ? 'Nachricht bearbeiten' : p.replyTo ? `Antwort an ${p.replyNick ?? ''}` : TEXT.imageAttached}</span>
             <span className="composer-context__excerpt truncate">{p.editing ? p.editing.text : p.replyTo ? p.replyTo.text : image?.alt}</span>
           </div>
           <button
@@ -284,10 +284,7 @@ export function Composer(p: Props) {
             aria-label="Abbrechen"
             onClick={() => {
               if (image && !p.replyTo && !p.editing) setImage(null);
-              else {
-                p.onCancelContext();
-                if (p.editing) setText(drafts.get(p.channelId) ?? '');
-              }
+              else p.onCancelContext();
             }}
           >
             <X size={16} />
@@ -301,7 +298,7 @@ export function Composer(p: Props) {
           <Smile size={23} strokeWidth={1.6} aria-hidden="true" />
         </button>
         {p.allowImages && (
-          <button className={`composer__tool ${imagesOpen ? 'is-on' : ''}`} aria-label="Demo-Bild anhängen" aria-expanded={imagesOpen} onClick={() => setImagesOpen((v) => !v)} disabled={!!p.disabledReason}>
+          <button className={`composer__tool ${imagesOpen ? 'is-on' : ''}`} aria-label={TEXT.attachImage} aria-expanded={imagesOpen} onClick={() => setImagesOpen((v) => !v)} disabled={!!p.disabledReason}>
             <ImagePlus size={20} aria-hidden="true" />
           </button>
         )}
@@ -328,6 +325,7 @@ export function Composer(p: Props) {
           enterKeyHint={enterSends ? 'send' : 'enter'}
           aria-describedby={`composer-hint-${p.channelId}`}
           maxLength={p.maxLength * 4}
+          aria-invalid={!!error || undefined}
           autoComplete="off"
           spellCheck
         />
@@ -337,7 +335,7 @@ export function Composer(p: Props) {
               {p.maxLength - length}
             </span>
           )}
-          {wait > 0 ? (
+          {wait > 0 && !p.editing ? (
             <span className="composer__wait num" role="timer" aria-label={`Slow Mode, noch ${Math.ceil(wait / 1000)} Sekunden`}>
               <Timer size={14} aria-hidden="true" />
               {Math.ceil(wait / 1000)}
@@ -345,7 +343,7 @@ export function Composer(p: Props) {
           ) : (
             <EclipseSendButton
               label={p.editing ? 'Änderung speichern' : 'Senden'}
-              onClick={submit}
+              onClick={() => void submit()}
               disabled={!canSend}
               ready={canSend}
               sending={sending}

@@ -313,6 +313,10 @@
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--text-4);
 }
+.presence-dot--offline {
+  background: var(--text-4);
+  opacity: 0.55;
+}
 .presence-label {
   display: inline-flex;
   align-items: center;
@@ -1353,4 +1357,137 @@ code {
 .logo-mark--animated .logo-mark__spark {
   transform-origin: 53.4px 10.6px;
   animation: spark-ignite 1300ms var(--ease-spring) 500ms both;
+}
+
+/* ------------------------------------------------ account, council, entry */
+
+.form-error {
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  background: var(--danger-soft, var(--warning-soft));
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+.entry-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  margin: 28px auto 0;
+  text-align: center;
+}
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  margin-top: 28px;
+}
+.legal a {
+  padding: 10px 2px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sanction {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-control);
+  background: var(--surface-1);
+  overflow-wrap: anywhere;
+}
+.sanction h2,
+.sanction h3 {
+  font-size: var(--fs-md, 15px);
+  font-weight: var(--fw-semibold);
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.row-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+  user-select: all;
+}
+.secret {
+  display: block;
+  padding: 12px;
+  border-radius: var(--r-control);
+  background: var(--surface-0);
+  border: 1px solid var(--line-2);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+a.btn {
+  text-decoration: none;
+}
+.menu__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.list-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(320px, 70vw);
+}
+.list-skeleton span {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--line-2);
+}
+.list-skeleton span:nth-child(2) {
+  width: 70%;
+}
+.council-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.fatal {
+  display: grid;
+  place-content: center;
+  gap: 14px;
+  min-height: 100dvh;
+  padding: 24px;
+  text-align: center;
+}
+
+/* Small controls keep their look; the area that reacts is larger. */
+.msg__nick,
+.msg__replyto {
+  position: relative;
+}
+.msg__replyto::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+
+/* Phones held sideways: heads and input give their height to the conversation. */
+@media (max-height: 480px) and (max-width: 950px) {
+  .app .ec-head__hero {
+    display: none;
+  }
+  .app .ec-head__row {
+    min-height: 40px;
+    padding-top: 0;
+    padding-bottom: 4px;
+  }
 }

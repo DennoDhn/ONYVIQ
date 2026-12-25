@@ -13,16 +13,19 @@ import './design/eclipse/fx.css';
 import './design/eclipse/onyviq/onyviq.css';
 import './design/eclipse/surfaces.css';
 import { App } from './app/App';
-import { engine } from './adapters/demo/engine';
+import { init } from './state/store';
 import { initPwa } from './app/pwa';
-import { initFeedback } from './app/feedback';
+import { watchViewport } from './app/viewport';
+import { ErrorBoundary } from './app/ErrorBoundary';
 
-engine.init();
+init();
 initPwa();
-initFeedback();
+watchViewport();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

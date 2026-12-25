@@ -9,16 +9,25 @@ export interface Route {
   parts: string[];
 }
 
-function read(): Route {
-  const raw = location.hash.replace(/^#/, '') || '/';
-  const path = raw.split('?')[0] ?? '/';
-  return { path, parts: path.split('/').filter(Boolean).map(decodeURIComponent) };
+/** A mistyped or cut-off address must not break the app. */
+function decode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
-let current = read();
+export function parseHash(hash: string): Route {
+  const raw = hash.replace(/^#/, '') || '/';
+  const path = raw.split('?')[0] ?? '/';
+  return { path, parts: path.split('/').filter(Boolean).map(decode) };
+}
+
+let current = parseHash(location.hash);
 const listeners = new Set<() => void>();
 window.addEventListener('hashchange', () => {
-  current = read();
+  current = parseHash(location.hash);
   listeners.forEach((l) => l());
 });
 

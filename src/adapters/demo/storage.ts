@@ -4,7 +4,7 @@
  * Robust against disabled or full storage: the app keeps working in memory.
  */
 const KEY = 'onyviq.demo';
-export const STORAGE_VERSION = 3;
+export const STORAGE_VERSION = 4;
 const MAX_BYTES = 200_000;
 
 export interface Envelope<T> {
@@ -30,15 +30,15 @@ function store(): Storage | null {
   }
 }
 
-export function loadState<T>(migrate?: (old: unknown, version: number) => T | null): T | null {
+export function loadState(migrate?: (old: unknown, version: number) => unknown): unknown {
   const s = store();
   if (!s) return null;
   try {
     const raw = s.getItem(KEY);
     if (!raw) return null;
-    const env = JSON.parse(raw) as Envelope<unknown>;
-    if (env.v === STORAGE_VERSION) return env.data as T;
-    const migrated = migrate?.(env.data, env.v) ?? null;
+    const env = JSON.parse(raw) as Partial<Envelope<unknown>>;
+    if (env.v === STORAGE_VERSION) return env.data;
+    const migrated = migrate?.(env.data, Number(env.v)) ?? null;
     if (!migrated) s.removeItem(KEY);
     return migrated;
   } catch {

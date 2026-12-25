@@ -5,7 +5,6 @@ import type { Id } from '../domain/types';
 interface UiState {
   profileId: Id | null;
   report: { subjectId: Id; messageId?: Id; channelId?: Id } | null;
-  studio: boolean;
   pulse: boolean;
   rules: boolean;
   link: string | null;
@@ -16,7 +15,6 @@ interface UiState {
 export const useUi = create<UiState>(() => ({
   profileId: null,
   report: null,
-  studio: false,
   pulse: false,
   rules: false,
   link: null,
@@ -29,7 +27,6 @@ export const ui = {
   closeProfile: () => useUi.setState({ profileId: null }),
   openReport: (report: UiState['report']) => useUi.setState({ report }),
   closeReport: () => useUi.setState({ report: null }),
-  setStudio: (studio: boolean) => useUi.setState({ studio }),
   setPulse: (pulse: boolean) => useUi.setState({ pulse }),
   setRules: (rules: boolean) => useUi.setState({ rules }),
   openLink: (link: string | null) => useUi.setState({ link }),

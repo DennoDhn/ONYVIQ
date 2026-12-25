@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
+
 import { Archive, ArchiveRestore, BellOff, EyeOff, Flag, ImageOff, ImagePlus, Inbox, MessageCircle, MoreHorizontal, ShieldBan, Star } from 'lucide-react';
 import type { Conversation, Id } from '../../domain/types';
 import {
   askImageConsent,
   dmChannel,
+  loadProfile,
   markConversationRead,
-  patchConversation,
-  respondImageOffer,
+  requestContact,
   respondRequest,
+  setConversationFlags,
   setImagesAllowed,
-  toast,
+  toggleBlock,
   useApp,
 } from '../../state/store';
 import { ui } from '../../state/ui';
 import { navigate } from '../../app/router';
-import { FLAGS } from '../../app/flags';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, EmptyState, IconButton, PRESENCE_LABEL } from '../../design/components/primitives';
 import { ChatView } from '../global/ChatView';
@@ -48,12 +49,12 @@ function when(t: number) {
 
 function InboxList({ activeId }: { activeId?: string }) {
   const conversations = useApp((s) => s.conversations);
-  const meId = useApp((s) => s.personaId);
+  const meId = useApp((s) => s.me?.id);
   const blocked = useApp((s) => s.blocked);
   const [tab, setTab] = useState<Tab>('all');
   const list = useMemo(() => Object.values(conversations).filter((c) => !blocked.includes(c.peerId)).sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.lastActivity - a.lastActivity), [conversations, blocked]);
   const requests = list.filter((c) => c.state === 'pending' && c.requestedBy !== meId);
-  const shown = tab === 'requests' ? requests : tab === 'archive' ? list.filter((c) => c.archived) : list.filter((c) => !c.archived && !(c.state === 'pending' && c.requestedBy !== meId) && c.state !== 'declined');
+  const shown = tab === 'requests' ? requests : tab === 'archive' ? list.filter((c) => c.archived) : list.filter((c) => !c.archived && !(c.state === 'pending' && c.requestedBy !== meId) && c.state !== 'declined' && !(c.state === 'ended' && !c.last));
   return (
     <section className="split-list" aria-label="Private Nachrichten">
       <EclipseHeader className="ec-page" top={<h1 className="page-head__title ec-page__title">Privat</h1>} />
@@ -88,9 +89,9 @@ function ConvItem({ c, active }: { c: Conversation; active: boolean }) {
   const peer = useApp((s) => s.profiles[c.peerId]);
   const last = useApp((s) => {
     const ch = s.channels[dmChannel(c.id)];
-    return ch && ch.ids.length ? ch.byId[ch.ids[ch.ids.length - 1]!] : undefined;
+    return (ch && ch.ids.length ? ch.byId[ch.ids[ch.ids.length - 1]!] : undefined) ?? c.last;
   });
-  const meId = useApp((s) => s.personaId);
+  const meId = useApp((s) => s.me?.id);
   const incoming = c.state === 'pending' && c.requestedBy !== meId;
   const preview = c.peerTyping
     ? 'schreibt …'
@@ -99,7 +100,7 @@ function ConvItem({ c, active }: { c: Conversation; active: boolean }) {
       : c.state === 'pending'
         ? 'Anfrage gesendet · wartet'
         : last
-          ? `${last.authorId === meId ? 'Du: ' : ''}${last.deleted ? 'Nachricht gelöscht' : last.image ? 'Demo-Bild' : last.text}`
+          ? `${last.authorId === meId ? 'Du: ' : ''}${last.deleted ? 'Nachricht gelöscht' : last.image ? 'Bild' : last.text}`
           : 'Neues Gespräch';
   return (
     <li>
@@ -131,18 +132,29 @@ function ConvItem({ c, active }: { c: Conversation; active: boolean }) {
 function ConversationView({ id }: { id: Id }) {
   const c = useApp((s) => s.conversations[id]);
   const peer = useApp((s) => (c ? s.profiles[c.peerId] : undefined));
-  const meId = useApp((s) => s.personaId);
+  const meId = useApp((s) => s.me?.id);
   const blocked = useApp((s) => (c ? s.blocked.includes(c.peerId) : false));
   const receiveImages = useApp((s) => s.prefs.receiveImages);
   const [menu, setMenu] = useState(false);
+  const privateImages = useApp((s) => s.features.privateImages);
+  const known = !!c;
+  const lastSeq = c?.last?.seq;
   useEffect(() => {
-    if (c?.unread) markConversationRead(id);
-  }, [id, c?.unread]);
+    if (!known) return;
+    const read = () => !document.hidden && void markConversationRead(id);
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => document.removeEventListener('visibilitychange', read);
+  }, [id, known, c?.unread, lastSeq]);
+  // Someone not seen in this session yet: fetch the profile once.
+  useEffect(() => {
+    if (c && !peer) void loadProfile(c.peerId);
+  }, [c, peer]);
 
   if (!c || !peer) {
     return (
       <EmptyState icon={<MessageCircle size={22} />} title="Gespräch nicht gefunden" action={<Button onClick={() => navigate('/private')}>Zur Übersicht</Button>}>
-        Vielleicht wurde es beendet oder die Demo zurückgesetzt.
+        Vielleicht wurde es beendet oder gehört zu einem anderen Konto.
       </EmptyState>
     );
   }
@@ -151,19 +163,24 @@ function ConversationView({ id }: { id: Id }) {
   const footer = blocked || c.state === 'blocked' ? (
     <div className="conv-gate">
       <p>Du hast {peer.nick} blockiert. Ihr könnt euch nicht schreiben.</p>
+      <div className="conv-gate__actions">
+        <Button variant="secondary" onClick={() => void toggleBlock(peer.id)}>
+          Freigeben
+        </Button>
+      </div>
     </div>
   ) : incoming ? (
     <div className="conv-gate">
       <p className="conv-gate__note">„{c.requestNote ?? 'Möchte dir schreiben.'}“</p>
       <p className="hint">Ein Interesse oder Rank ist keine Zustimmung. Du entscheidest.</p>
       <div className="conv-gate__actions">
-        <Button variant="ghost" onClick={() => (respondRequest(c.id, 'block'), navigate('/private'))} icon={<ShieldBan size={16} />}>
+        <Button variant="ghost" onClick={() => (toggleBlock(c.peerId), navigate('/private'))} icon={<ShieldBan size={16} />}>
           Blockieren
         </Button>
-        <Button variant="secondary" onClick={() => (respondRequest(c.id, 'decline'), navigate('/private'))}>
+        <Button variant="secondary" onClick={() => (respondRequest(c.id, false), navigate('/private'))}>
           Ablehnen
         </Button>
-        <Button variant="primary" onClick={() => respondRequest(c.id, 'accept')}>
+        <Button variant="primary" onClick={() => respondRequest(c.id, true)}>
           Annehmen
         </Button>
       </div>
@@ -172,9 +189,16 @@ function ConversationView({ id }: { id: Id }) {
     <div className="conv-gate">
       <p>Anfrage gesendet. Sobald {peer.nick} annimmt, könnt ihr schreiben.</p>
     </div>
-  ) : c.state === 'declined' ? (
+  ) : c.state !== 'accepted' ? (
     <div className="conv-gate">
-      <p>Diese Anfrage wurde abgelehnt.</p>
+      <p>{c.state === 'declined' ? 'Diese Anfrage wurde abgelehnt.' : c.state === 'closed' ? 'Dieses Gespräch ist beendet. Der Verlauf bleibt lesbar.' : 'Der Kontakt wurde beendet. Für ein neues Gespräch braucht es eine neue Anfrage.'}</p>
+      {(c.state === 'ended' || (c.state === 'declined' && c.requestedBy !== meId)) && (
+        <div className="conv-gate__actions">
+          <Button variant="primary" onClick={() => void requestContact(peer.id)}>
+            Neue Anfrage senden
+          </Button>
+        </div>
+      )}
     </div>
   ) : undefined;
 
@@ -188,10 +212,10 @@ function ConversationView({ id }: { id: Id }) {
           <strong>{peer.nick} möchte dir ein Bild senden.</strong> Bilder brauchen deine Zustimmung und werden zuerst verdeckt angezeigt.
         </p>
         <div className="consent__actions">
-          <Button size="sm" variant="ghost" onClick={() => respondImageOffer(c.id, false)}>
+          <Button size="sm" variant="ghost" onClick={() => setImagesAllowed(c.id, false)}>
             Ablehnen
           </Button>
-          <Button size="sm" variant="primary" onClick={() => respondImageOffer(c.id, true)}>
+          <Button size="sm" variant="primary" onClick={() => setImagesAllowed(c.id, true)}>
             Erlauben
           </Button>
         </div>
@@ -210,7 +234,7 @@ function ConversationView({ id }: { id: Id }) {
         emblem={<Avatar profile={peer} size={38} presence={peer.presence} />}
         onBack={() => navigate('/private')}
         placeholder={`Nachricht an ${peer.nick}`}
-        allowImages={FLAGS.privateImages && c.peerAllowsImages}
+        allowImages={privateImages && c.peerAllowsImages}
         banner={imageOffer}
         footer={footer}
         emptyLabel={incoming ? 'Nachrichtenanfrage' : 'Schreib die erste Nachricht.'}
@@ -219,12 +243,12 @@ function ConversationView({ id }: { id: Id }) {
       <Sheet open={menu} onClose={() => setMenu(false)} title={peer.nick} size="sm">
         <ul className="menu">
           <li>
-            <button className="menu__item" onClick={() => (patchConversation(c.id, { favorite: !c.favorite }), setMenu(false))}>
+            <button className="menu__item" onClick={() => (setConversationFlags(c.id, { favorite: !c.favorite }), setMenu(false))}>
               <Star size={18} /> {c.favorite ? 'Kein Favorit mehr' : 'Als Favorit markieren'}
             </button>
           </li>
           <li>
-            <button className="menu__item" onClick={() => (patchConversation(c.id, { muted: !c.muted }), toast(c.muted ? 'Benachrichtigungen an' : 'Gespräch stummgeschaltet'), setMenu(false))}>
+            <button className="menu__item" onClick={() => (setConversationFlags(c.id, { muted: !c.muted }), setMenu(false))}>
               <BellOff size={18} /> {c.muted ? 'Stummschaltung aufheben' : 'Stummschalten'}
             </button>
           </li>
@@ -232,8 +256,7 @@ function ConversationView({ id }: { id: Id }) {
             <button
               className="menu__item"
               onClick={() => {
-                patchConversation(c.id, { archived: !c.archived });
-                toast(c.archived ? 'Aus dem Archiv geholt' : 'Archiviert');
+                void setConversationFlags(c.id, { archived: !c.archived });
                 setMenu(false);
                 if (!c.archived) navigate('/private');
               }}
@@ -241,7 +264,7 @@ function ConversationView({ id }: { id: Id }) {
               {c.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />} {c.archived ? 'Aus Archiv holen' : 'Archivieren'}
             </button>
           </li>
-          {c.state === 'accepted' && FLAGS.privateImages && (
+          {c.state === 'accepted' && privateImages && (
             <>
               <li>
                 <button
@@ -275,8 +298,8 @@ function ConversationView({ id }: { id: Id }) {
             </button>
           </li>
           <li>
-            <button className="menu__item menu__item--danger" onClick={() => (setMenu(false), respondRequest(c.id, 'block'), navigate('/private'))}>
-              <ShieldBan size={18} /> Blockieren
+            <button className="menu__item menu__item--danger" onClick={() => (setMenu(false), toggleBlock(c.peerId), !blocked && navigate('/private'))}>
+              <ShieldBan size={18} /> {blocked ? 'Freigeben' : 'Blockieren'}
             </button>
           </li>
         </ul>

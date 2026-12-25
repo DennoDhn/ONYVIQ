@@ -18,8 +18,34 @@
 .app__main {
   flex: 1 1 auto;
   display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+/* iOS keyboard: the frame shrinks to what is really visible (values from app/viewport.ts). */
+.has-keyboard .app {
+  inset: var(--vv-top, 0) 0 auto 0;
+  height: var(--vv-height, 100dvh);
+}
+/* Without the strip at the top the content itself keeps clear of the notch. */
+.app:not(:has(.demobar)) .app__body {
+  padding-top: var(--safe-top);
+}
+.connection {
+  flex: none;
+  position: relative;
+  z-index: 4;
+}
+.connection .banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: left;
+}
+.connection svg {
+  flex: none;
 }
 
 /* Demo bar: a thin engraved strip. Always present, never loud. */

@@ -4,10 +4,17 @@ import type { Id, Interest, Message, MessageImage } from '../../domain/types';
 import { INTERESTS } from '../../domain/types';
 import { LIMITS } from '../../domain/text';
 import {
-  SCENARIOS,
   deleteMessage,
+  discardMessage,
   editMessage,
+  findPerson,
+  loadOlder,
+  openChannel,
+  permit,
+  removeByTeam,
+  reportRendered,
   retryMessage,
+  reveal,
   sendMessage,
   toast,
   toggleMute,
@@ -17,7 +24,6 @@ import {
   useMe,
 } from '../../state/store';
 import { ui } from '../../state/ui';
-import { engine } from '../../adapters/demo/engine';
 import { IconButton } from '../../design/components/primitives';
 import { Sheet } from '../../design/components/Sheet';
 import { LitLogoMark } from '../../design/Logo';
@@ -29,6 +35,7 @@ import { ActionsSheet, EMPTY_FILTER, FilterSheet, SearchSheet, filterCount, type
 import { INTEREST_LABEL } from '../identity/labels';
 
 const filters = new Map<Id, ChatFilter>();
+window.addEventListener('onyviq:forget', () => filters.clear());
 
 interface Props {
   channelId: Id;
@@ -66,18 +73,25 @@ export function ChatView(p: Props) {
   const prefs = useApp((s) => s.prefs);
   // The explicit "Anhalten" control only appears when the stream is genuinely fast; scrolling
   // up always pauses on its own, and at calm rates the control would only cover text.
-  const fast = useApp((s) => Date.now() < s.demo.burstUntil || (s.demo.rateOverride ?? SCENARIOS[s.demo.scenario].rate) >= 1);
+  const fast = useApp((s) => s.busy);
   const saved = useApp((s) => s.saved);
-  const offline = useApp((s) => s.demo.offline);
+  const failure = useApp((s) => s.channelErrors[p.channelId]);
   const me = useMe();
   const [filter, setFilterState] = useState<ChatFilter>(() => filters.get(p.channelId) ?? EMPTY_FILTER);
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [actionsFor, setActionsFor] = useState<Message | null>(null);
+  const [actionsId, setActionsId] = useState<Id | null>(null);
+  const [jump, setJump] = useState<Id | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const listRef = useRef<MessageListHandle>(null);
+  // Follows the live message: a sheet never offers actions for something already removed.
+  const actionsFor = actionsId ? (channel?.byId[actionsId] ?? null) : null;
+  const setActionsFor = (m: Message | null) => setActionsId(m?.id ?? null);
+  const editingNow = editing && !channel?.byId[editing.id]?.deleted ? editing : null;
+
+  useEffect(() => openChannel(p.channelId), [p.channelId]);
 
   useEffect(() => {
     setFilterState(filters.get(p.channelId) ?? EMPTY_FILTER);
@@ -130,7 +144,19 @@ export function ChatView(p: Props) {
     return out;
   }, [all, profiles, meId, blocked]);
 
-  const onRendered = useCallback((n: number) => engine.reportRendered(n), []);
+  /** Jumps to a message, loading back to it first when necessary. */
+  const goTo = useCallback(
+    async (id: Id) => {
+      if (listRef.current?.jumpTo(id)) return;
+      if (useApp.getState().channels[p.channelId]?.byId[id]) return toast('Die Nachricht ist durch deine Ansicht ausgeblendet.');
+      if (await reveal(p.channelId, id)) setJump(id);
+      else toast('Die Nachricht ist nicht mehr verfügbar.');
+    },
+    [p.channelId],
+  );
+  useEffect(() => {
+    if (jump && listRef.current?.jumpTo(jump)) setJump(null);
+  }, [jump, visible]);
 
   const onAction = useCallback(
     (m: Message, a: RowAction) => {
@@ -149,35 +175,39 @@ export function ChatView(p: Props) {
           if (a.userId !== 'system') ui.openProfile(a.userId);
           break;
         case 'mention': {
-          const target = Object.values(useApp.getState().profiles).find((x) => x.nick.toLowerCase() === a.nick.toLowerCase());
-          if (target) ui.openProfile(target.id);
+          void findPerson(a.nick).then((id) => (id ? ui.openProfile(id) : toast(`${a.nick} wurde nicht gefunden.`)));
           break;
         }
         case 'jump':
-          if (!listRef.current?.jumpTo(a.messageId)) toast('Die Nachricht ist nicht im geladenen Verlauf oder ausgeblendet.');
+          void goTo(a.messageId);
           break;
         case 'retry':
           retryMessage(p.channelId, m.id);
+          break;
+        case 'discard':
+          discardMessage(p.channelId, m.id);
           break;
         case 'link':
           ui.openLink(a.href);
           break;
       }
     },
-    [p.channelId],
+    [p.channelId, goTo],
   );
 
-  const onSend = (text: string, image?: MessageImage) => {
-    sendMessage(p.channelId, text, { replyToId: replyTo?.id, image });
+  const onSend = (text: string, image?: MessageImage): string | null => {
+    const refused = sendMessage(p.channelId, text, { replyToId: replyTo?.id, image });
+    if (refused) return refused;
     setReplyTo(null);
     requestAnimationFrame(() => listRef.current?.toLatest());
+    return null;
   };
 
   const fc = filterCount(filter);
   const interests: Interest[] = INTERESTS;
   const quickOptions: { value: Quick; label: string }[] = [
     { value: 'all', label: 'Alle' },
-    { value: 'friends', label: 'Freunde' },
+    { value: 'friends', label: 'Freundschaft' },
     { value: 'flirt', label: 'Flirt' },
   ];
   const onlyInterests = !filter.personal && filter.people.length === 0;
@@ -244,11 +274,6 @@ export function ChatView(p: Props) {
         />
       )}
 
-      {offline && (
-        <div className="banner banner--warning" role="status">
-          Offline (simuliert). Nachrichten werden gesendet, sobald die Verbindung zurück ist.
-        </div>
-      )}
       {p.banner}
       {showFilterBar && (
         <div className="filter-bar" role="status">
@@ -275,13 +300,17 @@ export function ChatView(p: Props) {
         hiddenIds={hiddenIds}
         historyLeft={channel?.historyLeft ?? 0}
         loadingOlder={channel?.loadingOlder ?? false}
-        onLoadOlder={() => engine.loadOlder(p.channelId)}
+        channelId={p.channelId}
+        loading={!channel}
+        error={channel ? undefined : failure}
+        onRetry={() => openChannel(p.channelId)()}
+        onLoadOlder={() => void loadOlder(p.channelId)}
         onAction={onAction}
         reduceCosmetics={prefs.reduceOthersCosmetics}
         allowLinks
         animate={prefs.motion !== 'reduced'}
         emptyLabel={p.emptyLabel ?? (fc ? 'Keine Nachrichten passen zu deinem Filter.' : 'Noch keine Nachrichten. Schreib die erste!')}
-        onRendered={onRendered}
+        onRendered={reportRendered}
         handleRef={listRef}
         readingControl={p.kind === 'room' && fast}
       />
@@ -294,15 +323,17 @@ export function ChatView(p: Props) {
           slowModeSeconds={p.slowModeSeconds ?? 0}
           replyTo={replyTo}
           replyNick={replyTo ? profiles[replyTo.authorId]?.nick : undefined}
-          editing={editing}
+          editing={editingNow}
           onCancelContext={() => {
             setReplyTo(null);
             setEditing(null);
           }}
           onSend={onSend}
-          onEdit={(text) => {
-            if (editing) editMessage(p.channelId, editing.id, text);
-            setEditing(null);
+          onEdit={async (text) => {
+            if (!editingNow) return null;
+            const refused = await editMessage(p.channelId, editingNow.id, text);
+            if (!refused) setEditing(null);
+            return refused;
           }}
           disabledReason={p.composerDisabled}
           allowImages={!!p.allowImages}
@@ -334,7 +365,9 @@ export function ChatView(p: Props) {
           setReplyTo(null);
           setEditing(actionsFor);
         }}
-        onDelete={() => actionsFor && deleteMessage(p.channelId, actionsFor.id)}
+        onDelete={() => actionsFor && void deleteMessage(p.channelId, actionsFor.id)}
+        onDiscard={() => actionsFor && discardMessage(p.channelId, actionsFor.id)}
+        onRemove={p.kind === 'room' && permit('message.remove', { scope: { kind: 'room', id: p.channelId } }).allowed ? (reason) => actionsFor && void removeByTeam(p.channelId, actionsFor.id, reason) : undefined}
         onProfile={() => actionsFor && ui.openProfile(actionsFor.authorId)}
         onMute={() => actionsFor && toggleMute(actionsFor.authorId)}
         onReport={() => actionsFor && ui.openReport({ subjectId: actionsFor.authorId, messageId: actionsFor.id, channelId: p.channelId })}
@@ -342,12 +375,11 @@ export function ChatView(p: Props) {
       <SearchSheet
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
-        messages={visible}
+        channelId={p.channelId}
+        hidden={(id) => blocked.has(id) || muted.has(id)}
         profiles={profiles}
         saved={saved.filter((s) => s.channelId === p.channelId)}
-        onJump={(id) => {
-          if (!listRef.current?.jumpTo(id)) toast('Die Nachricht ist nicht mehr im geladenen Verlauf.');
-        }}
+        onJump={(id) => void goTo(id)}
       />
       {p.menu && (
         <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Mehr" size="sm">

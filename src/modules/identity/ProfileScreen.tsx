@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Bookmark, Check, Download, FlaskConical, LogOut, Pencil, RotateCcw, ShieldBan, Trash2 } from 'lucide-react';
+import { Bookmark, Check, Download, Pencil, RotateCcw, ShieldBan } from 'lucide-react';
 import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceState, TitleId } from '../../domain/types';
 import { INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 import { RANK_ORDER } from '../../domain/types';
-import { validateNick } from '../../domain/text';
-import { resetDemo, setMe, setPrefs, signOut, toast, toggleBlock, useApp, useMe, usePersona } from '../../state/store';
+import { AccountSection, NotifyExtra, PersonNote, TEXT } from '#adapter/ui';
+import { checkNick, loadProfile, setMe, setPrefs, toast, toggleBlock, useApp, useMe } from '../../state/store';
 import { ui } from '../../state/ui';
-import { navigate } from '../../app/router';
-import { BUILD, FLAGS } from '../../app/flags';
 import { useInstall } from '../../app/pwa';
 import { Sheet } from '../../design/components/Sheet';
-import { Avatar, Button, Chip, DemoTag, PRESENCE_LABEL, RankMark, RankInsignia, Section, Segmented, TeamBadge, TitleTag, Toggle } from '../../design/components/primitives';
+import { Avatar, Button, Chip, PRESENCE_LABEL, RankMark, RankInsignia, Section, Segmented, TeamBadge, TitleTag, Toggle } from '../../design/components/primitives';
 import { FX_LEVELS, INTEREST_LABEL, THEMES } from './labels';
 
 const PRESENCES: PresenceState[] = ['online', 'open', 'away', 'dnd', 'invisible'];
@@ -32,17 +30,22 @@ function jumpTo(id: string) {
 
 export function ProfileScreen() {
   const me = useMe();
-  const persona = usePersona();
+  const roleLabel = useApp((s) => s.roleLabel);
+  const privateImages = useApp((s) => s.features.privateImages);
   const prefs = useApp((s) => s.prefs);
   const saved = useApp((s) => s.saved);
   const blocked = useApp((s) => s.blocked);
   const profiles = useApp((s) => s.profiles);
   const [editNick, setEditNick] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
-  if (!me || !persona) return null;
+  const [bio, setBio] = useState(me?.bio ?? '');
+  const [bioDirty, setBioDirty] = useState(false);
+  useEffect(() => {
+    if (!bioDirty) setBio(me?.bio ?? '');
+  }, [me?.bio, bioDirty]);
+  if (!me) return null;
   const interests: Interest[] = INTERESTS;
   const titles = (Object.keys(TITLE_META) as TitleId[]).filter((t) => !TITLE_META[t].restricted);
-  const unlocked: TitleId[] = persona.title ? [persona.title, 'early-member', 'pioneer'] : ['early-member'];
+  const unlocked: TitleId[] = me.titles;
 
   return (
     <div className="screen screen--page">
@@ -64,7 +67,7 @@ export function ProfileScreen() {
                 {me.title && <TitleTag title={me.title} />}
               </div>
               <p className="identity__meta">
-                {persona.label} <DemoTag>{me.portrait ? 'Fiktive Person · KI-generiertes Bild' : 'Demo-Identität'}</DemoTag>
+                {roleLabel} <PersonNote profile={me} />
               </p>
             </div>
           </div>
@@ -87,14 +90,14 @@ export function ProfileScreen() {
               <dt className="is-private">Nie öffentlich</dt>
               <dd>Name, Geburtsdatum, E&#8209;Mail</dd>
             </dl>
-            <Button size="sm" variant="ghost" onClick={() => ui.openProfile(me.id)}>
+            <Button size="sm" variant="ghost" onClick={() => (void loadProfile(me.id), ui.openProfile(me.id))}>
               So sehen dich andere
             </Button>
           </div>
         </header>
 
         <nav className="profile-jump" aria-label="Profilbereiche">
-          {JUMPS.filter(([id]) => id !== 'sec-reputation' || FLAGS.reputation).map(([id, label]) => (
+          {JUMPS.map(([id, label]) => (
             <button key={id} className="profile-jump__item" onClick={() => jumpTo(id)}>
               {label}
             </button>
@@ -125,7 +128,7 @@ export function ProfileScreen() {
           <Toggle id="pref-interests-visible" checked={me.interestsVisible} onChange={(v) => setMe({ interestsVisible: v })} label="Interessen im Profil zeigen" />
           <label className="field">
             <span className="field-label">Über mich</span>
-            <textarea className="input input--area" maxLength={160} value={me.bio ?? ''} onChange={(e) => setMe({ bio: e.target.value })} placeholder="Ein Satz über dich (optional)" />
+            <textarea className="input input--area" maxLength={160} value={bio} onChange={(e) => (setBioDirty(true), setBio(e.target.value))} onBlur={() => bioDirty && (void setMe({ bio: bio.trim() }), setBioDirty(false))} placeholder="Ein Satz über dich (optional)" />
           </label>
         </Section>
 
@@ -208,7 +211,7 @@ export function ProfileScreen() {
             />
             <p className="hint">Automatisch: Mit Tastatur sendet Enter (Umschalt+Enter = neue Zeile), auf Touch-Geräten fügt Enter eine Zeile ein.</p>
           </div>
-          <Toggle id="pref-sound" checked={prefs.sound} onChange={(v) => setPrefs({ sound: v })} label="Dezenter Ton bei Erwähnungen" description="Standardmäßig aus." />
+          <Toggle id="pref-sound" checked={prefs.sound} onChange={(v) => setPrefs({ sound: v })} label="Dezenter Ton bei Hinweisen" description="Standardmäßig aus." />
           <Toggle id="pref-haptics" checked={prefs.haptics} onChange={(v) => setPrefs({ haptics: v })} label="Haptisches Feedback" description="Nur auf unterstützten Geräten." />
         </Section>
 
@@ -233,13 +236,13 @@ export function ProfileScreen() {
                 : 'Private Gespräche beginnen immer mit einer Anfrage, die du annehmen, ablehnen oder blockieren kannst.'}
             </p>
           </div>
-          <Toggle
+          {privateImages && <Toggle
             id="pref-images"
             checked={prefs.receiveImages}
             onChange={(v) => setPrefs({ receiveImages: v })}
             label="Bilder in Privatnachrichten empfangen"
             description="Aus: Niemand kann dir Bilder senden. An: Jede Person braucht trotzdem deine gesonderte Zustimmung, und Bilder erscheinen zuerst verdeckt."
-          />
+          />}
           <div className="setting-block">
             <span className="field-label">
               Blockiert <span className="num muted">{blocked.length}</span>
@@ -263,14 +266,13 @@ export function ProfileScreen() {
         </Section>
 
         <Section title="Benachrichtigungen" id="sec-notify">
-          <p className="hint">In der Demo gibt es keine echten Push-Nachrichten. Diese Einstellungen werden lokal gespeichert.</p>
+          <NotifyExtra />
           <Toggle id="pref-n-mentions" checked={prefs.notifyMentions} onChange={(v) => setPrefs({ notifyMentions: v })} label="Erwähnungen und Antworten" />
-          {<Toggle id="pref-n-private" checked={prefs.notifyPrivate} onChange={(v) => setPrefs({ notifyPrivate: v })} label="Private Nachrichten" />}
-          {<Toggle id="pref-n-requests" checked={prefs.notifyRequests} onChange={(v) => setPrefs({ notifyRequests: v })} label="Nachrichtenanfragen" />}
+          <Toggle id="pref-n-private" checked={prefs.notifyPrivate} onChange={(v) => setPrefs({ notifyPrivate: v })} label="Private Nachrichten" />
+          <Toggle id="pref-n-requests" checked={prefs.notifyRequests} onChange={(v) => setPrefs({ notifyRequests: v })} label="Nachrichtenanfragen" />
           <Toggle id="pref-quiet" checked={prefs.quietHours} onChange={(v) => setPrefs({ quietHours: v })} label="Ruhemodus 22–7 Uhr" />
         </Section>
 
-        {FLAGS.reputation && (
           <Section title="Anerkennung" id="sec-reputation">
             <p className="hint">Ranks würdigen konstruktive, hilfreiche Beteiligung über längere Zeit – nicht Nachrichtenmengen. Sie verleihen keine Rechte und es gibt keine Bestenlisten.</p>
             <ol className="rank-ladder">
@@ -300,7 +302,6 @@ export function ProfileScreen() {
               })}
             </div>
           </Section>
-        )}
 
         <Section title="Gespeichert" id="sec-saved" aside={<span className="num muted">{saved.length}</span>}>
           {saved.length === 0 ? (
@@ -322,49 +323,7 @@ export function ProfileScreen() {
 
         <AppSection />
 
-        <Section title="Demo" id="sec-demo">
-          <div className="row-wrap">
-            {FLAGS.demoStudio && (
-              <Button icon={<FlaskConical size={16} />} onClick={() => ui.setStudio(true)}>
-                Demo Studio
-              </Button>
-            )}
-            <Button
-              icon={<LogOut size={16} />}
-              onClick={() => {
-                signOut();
-                navigate('/welcome');
-              }}
-            >
-              Persona wechseln
-            </Button>
-            {confirmReset ? (
-              <>
-                <Button variant="ghost" onClick={() => setConfirmReset(false)}>
-                  Abbrechen
-                </Button>
-                <Button
-                  variant="danger"
-                  icon={<Trash2 size={16} />}
-                  onClick={() => {
-                    resetDemo();
-                    navigate('/welcome');
-                    toast('Demo zurückgesetzt. Alle lokalen Daten wurden entfernt.', 'positive');
-                  }}
-                >
-                  Wirklich zurücksetzen
-                </Button>
-              </>
-            ) : (
-              <Button variant="ghost" icon={<RotateCcw size={16} />} onClick={() => setConfirmReset(true)}>
-                Demo zurücksetzen
-              </Button>
-            )}
-          </div>
-          <p className="hint num">
-            Version {BUILD.version} · {BUILD.commit} · Gespeichert wird nur lokal in diesem Browser: Einstellungen, Favoriten, Demo-Profilwahl.
-          </p>
-        </Section>
+        <AccountSection />
       </div>
       <NickSheet open={editNick} onClose={() => setEditNick(false)} current={me.nick} />
     </div>
@@ -401,7 +360,26 @@ function AppSection() {
 function NickSheet({ open, onClose, current }: { open: boolean; onClose: () => void; current: string }) {
   const [value, setValue] = useState(current);
   useEffect(() => setValue(current), [current, open]);
-  const error = validateNick(value);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState('');
+  const same = value.trim() === current;
+  useEffect(() => {
+    setError(null);
+    setChecked('');
+    if (!open || same) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      const issue = await checkNick(value);
+      if (!live) return;
+      setError(issue);
+      setChecked(value);
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [value, open, same]);
   return (
     <Sheet
       open={open}
@@ -409,7 +387,7 @@ function NickSheet({ open, onClose, current }: { open: boolean; onClose: () => v
       kind="dialog"
       size="sm"
       title="Nickname ändern"
-      subtitle="3–20 Zeichen. Begriffe wie „Team“ oder „Admin“ sind reserviert."
+      subtitle={`3–20 Zeichen. Begriffe wie „Team“ oder „Admin“ sind reserviert.${TEXT.nickNote}`}
       initialFocus="input"
       footer={
         <>
@@ -418,9 +396,12 @@ function NickSheet({ open, onClose, current }: { open: boolean; onClose: () => v
           </Button>
           <Button
             variant="primary"
-            disabled={!!error || value === current}
-            onClick={() => {
-              setMe({ nick: value.trim() });
+            disabled={!!error || same || busy || checked !== value}
+            onClick={async () => {
+              setBusy(true);
+              const refused = await setMe({ nick: value.trim() });
+              setBusy(false);
+              if (refused) return setError(refused);
               toast('Nickname geändert', 'positive');
               onClose();
             }}
@@ -432,7 +413,7 @@ function NickSheet({ open, onClose, current }: { open: boolean; onClose: () => v
     >
       <input className="input" value={value} maxLength={20} onChange={(e) => setValue(e.target.value)} aria-invalid={!!error} aria-describedby="nick-err" />
       <p id="nick-err" className={`hint ${error ? 'is-error' : ''}`}>
-        {error ?? 'Verfügbar (Demo).'}
+        {error ?? (same ? 'Das ist dein aktueller Nickname.' : checked === value ? 'Verfügbar.' : 'Wird geprüft …')}
       </p>
     </Sheet>
   );

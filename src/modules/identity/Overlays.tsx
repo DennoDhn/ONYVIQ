@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BellRing, CalendarDays, ExternalLink, Flag, MessageCircle, ShieldBan, VolumeX } from 'lucide-react';
 import type { ReportCategory } from '../../domain/types';
 import { REPORT_CATEGORIES } from '../../domain/types';
 import { RANK_META } from '../../domain/reputation';
 import {
-  SCENARIOS,
   report,
   requestContact,
   roomById,
@@ -12,13 +11,15 @@ import {
   toggleMute,
   toggleReminder,
   useApp,
-  usePersona,
+  useMe,
+  GLOBAL_ROOM_ID,
+  loadProfile,
 } from '../../state/store';
 import { ui, useUi } from '../../state/ui';
 import { navigate } from '../../app/router';
-import { EVENTS, GLOBAL_ROOM_ID, eventStart } from '../../adapters/demo/seed';
+import { PersonNote, TEXT } from '#adapter/ui';
 import { Sheet } from '../../design/components/Sheet';
-import { Avatar, Button, DemoTag, PresenceLabel, RankMark, TeamBadge, TitleTag } from '../../design/components/primitives';
+import { Avatar, Button, PresenceLabel, RankMark, TeamBadge, TitleTag } from '../../design/components/primitives';
 import { INTEREST_LABEL } from './labels';
 import { RoomEmblem } from '../global/parts';
 
@@ -39,26 +40,30 @@ export function GlobalOverlays() {
 function ProfileSheet() {
   const id = useUi((s) => s.profileId);
   const profile = useApp((s) => (id ? s.profiles[id] : undefined));
-  const persona = usePersona();
+  const me = useMe();
   const blocked = useApp((s) => (id ? s.blocked.includes(id) : false));
   const muted = useApp((s) => (id ? s.muted.includes(id) : false));
   const conv = useApp((s) => (id ? Object.values(s.conversations).find((c) => c.peerId === id) : undefined));
   const [note, setNote] = useState('');
   const [asking, setAsking] = useState(false);
+  const missing = !!id && !profile;
+  useEffect(() => {
+    if (id && missing) void loadProfile(id);
+  }, [id, missing]);
   if (!id) return null;
   const close = () => {
     ui.closeProfile();
     setAsking(false);
     setNote('');
   };
-  if (!profile || !persona) {
+  if (!profile || !me) {
     return (
       <Sheet open onClose={close} title="Profil nicht verfügbar" size="sm">
         <p className="hint">Dieses Profil ist nicht sichtbar.</p>
       </Sheet>
     );
   }
-  const self = profile.id === persona.id;
+  const self = profile.id === me.id;
   return (
     <Sheet open onClose={close} title={<span className="sr-only">Profil von {profile.nick}</span>} size="sm" className="profile-sheet">
       <div className="profile-card">
@@ -82,14 +87,14 @@ function ProfileSheet() {
           </div>
         )}
         {profile.rank && <p className="profile-card__rank-note">{RANK_META[profile.rank].description}</p>}
-        <DemoTag>{profile.portrait ? 'Fiktive Demo-Person · KI-generiertes Bild' : 'Fiktives Demo-Profil'}</DemoTag>
+        <PersonNote profile={profile} />
       </div>
 
       {!self && (
         <div className="profile-actions">
           {!blocked && (
             <>
-              {conv ? (
+              {conv && (conv.state === 'accepted' || conv.state === 'pending') ? (
                 <Button
                   variant="primary"
                   block
@@ -113,8 +118,8 @@ function ProfileSheet() {
                     </Button>
                     <Button
                       variant="primary"
-                      onClick={() => {
-                        const cid = requestContact(profile.id, note);
+                      onClick={async () => {
+                        const cid = await requestContact(profile.id, note);
                         if (cid) {
                           navigate(`/private/${cid}`);
                           close();
@@ -166,6 +171,7 @@ function ReportDialog() {
   const [category, setCategory] = useState<ReportCategory | null>(null);
   const [note, setNote] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(true);
+  const [busy, setBusy] = useState(false);
   if (!target) return null;
   const close = () => {
     ui.closeReport();
@@ -188,12 +194,15 @@ function ReportDialog() {
           </Button>
           <Button
             variant="danger"
-            disabled={!category}
-            onClick={() => {
+            disabled={!category || busy}
+            onClick={async () => {
               if (!category) return;
-              report({ category, subjectId: target.subjectId, messageId: target.messageId, channelId: target.channelId, note });
-              if (alsoBlock && !isBlocked) toggleBlock(target.subjectId);
-              close();
+              setBusy(true);
+              const sent = await report({ category, subjectId: target.subjectId, messageId: target.messageId, channelId: target.channelId, note });
+              if (alsoBlock && !isBlocked) await toggleBlock(target.subjectId);
+              setBusy(false);
+              // Kept open when it did not arrive, so nothing typed is lost.
+              if (sent) close();
             }}
           >
             Meldung senden
@@ -212,7 +221,7 @@ function ReportDialog() {
       </fieldset>
       <label className="field">
         <span className="field-label">Ergänzung (optional)</span>
-        <textarea className="input input--area" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Bitte keine privaten Daten eingeben (Demo)." />
+        <textarea className="input input--area" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={TEXT.reportPlaceholder} />
       </label>
       {!isBlocked && (
         <label className="check">
@@ -220,7 +229,7 @@ function ReportDialog() {
           <span>Diese Person zusätzlich blockieren</span>
         </label>
       )}
-      <p className="hint">Bei akuter Gefahr wende dich bitte sofort an den Notruf 110 oder 112. In dieser Demo werden Meldungen nur lokal simuliert.</p>
+      <p className="hint">Bei akuter Gefahr wende dich bitte sofort an den Notruf 110 oder 112. {TEXT.reportNote}</p>
     </Sheet>
   );
 }
@@ -302,7 +311,7 @@ function RulesSheet() {
           <strong>Bilder nur mit Zustimmung.</strong> Privat kann ein Bild erst gesendet werden, wenn die andere Person zugestimmt hat. Es wird zuerst verdeckt angezeigt.
         </li>
       </ol>
-      <p className="hint">Demo-Fassung. Verbindliche Regeln, Impressum und Datenschutzerklärung folgen vor einem echten Betrieb.</p>
+      <p className="hint">{TEXT.rulesNote}</p>
     </Sheet>
   );
 }
@@ -314,19 +323,23 @@ const timeFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'long', hour: '2-dig
 function PulseSheet() {
   const open = useUi((s) => s.pulse);
   const favorites = useApp((s) => s.favoritesRooms);
-  const scenario = useApp((s) => s.demo.scenario);
+  const online = useApp((s) => s.online);
+  const rooms = useApp((s) => s.rooms);
   const reminders = useApp((s) => s.reminders);
   const gid = GLOBAL_ROOM_ID;
-  const favRooms = favorites.map((id) => roomById(id)).filter((r) => r && r.status === 'active');
-  const events = EVENTS;
+  const favRooms = favorites.map((id) => rooms.find((r) => r.id === id)).filter((r) => r && r.status === 'active');
+  const events = useApp((s) => s.events);
+  const count = (id: string) => (online[id] === undefined ? '' : `${online[id].toLocaleString('de-DE')} online`);
+  const global = rooms.find((r) => r.id === gid);
+  if (!global) return null;
   return (
-    <Sheet open={open} onClose={() => ui.setPulse(false)} title="Pulse" subtitle="Kompakter Überblick. Alle Werte sind simuliert.">
+    <Sheet open={open} onClose={() => ui.setPulse(false)} title="Pulse" subtitle={TEXT.pulse}>
       <h3 className="field-label">Aktivität</h3>
       <ul className="pulse-list">
         <li className="pulse-row">
-          <RoomEmblem room={roomById(gid)!} size={32} />
+          <RoomEmblem room={global} size={32} />
           <span className="pulse-row__name">Global</span>
-          <span className="pulse-row__value num">{(SCENARIOS[scenario].presence + 1).toLocaleString('de-DE')} online</span>
+          <span className="pulse-row__value num">{count(gid)}</span>
         </li>
         {favRooms.map((r) => (
           <li key={r!.id}>
@@ -339,12 +352,13 @@ function PulseSheet() {
             >
               <RoomEmblem room={r!} size={32} />
               <span className="pulse-row__name">{r!.name}</span>
-              <span className="pulse-row__value num">{r!.simulatedPresence} online</span>
+              <span className="pulse-row__value num">{count(r!.id)}</span>
             </button>
           </li>
         ))}
       </ul>
       {favRooms.length === 0 && <p className="hint">Favorisiere Räume, um sie hier zu sehen.</p>}
+      {events.length > 0 && <>
       <div className="divider" />
       <h3 className="field-label">
         <CalendarDays size={14} aria-hidden="true" /> Community-Veranstaltungen
@@ -354,7 +368,7 @@ function PulseSheet() {
           const on = reminders.includes(e.id);
           return (
             <li key={e.id} className="event">
-              <div className="event__when num">{timeFmt.format(eventStart(e))}</div>
+              <div className="event__when num">{timeFmt.format(e.startsAt)}</div>
               <div className="event__title">{e.title}</div>
               <div className="event__desc">{e.description}</div>
               <div className="event__meta">
@@ -367,7 +381,8 @@ function PulseSheet() {
           );
         })}
       </ul>
-      <p className="hint">Fiktive Beispiele. Signal (regionale Redaktion) und Places folgen in späteren Ausbaustufen.</p>
+      <p className="hint">{TEXT.eventsNote}</p>
+      </>}
     </Sheet>
   );
 }

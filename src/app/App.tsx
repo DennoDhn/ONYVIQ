@@ -1,9 +1,8 @@
 import { useEffect, useMemo } from 'react';
-import { FlaskConical, Globe2, Layers, MessageCircle, Radio, Shield, UserRound } from 'lucide-react';
+import { Globe2, Layers, MessageCircle, Radio, Shield, UserRound } from 'lucide-react';
 import { navigate, useRoute } from './router';
-import { FLAGS } from './flags';
 import { platform, useInstall } from './pwa';
-import { permit, useApp, useMe, usePersona } from '../state/store';
+import { hasCouncil, useApp, useMe } from '../state/store';
 import { ui, useUi } from '../state/ui';
 import { Brand } from '../design/Logo';
 import { EclipseMaterial, EclipseNavEdge } from '../design/eclipse/Eclipse';
@@ -17,8 +16,9 @@ import { PrivateScreen } from '../modules/private/PrivateScreen';
 import { ProfileScreen } from '../modules/identity/ProfileScreen';
 import { CouncilScreen } from '../modules/council/CouncilScreen';
 import { GlobalOverlays } from '../modules/identity/Overlays';
-import { DemoStudio } from '../modules/demo/DemoStudio';
-import { Welcome } from '../modules/onboarding/Welcome';
+import { Entry, Extras, InstallNote, RailExtra, TopBar } from '#adapter/ui';
+import { ErrorBoundary } from './ErrorBoundary';
+import { ConnectionBar } from './ConnectionBar';
 
 function useSignatureFx() {
   useEffect(() => installFx(), []);
@@ -45,7 +45,7 @@ function useApplyPreferences() {
 
 function usePrivateBadge() {
   const conversations = useApp((s) => s.conversations);
-  const meId = useApp((s) => s.personaId);
+  const meId = useApp((s) => s.me?.id);
   const blocked = useApp((s) => s.blocked);
   return useMemo(() => {
     let n = 0;
@@ -60,32 +60,32 @@ function usePrivateBadge() {
 
 /** Main navigation: Global · Signal · Räume · Privat · Profil. Signal stays hidden until its flag is on. */
 const NAV_ALL = [
-  { id: 'global', label: 'Global', icon: Globe2, path: '/global', on: true },
-  { id: 'signal', label: 'Signal', icon: Radio, path: '/signal', on: FLAGS.signal },
-  { id: 'rooms', label: 'Räume', icon: Layers, path: '/rooms', on: FLAGS.rooms },
-  { id: 'private', label: 'Privat', icon: MessageCircle, path: '/private', on: FLAGS.private },
-  { id: 'profile', label: 'Profil', icon: UserRound, path: '/profile', on: true },
+  { id: 'global', label: 'Global', icon: Globe2, path: '/global' },
+  { id: 'signal', label: 'Signal', icon: Radio, path: '/signal' },
+  { id: 'rooms', label: 'Räume', icon: Layers, path: '/rooms' },
+  { id: 'private', label: 'Privat', icon: MessageCircle, path: '/private' },
+  { id: 'profile', label: 'Profil', icon: UserRound, path: '/profile' },
 ] as const;
-const NAV = NAV_ALL.filter((n) => n.on);
+const NAV_WITHOUT_SIGNAL = NAV_ALL.filter((n) => n.id !== 'signal');
 
 export function App() {
   useApplyPreferences();
   useSignatureFx();
   const route = useRoute();
-  const persona = usePersona();
-  const ready = useApp((s) => s.ready);
+  const phase = useApp((s) => s.phase);
+  // Links from an e-mail work whether or not someone is signed in.
+  const linked = route.parts[0] === 'verify' || route.parts[0] === 'reset';
 
   useEffect(() => {
-    if (!ready) return;
-    if (!persona && route.parts[0] !== 'welcome') navigate('/welcome');
-    else if (persona && (route.parts.length === 0 || route.parts[0] === 'welcome')) navigate('/global');
-  }, [persona, route.parts, ready]);
+    if (linked) return;
+    if (phase === 'guest' && route.parts[0] !== 'welcome') navigate('/welcome');
+    else if (phase === 'in' && (route.parts.length === 0 || route.parts[0] === 'welcome')) navigate('/global');
+  }, [phase, route.parts, linked]);
 
-  if (!ready) return null;
-  if (!persona || route.parts[0] === 'welcome') {
+  if (phase !== 'in' || linked || route.parts[0] === 'welcome') {
     return (
       <>
-        <Welcome />
+        <Entry />
         <Toasts />
       </>
     );
@@ -98,18 +98,20 @@ function Shell() {
   const section = route.parts[0] ?? 'global';
   const detail = route.parts[1];
   const composerFocused = useUi((s) => s.composerFocused);
-  const councilAccess = useApp(() => FLAGS.council && permit('council.access').allowed);
+  const councilAccess = useApp(hasCouncil);
   const badge = usePrivateBadge();
   const me = useMe();
-  const persona = usePersona();
+  const label = useApp((s) => s.roleLabel);
+  const signal = useApp((s) => s.features.signal);
+  const NAV = signal ? NAV_ALL : NAV_WITHOUT_SIGNAL;
 
   let screen: React.ReactNode;
   switch (section) {
     case 'rooms':
-      screen = FLAGS.rooms ? <RoomsScreen roomId={detail} /> : <GlobalScreen />;
+      screen = <RoomsScreen roomId={detail} />;
       break;
     case 'private':
-      screen = FLAGS.private ? <PrivateScreen conversationId={detail} /> : <GlobalScreen />;
+      screen = <PrivateScreen conversationId={detail} />;
       break;
     case 'profile':
       screen = <ProfileScreen />;
@@ -118,11 +120,11 @@ function Shell() {
       screen = <CouncilScreen tab={detail} />;
       break;
     case 'signal':
-      // Prepared slot only: no feed in v0.5. With the flag off the route shows Global.
-      screen = FLAGS.signal ? (
+      // Prepared slot only: there is no feed yet. Switched off, the route shows Global.
+      screen = signal ? (
         <div className="screen screen--page">
           <div className="page">
-            <EmptyState title="ONYVIQ Signal">In Vorbereitung. Beispiele werden ausdrücklich als fiktiv gekennzeichnet und nicht indexiert.</EmptyState>
+            <EmptyState title="ONYVIQ Signal">In Vorbereitung.</EmptyState>
           </div>
         </div>
       ) : (
@@ -133,7 +135,7 @@ function Shell() {
       screen = <GlobalScreen />;
   }
   const nested = (section === 'rooms' || section === 'private') && !!detail;
-  const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section) && !(section === 'signal' && FLAGS.signal);
+  const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section) && !(section === 'signal' && signal);
   const navIndex = Math.max(
     0,
     NAV.findIndex((n) => section === n.id || (n.id === 'profile' && section === 'council')),
@@ -141,7 +143,7 @@ function Shell() {
 
   return (
     <div className={`app grain ${nested ? 'is-nested' : ''} ${composerFocused ? 'is-typing' : ''} ${isGlobal ? 'is-global' : ''}`}>
-      <DemoBar />
+      <TopBar />
       <div className="app__body">
         <nav className="rail" aria-label="Hauptnavigation">
           <button className="rail__brand" onClick={() => navigate('/global')} aria-label="ONYVIQ – zum Global Chat">
@@ -171,25 +173,23 @@ function Shell() {
             )}
           </ul>
           <div className="rail__foot">
-            {FLAGS.demoStudio && (
-              <button className="rail__studio" onClick={() => ui.setStudio(true)}>
-                <FlaskConical size={16} aria-hidden="true" />
-                <span>Demo Studio</span>
-              </button>
-            )}
+            <RailExtra />
             {me && (
               <button className="rail__me" onClick={() => navigate('/profile')}>
                 <Avatar profile={me} size={32} presence={me.presence} />
                 <span className="rail__me-text">
                   <span className="truncate">{me.nick}</span>
-                  <small className="truncate">{persona?.label}</small>
+                  <small className="truncate">{label}</small>
                 </span>
               </button>
             )}
           </div>
         </nav>
         <main className="app__main" id="main">
-          {screen}
+          <ConnectionBar />
+          <ErrorBoundary resetKey={route.path} screen>
+            {screen}
+          </ErrorBoundary>
         </main>
       </div>
       <nav className="tabbar" aria-label="Hauptnavigation" style={{ ['--i' as string]: navIndex, ['--nav-n' as string]: NAV.length }}>
@@ -211,31 +211,10 @@ function Shell() {
         })}
       </nav>
       <GlobalOverlays />
-      <DemoStudio />
+      <Extras />
       <InstallHelp />
       <UpdatePrompt />
       <Toasts />
-    </div>
-  );
-}
-
-function DemoBar() {
-  const councilAccess = useApp(() => FLAGS.council && permit('council.access').allowed);
-  return (
-    <div className="demobar" role="note">
-      <span className="demobar__dot" aria-hidden="true" />
-      <span className="demobar__text">
-        <strong>Demo</strong>
-        <span className="demobar__long"> · Fiktive Personen und Inhalte, keine echten Nutzer</span>
-      </span>
-      {councilAccess && (
-        <button className="demobar__btn demobar__council" onClick={() => navigate('/council')}>
-          Council
-        </button>
-      )}
-      <button className="demobar__btn" onClick={() => ui.setStudio(true)}>
-        Studio
-      </button>
     </div>
   );
 }
@@ -261,7 +240,7 @@ function InstallHelp() {
           <li>Alternativ: Browser-Menü → „ONYVIQ installieren“.</li>
         </ol>
       )}
-      <p className="hint">Die App-Shell funktioniert danach auch offline. Die Demo-Inhalte bleiben lokal.</p>
+      <InstallNote />
     </Sheet>
   );
 }

@@ -17,7 +17,13 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
+    "paths": {
+      "#adapter": ["./src/adapters/demo/index.ts"],
+      "#adapter/ui": ["./src/adapters/demo/ui/index.tsx"],
+      "#portraits": ["./src/adapters/demo/portraits.ts"]
+    },
     "types": ["vite/client", "vite-plugin-pwa/client"]
   },
-  "include": ["src", "tests/unit"]
+  "include": ["src", "tests/unit"],
+  "exclude": ["src/adapters/api"]
 }

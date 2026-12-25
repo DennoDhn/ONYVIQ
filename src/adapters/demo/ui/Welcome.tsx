@@ -1,15 +1,15 @@
-import { cloneElement, isValidElement, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useLayoutEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ArrowRight, ChevronLeft, Lock, ShieldCheck, UserPlus } from 'lucide-react';
-import type { Interest } from '../../domain/types';
-import { INTERESTS } from '../../domain/types';
-import { UNDER_AGE_MESSAGE, isUnderAge, validateRegistration, type RegistrationInput } from '../../domain/registration';
-import { PERSONAS, personaProfile } from '../../adapters/demo/seed';
-import { registerCustom, startPersona } from '../../state/store';
-import { navigate } from '../../app/router';
-import { LitLogoMark } from '../../design/Logo';
-import { EclipseArc } from '../../design/eclipse/Eclipse';
-import { Avatar, Button, Chip, RankMark, TeamBadge } from '../../design/components/primitives';
-import { INTEREST_LABEL } from '../identity/labels';
+import type { Interest } from '../../../domain/types';
+import { INTERESTS } from '../../../domain/types';
+import { UNDER_AGE_MESSAGE, isUnderAge, validateRegistration, type RegistrationInput } from '../../../domain/registration';
+import { PERSONAS, personaProfile } from '../seed';
+import { registerCustom, startPersona } from '../actions';
+import { navigate } from '../../../app/router';
+import { LitLogoMark } from '../../../design/Logo';
+import { EclipseArc } from '../../../design/eclipse/Eclipse';
+import { Avatar, Button, Chip, RankMark, TeamBadge } from '../../../design/components/primitives';
+import { INTEREST_LABEL } from '../../../modules/identity/labels';
 
 export function Welcome() {
   const [mode, setMode] = useState<'start' | 'register'>('start');
@@ -101,6 +101,8 @@ function Register({ onBack }: { onBack: () => void }) {
     adultConfirmed: false,
     termsAccepted: false,
   }));
+  // Every step starts at its top, wherever the page was scrolled to before.
+  useLayoutEffect(() => void document.querySelector('.welcome')?.scrollTo(0, 0), [step]);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
   const [interests, setInterests] = useState<Interest[]>(['talk']);

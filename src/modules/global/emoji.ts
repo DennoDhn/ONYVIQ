@@ -28,3 +28,10 @@ export function pushRecentEmoji(e: string) {
     /* storage unavailable */
   }
 }
+window.addEventListener('onyviq:forget', () => {
+  try {
+    localStorage.removeItem(RECENT_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+});

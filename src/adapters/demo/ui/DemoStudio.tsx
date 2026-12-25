@@ -1,22 +1,24 @@
 import { Pause, Play, RotateCcw, WifiOff, Wifi, Zap, Eraser, AlertTriangle } from 'lucide-react';
-import { SCENARIOS, allPersonas, resetDemo, startPersona, toast, useApp, type Scenario } from '../../state/store';
-import { ui, useUi } from '../../state/ui';
-import { navigate } from '../../app/router';
-import { BUILD } from '../../app/flags';
-import { engine } from '../../adapters/demo/engine';
-import { GLOBAL_ROOM_ID } from '../../adapters/demo/seed';
-import { Sheet } from '../../design/components/Sheet';
-import { Avatar, Button, Chip, Segmented } from '../../design/components/primitives';
-import { personaProfile } from '../../adapters/demo/seed';
+import { create } from 'zustand';
+import { toast } from '../../../state/core';
+import { resetDemo, startPersona } from '../actions';
+import { SCENARIOS, allPersonas, useDemo, type Scenario } from '../state';
+import { navigate } from '../../../app/router';
+import { BUILD } from '../../../app/build';
+import { engine } from '../engine';
+import { GLOBAL_ROOM_ID, personaProfile } from '../seed';
+import { Sheet } from '../../../design/components/Sheet';
+import { Avatar, Button, Chip, Segmented } from '../../../design/components/primitives';
+
+export const useStudio = create<{ open: boolean }>(() => ({ open: false }));
 
 const RATES = [1, 10, 25, 50];
 
 export function DemoStudio() {
-  const open = useUi((s) => s.studio);
-  const demo = useApp((s) => s.demo);
-  const personaId = useApp((s) => s.personaId);
-  const custom = useApp((s) => s.custom);
-  const close = () => ui.setStudio(false);
+  const open = useStudio((s) => s.open);
+  const demo = useDemo();
+  const { personaId, custom } = demo;
+  const close = () => useStudio.setState({ open: false });
   const m = demo.metrics;
   const configured = Date.now() < demo.burstUntil ? 100 : (demo.rateOverride ?? SCENARIOS[demo.scenario].rate);
 
@@ -119,7 +121,7 @@ export function DemoStudio() {
           icon={demo.offline ? <Wifi size={15} /> : <WifiOff size={15} />}
           onClick={() => {
             if (demo.offline) engine.reconnect();
-            else useApp.setState((s) => ({ demo: { ...s.demo, offline: true } }));
+            else engine.disconnect(true);
           }}
         >
           {demo.offline ? 'Wieder verbinden' : 'Offline simulieren'}
@@ -128,7 +130,7 @@ export function DemoStudio() {
           variant="ghost"
           icon={<AlertTriangle size={15} />}
           onClick={() => {
-            useApp.setState((s) => ({ demo: { ...s.demo, failNext: true } }));
+            useDemo.setState({ failNext: true });
             toast('Die nächste gesendete Nachricht schlägt fehl.');
           }}
           disabled={demo.failNext}

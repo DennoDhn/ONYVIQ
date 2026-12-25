@@ -1424,13 +1424,6 @@
 /* --------------------------------------------- Global chat on phones */
 
 @media (max-width: 899px) {
-  /* The demo marking moves into the header subline ("Demo • … online"). */
-  .app.is-global .demobar {
-    display: none;
-  }
-  .app.is-global .ec-head {
-    padding-top: var(--safe-top);
-  }
   /* Keyboard open: the hero folds away so the conversation keeps its space. */
   .app.is-typing .ec-head__hero {
     display: none;

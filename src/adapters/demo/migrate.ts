@@ -7,6 +7,8 @@
  * - six themes → three (OBSIDIAN, SAPHIR, PLATIN); three effect levels → two (Ruhig, Lebendig)
  * - bot ids `b-adult-N` → `b-N` in block/mute lists and conversation flags
  * - `rejectImages` → `prefs.receiveImages`
+ *
+ * v3 (v0.5) → v4 (v0.6): bookmarks, blocks and favourites belong to one persona instead of all.
  * Unknown or broken data returns null, and the demo starts fresh.
  */
 
@@ -32,8 +34,29 @@ function mapIds(list: unknown): string[] {
   return list.filter((x): x is string => typeof x === 'string' && !isYouthBot(x)).map(botIdV3);
 }
 
-export function migratePersisted<T>(old: unknown, version: number): T | null {
-  if (version !== 2 || !isObj(old)) return null;
+/** Lists that used to be shared by every persona. */
+const SHARED = ['favoritesRooms', 'saved', 'blocked', 'muted', 'reminders', 'convFlags'];
+
+function toV4(v3: Obj): Obj {
+  const data: Obj = { ...v3 };
+  const own: Obj = {};
+  for (const k of SHARED) {
+    if (k in data) own[k] = data[k];
+    delete data[k];
+  }
+  delete data.seenIntro;
+  data.own = typeof data.personaId === 'string' ? { [data.personaId]: own } : {};
+  return data;
+}
+
+/** The result is only a shape; every value is checked again by `sanitizePersisted`. */
+export function migratePersisted(old: unknown, version: number): Obj | null {
+  if (!isObj(old)) return null;
+  if (version === 3) return toV4(old);
+  return version === 2 ? toV4(toV3(old)) : null;
+}
+
+export function toV3(old: Obj): Obj {
   const data: Obj = { ...old };
 
   // Youth area removed.
@@ -69,5 +92,5 @@ export function migratePersisted<T>(old: unknown, version: number): T | null {
   // Room favourites of removed youth rooms simply no longer match a room.
   if (Array.isArray(data.favoritesRooms)) data.favoritesRooms = data.favoritesRooms.filter((r) => typeof r === 'string' && !r.startsWith('y-'));
 
-  return data as T;
+  return data;
 }

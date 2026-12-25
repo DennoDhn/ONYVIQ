@@ -1,12 +1,20 @@
-/**
- * Production API adapter — NOT AVAILABLE.
- *
- * ONYVIQ currently runs exclusively as a local demo on GitHub Pages. There is no server,
- * no real account system and no real messaging. This adapter is a fail-closed stub so that
- * accidental use can never mix demo and real data. See docs/live-gates.md before enabling.
- */
-export const API_AVAILABLE = false as const;
+import type { Id } from '../../domain/types';
+import { sanitizePrefs } from '../../domain/prefs';
+import { deviceFx, isDirect, useApp } from '../../state/core';
+import { boot, loadDevicePrefs, sendTypingState, watchDevice } from './live';
 
-export function createApiAdapter(): never {
-  throw new Error('ONYVIQ API adapter is not available in this build (demo only, fail-closed).');
+/** Live adapter: talks to the ONYVIQ server. Same names as `adapters/demo`. */
+export * from './actions';
+export { loadOlder, openChannel } from './live';
+
+export function init() {
+  useApp.setState((s) => ({ prefs: sanitizePrefs(loadDevicePrefs(), { ...s.prefs, fx: deviceFx() }) }));
+  watchDevice();
+  void boot();
+}
+
+export const reportRendered = (_n: number) => {};
+export function sendTyping(channelId: Id, on: boolean) {
+  const s = useApp.getState();
+  if (isDirect(channelId) || s.rooms.find((r) => r.id === channelId)?.joined) sendTypingState(channelId, on);
 }

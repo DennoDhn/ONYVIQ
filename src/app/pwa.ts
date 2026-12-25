@@ -44,6 +44,19 @@ let updateSW: ((reload?: boolean) => Promise<void>) | null = null;
 export function initPwa() {
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
   updateSW = registerSW({
+    onRegisteredSW: (_url, registration) => {
+      if (!registration) return;
+      // Installed apps are rarely restarted: look for a new version regularly and on return.
+      let last = Date.now();
+      const check = (minGap: number) => {
+        if (Date.now() - last < minGap || !navigator.onLine) return;
+        last = Date.now();
+        registration.update().catch(() => {});
+      };
+      setInterval(() => check(0), 60 * 60_000);
+      document.addEventListener('visibilitychange', () => !document.hidden && check(15 * 60_000));
+      window.addEventListener('onyviq:check-update', () => check(60_000));
+    },
     onNeedRefresh: () => patch({ updateReady: true }),
     onOfflineReady: () => patch({ offlineReady: true }),
   });
@@ -62,9 +75,9 @@ export function useInstall() {
     prompt: async () => {
       if (!deferred) return;
       await deferred.prompt();
-      const choice = await deferred.userChoice;
+      await deferred.userChoice;
       deferred = null;
-      patch({ canPrompt: false, installed: choice.outcome === 'accepted' ? state.installed : state.installed });
+      patch({ canPrompt: false, installed: state.installed });
     },
     update: () => updateSW?.(true),
   };

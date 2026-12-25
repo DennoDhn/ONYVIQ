@@ -14,6 +14,7 @@ export type RowAction =
   | { type: 'mention'; nick: string }
   | { type: 'jump'; messageId: string }
   | { type: 'retry' }
+  | { type: 'discard' }
   | { type: 'link'; href: string };
 
 export interface RowProps {
@@ -34,13 +35,18 @@ export interface RowProps {
   reduceCosmetics: boolean;
   allowLinks: boolean;
   quickTools: boolean;
+  offline: boolean;
+  /** Private chats: the other person has seen it and both share read receipts. */
+  read: boolean;
+  /** Only one row at a time is reached with Tab; its controls follow. */
+  inTabOrder: boolean;
   onAction: (m: Message, a: RowAction) => void;
 }
 
 const timeFmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
 const fullFmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full', timeStyle: 'short' });
 
-function Text({ m, meNick, allowLinks, onAction }: { m: Message; meNick?: string; allowLinks: boolean; onAction: RowProps['onAction'] }) {
+function Text({ m, meNick, allowLinks, tab, onAction }: { m: Message; meNick?: string; allowLinks: boolean; tab: number; onAction: RowProps['onAction'] }) {
   const out: ReactNode[] = [];
   tokenize(m.text).forEach((t, i) => {
     if (t.type === 'text') out.push(t.value);
@@ -52,6 +58,7 @@ function Text({ m, meNick, allowLinks, onAction }: { m: Message; meNick?: string
         <button
           key={i}
           className={`mention ${isMe ? 'mention--me' : ''}`}
+          tabIndex={tab}
           onClick={(e) => {
             e.stopPropagation();
             onAction(m, { type: 'mention', nick: t.nick });
@@ -65,6 +72,7 @@ function Text({ m, meNick, allowLinks, onAction }: { m: Message; meNick?: string
         <a
           key={i}
           className="link"
+          tabIndex={tab}
           href={t.href}
           rel="noopener noreferrer nofollow ugc"
           target="_blank"
@@ -82,8 +90,8 @@ function Text({ m, meNick, allowLinks, onAction }: { m: Message; meNick?: string
   return <>{out}</>;
 }
 
-function Delivery({ m }: { m: Message }) {
-  switch (m.delivery) {
+function Delivery({ m, read }: { m: Message; read: boolean }) {
+  switch (read ? 'read' : m.delivery) {
     case 'pending':
       return (
         <span className="delivery delivery--pending" title="Wird gesendet">
@@ -128,14 +136,14 @@ function ProtectedImage({ m }: { m: Message }) {
         <button className="msg__image-cover" onClick={(e) => (e.stopPropagation(), setShown(true))}>
           <Eye size={18} aria-hidden="true" />
           <span>Geschützte Vorschau</span>
-          <small>Tippen zum Anzeigen · Demo-Bild</small>
+          <small>Tippen zum Anzeigen</small>
         </button>
       )}
     </div>
   );
 }
 
-function Reactions({ m, meId, onAction, compact }: { m: Message; meId: string; onAction: RowProps['onAction']; compact: boolean }) {
+function Reactions({ m, meId, tab, onAction, compact }: { m: Message; meId: string; tab: number; onAction: RowProps['onAction']; compact: boolean }) {
   const list = REACTIONS.filter((r) => (m.reactions[r.kind]?.length ?? 0) > 0);
   if (!list.length) return null;
   return (
@@ -148,6 +156,7 @@ function Reactions({ m, meId, onAction, compact }: { m: Message; meId: string; o
             key={r.kind}
             className={`reaction ${mine ? 'is-mine' : ''}`}
             aria-pressed={mine}
+            tabIndex={tab}
             aria-label={`${r.label}: ${who.length}${mine ? ', auch von dir' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -164,13 +173,14 @@ function Reactions({ m, meId, onAction, compact }: { m: Message; meId: string; o
   );
 }
 
-function ReplyQuote({ m, nick, state, onAction }: { m: Message; nick?: string; state: RowProps['replyState']; onAction: RowProps['onAction'] }) {
+function ReplyQuote({ m, nick, state, tab, onAction }: { m: Message; nick?: string; state: RowProps['replyState']; tab: number; onAction: RowProps['onAction'] }) {
   const r = m.replyTo!;
   const text =
-    state === 'blocked' ? 'Nachricht einer blockierten Person' : state === 'missing' ? 'Ursprüngliche Nachricht nicht mehr verfügbar' : state === 'deleted' ? 'Gelöschte Nachricht' : r.excerpt || 'Gelöschte Nachricht';
+    state === 'blocked' ? 'Nachricht einer blockierten Person' : state === 'deleted' ? 'Gelöschte Nachricht' : r.excerpt || 'Gelöschte Nachricht';
   return (
     <button
-      className={`quote ${state !== 'ok' && state !== 'filtered' ? 'quote--muted' : ''}`}
+      className={`quote ${state === 'blocked' || state === 'deleted' ? 'quote--muted' : ''}`}
+      tabIndex={tab}
       onClick={(e) => {
         e.stopPropagation();
         if (state !== 'blocked') onAction(m, { type: 'jump', messageId: r.messageId });
@@ -187,6 +197,7 @@ function ReplyQuote({ m, nick, state, onAction }: { m: Message; nick?: string; s
 export const MessageRow = memo(function MessageRow(p: RowProps) {
   const { message: m, author, density, grouped, own, onAction } = p;
   const time = timeFmt.format(m.createdAt);
+  const tab = p.inTabOrder ? 0 : -1;
 
   if (m.kind === 'system') {
     return (
@@ -204,7 +215,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
   const meta = (
     <>
       {author?.rank && <RankMark rank={author.rank} />}
-      <button className={`msg__nick ${cosmetics && author?.cosmetics?.nameAccent ? 'msg__nick--accent' : ''}`} onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'profile', userId: m.authorId }))}>
+      <button tabIndex={tab} className={`msg__nick ${cosmetics && author?.cosmetics?.nameAccent ? 'msg__nick--accent' : ''}`} onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'profile', userId: m.authorId }))}>
         {nick}
       </button>
       {author?.teamBadge && <TeamBadge kind={author.teamBadge} />}
@@ -214,7 +225,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
         </time>
       )}
       {density !== 'compact' && m.editedAt && !deleted && <span className="msg__edited">bearbeitet</span>}
-      {density !== 'compact' && own && <Delivery m={m} />}
+      {density !== 'compact' && own && <Delivery m={m} read={p.read} />}
       {author?.title && cosmetics && density !== 'compact' && <TitleTag title={author.title} />}
     </>
   );
@@ -223,13 +234,14 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
     <p className="msg__text msg__text--deleted">{m.deleted === 'moderation' ? 'Von der Moderation entfernt' : 'Nachricht gelöscht'}</p>
   ) : (
     <>
-      {m.replyTo && !p.replyInline && <ReplyQuote m={m} nick={p.replyAuthorNick} state={p.replyState} onAction={onAction} />}
+      {m.replyTo && !p.replyInline && <ReplyQuote m={m} nick={p.replyAuthorNick} state={p.replyState} tab={tab} onAction={onAction} />}
       {m.image && <ProtectedImage m={m} />}
       {m.text && (
         <p className="msg__text" dir="auto">
           {m.replyTo && p.replyInline && (
             <button
               className="msg__replyto"
+              tabIndex={tab}
               aria-label={`Antwort auf ${p.replyAuthorNick ?? ''}: „${m.replyTo.excerpt}“`}
               title={`Antwort auf ${p.replyAuthorNick ?? ''}: „${m.replyTo.excerpt}“`}
               onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'jump', messageId: m.replyTo!.messageId }))}
@@ -238,7 +250,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
               <span className="msg__replyto-nick">{p.replyAuthorNick}</span>
             </button>
           )}
-          <Text m={m} meNick={p.meNick} allowLinks={p.allowLinks} onAction={onAction} />
+          <Text m={m} meNick={p.meNick} allowLinks={p.allowLinks} tab={tab} onAction={onAction} />
         </p>
       )}
     </>
@@ -248,16 +260,16 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
 
   const tools = p.quickTools && !deleted && (
     <div className="msg__tools" role="toolbar" aria-label="Nachrichtenaktionen">
-      <button className="msg__tool" aria-label="Gefällt mir" title="Gefällt mir" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'react', kind: 'like' }))}>
+      <button className="msg__tool" tabIndex={tab} aria-label="Gefällt mir" title="Gefällt mir" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'react', kind: 'like' }))}>
         <span aria-hidden="true">👍</span>
       </button>
-      <button className="msg__tool" aria-label="Reagieren" title="Reagieren" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'actions' }))}>
+      <button className="msg__tool" tabIndex={tab} aria-label="Reagieren" title="Reagieren" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'actions' }))}>
         <SmilePlus size={15} aria-hidden="true" />
       </button>
-      <button className="msg__tool" aria-label="Antworten" title="Antworten" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'reply' }))}>
+      <button className="msg__tool" tabIndex={tab} aria-label="Antworten" title="Antworten" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'reply' }))}>
         <CornerUpLeft size={15} aria-hidden="true" />
       </button>
-      <button className="msg__tool" aria-label="Mehr" title="Mehr" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'actions' }))}>
+      <button className="msg__tool" tabIndex={tab} aria-label="Mehr" title="Mehr" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'actions' }))}>
         <MoreHorizontal size={15} aria-hidden="true" />
       </button>
     </div>
@@ -266,13 +278,14 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
   const failed = m.delivery === 'failed' && (
     <div className="msg__failed" role="alert">
       <AlertCircle size={14} aria-hidden="true" />
-      <span>Nicht gesendet.</span>
+      <span>Nicht gesendet.{m.failReason ? ` ${m.failReason}` : ''}</span>
       <button onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'retry' }))}>
         <RotateCcw size={13} aria-hidden="true" /> Erneut senden
       </button>
+      <button onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'discard' }))}>Verwerfen</button>
     </div>
   );
-  const pendingNote = m.delivery === 'pending' && <div className="msg__pending">Wird gesendet, sobald eine Verbindung besteht …</div>;
+  const pendingNote = m.delivery === 'pending' && p.offline && <div className="msg__pending">Wird gesendet, sobald eine Verbindung besteht …</div>;
 
   const cls = [
     'msg',
@@ -287,6 +300,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
     author?.teamBadge ? 'msg--official' : '',
   ].join(' ');
 
+  const label = `${own ? 'Deine Nachricht' : nick}, ${time}`;
   const open = () => onAction(m, { type: 'actions' });
   const onKey = (e: React.KeyboardEvent) => {
     if (e.target !== e.currentTarget) return;
@@ -299,7 +313,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
   if (density === 'compact') {
     return (
       <div className={cls} data-id={m.id}>
-        <div className="msg__line" tabIndex={0} onClick={open} onKeyDown={onKey}>
+        <div className="msg__line" role="article" aria-label={label} aria-haspopup="dialog" data-focus={m.id} tabIndex={tab} onClick={open} onKeyDown={onKey}>
           <time className="msg__time num" dateTime={new Date(m.createdAt).toISOString()}>
             {time}
           </time>
@@ -307,11 +321,11 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
           <div className="msg__content">
             {body}
             {status}
-            <Reactions m={m} meId={p.meId} onAction={onAction} compact />
+            <Reactions m={m} meId={p.meId} tab={tab} onAction={onAction} compact />
             {failed}
             {pendingNote}
           </div>
-          {own && <Delivery m={m} />}
+          {own && <Delivery m={m} read={p.read} />}
         </div>
         {tools}
       </div>
@@ -322,7 +336,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
     <div className={cls} data-id={m.id}>
       <div className="msg__gutter">
         {!grouped && (
-          <button className="msg__avatar" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'profile', userId: m.authorId }))}>
+          <button className="msg__avatar" tabIndex={-1} onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'profile', userId: m.authorId }))}>
             <span className="sr-only">Profil von {nick}</span>
             <Avatar profile={author} size={density === 'comfort' ? 52 : 40} plain={!cosmetics} presence={author?.presence === 'online' ? 'online' : undefined} />
           </button>
@@ -330,13 +344,12 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
       </div>
       <div className="msg__main">
         {!grouped && <div className="msg__meta">{meta}</div>}
-        <div className="msg__bubble" tabIndex={0} onClick={open} onKeyDown={onKey}>
-          {own && <span className="sr-only">Deine Nachricht: </span>}
+        <div className="msg__bubble" role="article" aria-label={label} aria-haspopup="dialog" data-focus={m.id} tabIndex={tab} onClick={open} onKeyDown={onKey}>
           {body}
           {grouped && m.editedAt && !deleted && <span className="msg__edited"> · bearbeitet</span>}
-          {grouped && own && <Delivery m={m} />}
+          {grouped && own && <Delivery m={m} read={p.read} />}
         </div>
-        <Reactions m={m} meId={p.meId} onAction={onAction} compact={false} />
+        <Reactions m={m} meId={p.meId} tab={tab} onAction={onAction} compact={false} />
         {failed}
         {pendingNote}
       </div>

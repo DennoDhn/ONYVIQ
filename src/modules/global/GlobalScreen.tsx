@@ -1,31 +1,27 @@
-import { useEffect, useMemo } from 'react';
-import { BookOpen, CalendarDays, FlaskConical, Gauge, Shield } from 'lucide-react';
-import { SCENARIOS, permit, roomById, slowModeFor, useApp } from '../../state/store';
+import { useMemo } from 'react';
+import { BookOpen, CalendarDays, Gauge, Shield } from 'lucide-react';
+import { GLOBAL_ROOM_ID, hasCouncil, roomById, slowModeFor, useApp, useRoom, writeBlock } from '../../state/store';
 import { navigate } from '../../app/router';
 import { ui } from '../../state/ui';
-import { engine } from '../../adapters/demo/engine';
-import { EVENTS, GLOBAL_ROOM_ID, eventStart } from '../../adapters/demo/seed';
-import { FLAGS } from '../../app/flags';
+import { TEXT, extraMenu } from '#adapter/ui';
 import { Avatar, IconButton, PresenceLabel, RankMark } from '../../design/components/primitives';
 import { ChatView } from './ChatView';
 import { RoomEmblem, Subline } from './parts';
 
 export function GlobalScreen() {
   const gid = GLOBAL_ROOM_ID;
-  const room = roomById(gid)!;
-  const scenario = useApp((s) => s.demo.scenario);
+  const room = useRoom(gid);
+  const online = useApp((s) => s.online[gid]);
+  const blocked = useApp((s) => writeBlock(gid, s));
   const slow = useApp((s) => slowModeFor(gid, s));
-  const councilAccess = useApp(() => FLAGS.council && permit('council.access').allowed);
+  const councilAccess = useApp(hasCouncil);
   const menu = [
-    ...(FLAGS.pulse ? [{ label: 'Pulse – Überblick', icon: <Gauge size={19} aria-hidden="true" />, onClick: () => ui.setPulse(true) }] : []),
+    { label: 'Pulse – Überblick', icon: <Gauge size={19} aria-hidden="true" />, onClick: () => ui.setPulse(true) },
     { label: 'Chatregeln', icon: <BookOpen size={19} aria-hidden="true" />, onClick: () => ui.setRules(true) },
     ...(councilAccess ? [{ label: 'Council', icon: <Shield size={19} aria-hidden="true" />, onClick: () => navigate('/council') }] : []),
-    ...(FLAGS.demoStudio ? [{ label: 'Demo Studio', icon: <FlaskConical size={19} aria-hidden="true" />, onClick: () => ui.setStudio(true) }] : []),
+    ...extraMenu(),
   ];
-  useEffect(() => {
-    engine.focusRoom(null);
-    engine.ensureChannel(gid);
-  }, [gid]);
+  if (!room) return null;
 
   return (
     <div className="screen screen--chat">
@@ -35,17 +31,18 @@ export function GlobalScreen() {
         title="Global"
         hero={{
           title: 'Global Chat',
-          subline: <Subline channelId={gid} presence={SCENARIOS[scenario].presence + 1} lead="Demo" simulated={false} />,
+          subline: <Subline channelId={gid} presence={online} lead={TEXT.lead} />,
         }}
         menu={menu}
-        subtitle={<Subline channelId={gid} presence={SCENARIOS[scenario].presence + 1} />}
+        subtitle={<Subline channelId={gid} presence={online} />}
         emblem={<RoomEmblem room={room} size={38} />}
         placeholder="Nachricht schreiben …"
         maxLength={room.policy.maxLength}
         slowModeSeconds={slow}
+        composerDisabled={blocked}
         actions={
           <>
-            {FLAGS.pulse && <IconButton label="Pulse – Überblick" icon={<Gauge size={19} />} onClick={() => ui.setPulse(true)} />}
+            <IconButton label="Pulse – Überblick" icon={<Gauge size={19} />} onClick={() => ui.setPulse(true)} />
             <IconButton label="Chatregeln" icon={<BookOpen size={18} />} onClick={() => ui.setRules(true)} className="hide-narrow" />
           </>
         }
@@ -72,16 +69,17 @@ function ContextPanel({ channelId }: { channelId: string }) {
       if (!id || seen.has(id) || id === 'system' || blocked.includes(id)) continue;
       seen.add(id);
       const p = profiles[id];
-      if (p && p.presence !== 'invisible') out.push(p);
+      if (p && p.presence !== 'invisible' && p.presence !== 'offline') out.push(p);
     }
     return out;
   }, [channel, profiles, blocked]);
-  const events = EVENTS.slice(0, 3);
+  const events = useApp((s) => s.events).slice(0, 3);
 
   return (
     <aside className="context" aria-label="Kontext">
       <section className="context__block">
         <h2 className="context__title caps">Gerade aktiv</h2>
+        {active.length === 0 && <p className="context__note">Gerade schreibt niemand.</p>}
         <ul className="people">
           {active.map((p) => (
             <li key={p.id}>
@@ -101,22 +99,22 @@ function ContextPanel({ channelId }: { channelId: string }) {
           ))}
         </ul>
       </section>
-      <section className="context__block">
+      {events.length > 0 && <section className="context__block">
         <h2 className="context__title caps">
           <CalendarDays size={13} aria-hidden="true" /> Community-Abende
         </h2>
         <ul className="events-mini">
           {events.map((e) => (
             <li key={e.id} className="event-mini">
-              <span className="event-mini__time num">{timeFmt.format(eventStart(e))}</span>
+              <span className="event-mini__time num">{timeFmt.format(e.startsAt)}</span>
               <span className="event-mini__title">{e.title}</span>
               <span className="event-mini__room">{roomById(e.roomId)?.name} · {e.hostNick}</span>
               {reminders.includes(e.id) && <span className="event-mini__flag">Erinnerung aktiv</span>}
             </li>
           ))}
         </ul>
-        <p className="context__note">Fiktive Beispiel-Veranstaltungen.</p>
-      </section>
+        {TEXT.eventsNote && <p className="context__note">{TEXT.eventsNote}</p>}
+      </section>}
       <section className="context__block">
         <h2 className="context__title caps">Im Global Chat</h2>
         <ul className="rules-mini">

@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bookmark, BookmarkCheck, Copy, CornerUpLeft, Flag, Pencil, Search, Trash2, UserRound, VolumeX } from 'lucide-react';
 import type { Id, Interest, Message, PublicProfile } from '../../domain/types';
 import { REACTIONS } from '../../domain/types';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, Chip, EmptyState, Toggle } from '../../design/components/primitives';
+import { TEXT } from '#adapter/ui';
+import { searchMessages } from '../../state/store';
 import { INTEREST_LABEL } from '../identity/labels';
 
 /* ----------------------------------------------------------- message actions */
@@ -21,6 +23,8 @@ export function ActionsSheet({
   onSave,
   onEdit,
   onDelete,
+  onDiscard,
+  onRemove,
   onProfile,
   onMute,
   onReport,
@@ -37,13 +41,20 @@ export function ActionsSheet({
   onSave: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onDiscard: () => void;
+  /** Only for the team: remove for everyone, with a reason. */
+  onRemove?: (reason: string) => void;
   onProfile: () => void;
   onMute: () => void;
   onReport: () => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [reason, setReason] = useState('');
   if (!message) return null;
   const deleted = !!message.deleted;
+  // Not on the server yet: nobody else can see, quote or react to it.
+  const unsent = message.delivery === 'pending' || message.delivery === 'failed';
   const run = (fn: () => void) => () => {
     fn();
     onClose();
@@ -51,7 +62,7 @@ export function ActionsSheet({
   return (
     <Sheet open onClose={onClose} title={own ? 'Deine Nachricht' : `Nachricht von ${author?.nick ?? 'Unbekannt'}`} size="sm" className="actions-sheet">
       {!deleted && <p className="actions-sheet__preview">{message.text || message.image?.alt}</p>}
-      {!deleted && (
+      {!deleted && !unsent && (
         <div className="react-row" role="group" aria-label="Reagieren">
           {REACTIONS.map((r) => {
             const mine = message.reactions[r.kind]?.includes(meId);
@@ -67,7 +78,7 @@ export function ActionsSheet({
         </div>
       )}
       <ul className="menu">
-        {!deleted && (
+        {!deleted && !unsent && (
           <li>
             <button className="menu__item" onClick={run(onReply)}>
               <CornerUpLeft size={18} /> Antworten
@@ -81,21 +92,28 @@ export function ActionsSheet({
             </button>
           </li>
         )}
-        {!deleted && (
+        {!deleted && !unsent && (
           <li>
             <button className="menu__item" onClick={run(onSave)}>
               {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />} {saved ? 'Nicht mehr speichern' : 'Privat speichern'}
             </button>
           </li>
         )}
-        {own && !deleted && message.text && (
+        {own && !deleted && !unsent && message.text && (
           <li>
             <button className="menu__item" onClick={run(onEdit)}>
               <Pencil size={18} /> Bearbeiten
             </button>
           </li>
         )}
-        {own && !deleted && (
+        {unsent && (
+          <li>
+            <button className="menu__item menu__item--danger" onClick={run(onDiscard)}>
+              <Trash2 size={18} /> Nicht senden
+            </button>
+          </li>
+        )}
+        {own && !deleted && !unsent && (
           <li>
             {confirmDelete ? (
               <div className="menu__confirm">
@@ -131,6 +149,31 @@ export function ActionsSheet({
                 <Flag size={18} /> Melden
               </button>
             </li>
+            {onRemove && !deleted && (
+              <li>
+                {removing ? (
+                  <form
+                    className="menu__form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (reason.trim().length >= 8) run(() => onRemove(reason.trim()))();
+                    }}
+                  >
+                    <label className="field">
+                      <span className="field-label">Begründung (wird protokolliert)</span>
+                      <input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} autoFocus />
+                    </label>
+                    <Button variant="danger" size="sm" type="submit" disabled={reason.trim().length < 8}>
+                      Für alle entfernen
+                    </Button>
+                  </form>
+                ) : (
+                  <button className="menu__item menu__item--danger" onClick={() => setRemoving(true)}>
+                    <Trash2 size={18} /> Als Team entfernen
+                  </button>
+                )}
+              </li>
+            )}
           </>
         )}
       </ul>
@@ -159,32 +202,45 @@ function Highlight({ text, q }: { text: string; q: string }) {
 export function SearchSheet({
   open,
   onClose,
-  messages,
+  channelId,
+  hidden,
   profiles,
   saved,
   onJump,
 }: {
   open: boolean;
   onClose: () => void;
-  messages: Message[];
+  channelId: Id;
+  hidden: (authorId: Id) => boolean;
   profiles: Record<Id, PublicProfile>;
   saved: { messageId: Id; authorNick: string; text: string; channelId: Id }[];
   onJump: (id: Id) => void;
 }) {
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<'search' | 'saved'>('search');
-  const results = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    if (query.length < 2) return [];
-    const out: Message[] = [];
-    for (let i = messages.length - 1; i >= 0 && out.length < 60; i--) {
-      const m = messages[i]!;
-      if (m.kind !== 'user' || m.deleted) continue;
-      const nick = profiles[m.authorId]?.nick.toLowerCase() ?? '';
-      if (m.text.toLowerCase().includes(query) || nick.startsWith(query.replace(/^@/, ''))) out.push(m);
+  const [results, setResults] = useState<Message[]>([]);
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  useEffect(() => {
+    const query = q.trim();
+    if (!open || query.length < 2) {
+      setResults([]);
+      setState('idle');
+      return;
     }
-    return out;
-  }, [q, messages, profiles]);
+    let current = true;
+    setState('busy');
+    const t = setTimeout(() => {
+      searchMessages(channelId, query).then(
+        (r) => current && (setResults(r.filter((m) => !hidden(m.authorId))), setState('done')),
+        () => current && setState('error'),
+      );
+    }, 220);
+    return () => {
+      current = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, channelId, open]);
 
   return (
     <Sheet open={open} onClose={onClose} title="Suchen" initialFocus="input" size="md">
@@ -200,10 +256,12 @@ export function SearchSheet({
         <>
           <div className="search-field">
             <Search size={17} aria-hidden="true" />
-            <input type="search" placeholder="Text oder @Nickname" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Im geladenen Verlauf suchen" />
+            <input type="search" placeholder="Text oder @Nickname" value={q} onChange={(e) => setQ(e.target.value)} aria-label={TEXT.searchLabel} />
           </div>
-          <p className="hint">Durchsucht den geladenen Verlauf dieses Chats (Demo).</p>
-          {q.trim().length >= 2 && results.length === 0 && <EmptyState title="Keine Treffer">Versuche ein anderes Wort oder einen Nickname.</EmptyState>}
+          <p className="hint" role={state === 'error' ? 'alert' : 'status'}>
+            {state === 'error' ? 'Die Suche ist gerade nicht erreichbar.' : state === 'busy' ? 'Suche läuft …' : TEXT.searchHint}
+          </p>
+          {state === 'done' && results.length === 0 && <EmptyState title="Keine Treffer">Versuche ein anderes Wort oder einen Nickname.</EmptyState>}
           <ul className="results">
             {results.map((m) => (
               <li key={m.id}>
