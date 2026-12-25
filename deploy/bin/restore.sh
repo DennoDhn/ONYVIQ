@@ -1,13 +1,23 @@
 #!/usr/bin/env bash
 # Restores a backup.
 #   restore.sh --check <file> [--key identity.txt]   reads it back into a temporary database, changes nothing
-#   restore.sh --apply <file> [--key identity.txt]   replaces the data; the current state is kept as a database copy
+#   restore.sh --apply <file> [--key identity.txt] [--new-server]
+#                                                    replaces the data; the current state is kept as a database copy
+# --new-server  after the loss of the old one: also takes the secret from the backup. Without it no second factor works.
 # shellcheck source=lib.sh
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 need_root
-mode=${1:-} file=${2:-} key=''
-[ "${3:-}" = --key ] && key=${4:?}
-if [[ $mode != --check && $mode != --apply ]] || [ ! -f "$file" ]; then die "Aufruf: restore.sh --check|--apply <Datei> [--key <Schlüsseldatei>]"; fi
+usage() { die "Aufruf: onyviq restore --check|--apply <Datei> [--key <Schlüsseldatei>] [--new-server]"; }
+mode=${1:-} file=${2:-} key='' adopt=no
+if [[ $mode != --check && $mode != --apply ]] || [ ! -f "$file" ]; then usage; fi
+shift 2
+while [ $# -gt 0 ]; do
+  case $1 in
+    --key) key=${2:?}; shift 2 ;;
+    --new-server) adopt=yes; shift ;;
+    *) usage ;;
+  esac
+done
 lock 60
 umask 077
 work=$(mktemp -d "$BACKUPS/.restore.XXXXXX")
@@ -50,6 +60,17 @@ if [ "${ONYVIQ_YES:-}" != 1 ]; then
   [ "$answer" = RESTORE ] || die "Abgebrochen. Es wurde nichts verändert."
 fi
 
+if [ "$adopt" = yes ]; then
+  secret=$(tar -xOf "$work/settings.tar" "${ETC#/}/onyviq.env" | grep '^APP_SECRET=.') || die "Im Backup fehlt der Geheimschlüssel. Es wurde nichts verändert."
+  settings=$(mktemp "$ETC/.env.XXXXXX")
+  while IFS= read -r line; do
+    case $line in APP_SECRET=*) line=$secret ;; esac
+    printf '%s\n' "$line"
+  done <"$ETC/onyviq.env" >"$settings"
+  chown root:"$APP_USER" "$settings" && chmod 640 "$settings" && mv "$settings" "$ETC/onyviq.env"
+  ok "Geheimschlüssel aus dem Backup übernommen"
+fi
+
 info "Umschalten"
 current=$(readlink -e "$APP_HOME/current")
 run_migrations "$current" "$fresh"
@@ -81,5 +102,5 @@ cat <<TXT
 Wiederhergestellt. Der vorherige Stand liegt in der Datenbank '$aside' und in
 $DATA/media.$aside. Beides nach der Prüfung löschen, siehe docs/DEPLOYMENT.md.
 Der Geheimschlüssel in $ETC/onyviq.env muss zum Backup gehören. Auf einem neuen Server
-kommt er aus settings.tar im Backup.
+übernimmt ihn die Option --new-server. Alle übrigen Einstellungen liegen in settings.tar im Backup.
 TXT

@@ -24,6 +24,7 @@ sudo onyviq <Befehl>
   update                         Systemupdates mit vorherigem Backup
   backup                         Sofort ein Backup schreiben
   restore --check|--apply <Datei> [--key <Schlüssel>]
+                                 nach Totalverlust zusätzlich --new-server
   https                          Zertifikat holen und Webserver einrichten
   logs [-f]                      Protokoll des Servers
   create-owner --email <a> --nick <n>

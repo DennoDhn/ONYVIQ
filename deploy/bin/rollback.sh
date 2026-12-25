@@ -12,6 +12,7 @@ info "$(basename "$cur") → $(basename "$prev")"
 app_cli "$prev" "$APP_USER" check-config
 ln -sfn "$prev" "$APP_HOME/current.new" && mv -T "$APP_HOME/current.new" "$APP_HOME/current"
 ln -sfn "$cur" "$APP_HOME/previous"
+install_units "$prev"
 systemctl restart onyviq
 wait_ready "$(release_version "$prev")" || die "Auch das vorherige Release antwortet nicht. Siehe: journalctl -u onyviq"
 ok "Version $(release_version "$prev") läuft"

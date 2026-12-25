@@ -79,7 +79,8 @@ jobs:
       - run: npm run e2e:live
         env:
           ALL_ENGINES: 'yes'
-      - run: npm run release -- --skip-build
+      # Built from scratch, as anyone else would.
+      - run: npm run release
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -93,6 +94,32 @@ jobs:
           path: release/*.tar.gz*
           retention-days: 14
 
+  again:
+    # The same commit built on another machine must give the same file; and the release before, for the way from there.
+    name: Second build · Previous release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run release
+      - run: mkdir -p out/second out/previous && mv release/*.sha256 out/second/
+      # v0.8.0
+      - run: git worktree add /tmp/elsewhere 0110e8b
+      - run: npm ci && npm run release && mv release/*.tar.gz* "$GITHUB_WORKSPACE/out/previous/"
+        working-directory: /tmp/elsewhere
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comparison
+          path: out
+          retention-days: 3
+
   install:
     # A fresh Ubuntu 24.04 machine with systemd: set-up, update, rollback, backup, restore, crashes.
     name: Installation on Ubuntu 24.04
@@ -105,8 +132,27 @@ jobs:
         with:
           name: onyviq-release
           path: release
-      - run: shellcheck -x -P deploy/bin -P deploy deploy/setup.sh deploy/bin/*.sh deploy/bin/onyviq deploy/test/*.sh
+      - run: shellcheck -x -P deploy/bin -P deploy -P deploy/test deploy/setup.sh deploy/bin/*.sh deploy/bin/onyviq deploy/test/*.sh
       - run: sudo ONYVIQ_THROWAWAY_MACHINE=yes deploy/test/acceptance.sh release/*.tar.gz
+
+  update:
+    name: Update from the previous release · New server from a backup
+    needs: [server, again]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: onyviq-release
+          path: release
+      - uses: actions/download-artifact@v5
+        with:
+          name: comparison
+          path: other
+      - name: Same commit, same file
+        run: cat release/*.sha256 && diff release/*.sha256 other/second/*.sha256
+      - run: sudo ONYVIQ_THROWAWAY_MACHINE=yes deploy/test/upgrade.sh other/previous/*.tar.gz release/*.tar.gz
 
   deploy:
     # Publishes the verified build to the gh-pages branch, which GitHub Pages serves.

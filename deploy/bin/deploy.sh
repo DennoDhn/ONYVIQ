@@ -53,11 +53,7 @@ run_migrations "$target"
 
 switch_to() { ln -sfn "$1" "$APP_HOME/current.new" && mv -T "$APP_HOME/current.new" "$APP_HOME/current"; }
 switch_to "$target"
-reload=no
-for f in "$target"/deploy/systemd/*; do
-  cmp -s "$f" "/etc/systemd/system/$(basename "$f")" || { install -m 644 "$f" /etc/systemd/system/; reload=yes; }
-done
-[ "$reload" = no ] || systemctl daemon-reload
+install_units "$target"
 ln -sfn "$APP_HOME/current/deploy/bin/onyviq" /usr/local/sbin/onyviq
 systemctl enable onyviq >/dev/null 2>&1
 systemctl restart onyviq
@@ -69,6 +65,7 @@ else
   journalctl -u onyviq -n 15 --no-pager >&2 || true
   if [ -n "$old" ] && [ "$old" != "$target" ]; then
     switch_to "$old"
+    install_units "$old"
     systemctl restart onyviq
     if wait_ready "$(release_version "$old")"; then die "Zurück auf $(basename "$old"). Das neue Release ist nicht aktiv."; fi
   fi

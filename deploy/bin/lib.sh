@@ -50,6 +50,15 @@ run_migrations() {
 
 running_version() { curl -fsS -m 3 "http://127.0.0.1:$PORT/readyz" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
 
+# The service files always belong to the running release, also after going back.
+install_units() {
+  local f reload=no
+  for f in "$1"/deploy/systemd/*; do
+    cmp -s "$f" "/etc/systemd/system/$(basename "$f")" || { install -m 644 "$f" /etc/systemd/system/; reload=yes; }
+  done
+  [ "$reload" = no ] || systemctl daemon-reload
+}
+
 # Waits until the server answers, reaches the database and has the expected version.
 wait_ready() {
   local want=$1 i
