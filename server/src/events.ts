@@ -13,8 +13,8 @@ const SELECT = `select e.*, p.nick from community_events e left join profiles p 
 
 const toEvent = (r: Record<string, unknown>): CommunityEvent => ({ id: r.id as Id, title: r.title as string, description: r.description as string, roomId: r.room_id as Id, hostNick: (r.nick as string | null) ?? 'ONYVIQ', startsAt: r.starts_at as number, endsAt: r.ends_at as number });
 
-export async function upcoming(c: Ctx, me: Me) {
-  const rows = await c.db.rows(`${SELECT} join rooms r on r.id = e.room_id and r.status = 'active' where e.status = 'approved' and e.ends_at > now() and e.room_id <> all($1) order by e.starts_at limit 20`, [await hiddenRooms(c.db, me)]);
+export async function upcoming(c: Ctx, me: Me, hidden?: Id[]) {
+  const rows = await c.db.rows(`${SELECT} join rooms r on r.id = e.room_id and r.status = 'active' where e.status = 'approved' and e.ends_at > now() and e.room_id <> all($1) order by e.starts_at limit 20`, [hidden ?? (await hiddenRooms(c.db, me))]);
   const mine = await c.db.rows('select event_id from event_reminders where user_id = $1', [me.id]);
   return { events: rows.map(toEvent), reminders: mine.map((r) => r.event_id as Id) };
 }

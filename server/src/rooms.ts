@@ -1,6 +1,6 @@
 import type { Permission } from '../../src/domain/permissions';
 import type { Id, Requirement, Room, RoomGate, RoomKind, RoomNotify, Topic } from '../../src/domain/types';
-import { accessRow, judge, needsClearance, roomScope, roomsFor, type Verdict } from './access';
+import { accessRow, judge, needsClearance, roomScope, survey, type Verdict } from './access';
 import { audit, refuse, requirePermission } from './audit';
 import type { Ctx } from './ctx';
 import type { Q, Row } from './db';
@@ -50,9 +50,8 @@ export function roomFor(r: Row, v: Verdict, own: OwnState = {}): Room {
 }
 
 /** The room list of the start: everything the person may know about, without finished rooms they never used. */
-export async function listRooms(c: Ctx, me: Me): Promise<Room[]> {
-  const [all, members, requests, favorites] = await Promise.all([
-    roomsFor(c.db, me),
+export async function listRooms(c: Ctx, me: Me, all: Awaited<ReturnType<typeof survey>>['rooms']): Promise<Room[]> {
+  const [members, requests, favorites] = await Promise.all([
     c.db.rows('select room_id, notify from room_members where user_id = $1', [me.id]),
     c.db.rows(
       `select target, 'open' as status, created_at, null as reason from access_requests where user_id = $1 and kind = 'room' and status = 'open'

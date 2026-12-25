@@ -27,7 +27,7 @@ export const isOpen = (r: Row) => !isSealed(r) && !r.requires.length;
 export const roomScope = (r: Row): Scope => ({ kind: 'room', id: r.id, ...(r.area_id ? { area: r.area_id } : {}), ...(isSealed(r) ? { sealed: true as const } : {}) });
 
 /** Columns for `rooms r`; `$1` is the person, `$2` the accepted providers. */
-export const ACCESS = `r.*,
+const ACCESS = `r.*,
     exists (select 1 from room_members rm where rm.room_id = r.id and rm.user_id = $1) as joined,
     (select coalesce(extract(epoch from a.expires_at) * 1000, 1e15)::float8 from room_access a where a.room_id = r.id and a.user_id = $1 and a.revoked_at is null and (a.expires_at is null or a.expires_at > now())) as cleared_until,
     case when r.area_id is null then null else (select coalesce(extract(epoch from am.expires_at) * 1000, 1e15)::float8 from area_members am join areas ar on ar.id = am.area_id and ar.status = 'open'
@@ -71,16 +71,33 @@ export function judge(me: Viewer, r: Row): Verdict {
   return { visible: true, read, missing, until: read ? until : 0 };
 }
 
-export const accessRow = (q: Q, me: Viewer, roomId: Id, lock = '') => q.one(`select ${ACCESS} from rooms r where r.id = $3${lock}`, [me.id, me.view.providers, roomId]);
-/** All rooms this person may know about, each with the verdict. */
-export async function roomsFor(q: Q, me: Viewer): Promise<{ row: Row; verdict: Verdict }[]> {
-  const rows = await q.rows(`select ${ACCESS} from rooms r order by r.position, r.name`, [me.id, me.view.providers]);
-  return rows.map((row) => ({ row, verdict: judge(me, row) })).filter((x) => x.verdict.visible);
+/** For open rooms nothing has to be looked up. The same columns as above, with what `judge` expects of them. */
+const OPEN = `r.*, exists (select 1 from room_members rm where rm.room_id = r.id and rm.user_id = $1) as joined,
+    null as cleared_until, null as area_until, null as my_alias, true as settled, '{}'::text[] as needs, null as proofs, true as email_ok`;
+
+/**
+ * Rooms with everything `judge` needs. Most rooms are open and are read with every message, and
+ * planning the full question costs the database more than answering it: so it is asked only for the others.
+ */
+async function load(q: Q, me: Viewer, where: string, args: unknown[] = []): Promise<Row[]> {
+  const rows = await q.rows(`select ${OPEN} from rooms r where ${where}`, [me.id, ...args]);
+  const shut = rows.filter((r) => !isOpen(r)).map((r) => r.id as Id);
+  if (!shut.length) return rows;
+  const full = new Map((await q.rows(`select ${ACCESS} from rooms r where r.id = any($3)`, [me.id, me.view.providers, shut])).map((r) => [r.id as Id, r]));
+  return rows.flatMap((r) => (isOpen(r) ? [r] : (full.get(r.id) ?? [])));
+}
+
+export const accessRow = async (q: Q, me: Viewer, roomId: Id, lock = ''): Promise<Row | undefined> => (await load(q, me, `r.id = $2${lock}`, [roomId]))[0];
+/** All rooms this person may know about, each with the verdict, and those whose content stays hidden: one question for both. */
+export async function survey(q: Q, me: Viewer): Promise<{ rooms: { row: Row; verdict: Verdict }[]; hidden: Id[] }> {
+  const rows = await load(q, me, 'true order by r.position, r.name');
+  const all = rows.map((row) => ({ row, verdict: judge(me, row) }));
+  return { rooms: all.filter((x) => x.verdict.visible), hidden: [...me.bannedRooms, ...all.filter((x) => !x.verdict.read).map((x) => x.row.id as Id)] };
 }
 
 /** Rooms whose content must not show up anywhere for this person. For use in `channel_id <> all(...)`. */
 export async function hiddenRooms(q: Q, me: Viewer): Promise<Id[]> {
-  const rows = await q.rows(`select ${ACCESS} from rooms r where r.kind <> 'open' or r.area_id is not null or cardinality(r.requires) > 0`, [me.id, me.view.providers]);
+  const rows = await load(q, me, `r.kind <> 'open' or r.area_id is not null or cardinality(r.requires) > 0`);
   return [...me.bannedRooms, ...rows.filter((r) => !judge(me, r).read).map((r) => r.id as Id)];
 }
 
@@ -95,7 +112,7 @@ export async function readers(c: Ctx, roomId: Id, userIds: Id[]): Promise<Set<Id
 /** For open connections: the rooms among these that a person may read, and until when. */
 export async function mayRead(c: Ctx, userId: Id, rooms: Id[]): Promise<Map<Id, number>> {
   const me: Viewer = { id: userId, bannedRooms: new Set(), view: view(c) };
-  const rows = await c.db.rows(`select ${ACCESS} from rooms r where r.id = any($3)`, [userId, me.view.providers, rooms]);
+  const rows = await load(c.db, me, 'r.id = any($2)', [rooms]);
   return new Map(rows.map((r) => [r.id as Id, judge(me, r).until] as const).filter(([, until]) => until > Date.now()));
 }
 

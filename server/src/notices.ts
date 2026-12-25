@@ -100,7 +100,7 @@ export async function list(c: Ctx, me: Me, before?: number) {
   return { items, more: rows.length > 40, people: await c.people.views(items.map((i) => i.actorId).filter((x): x is Id => !!x)) };
 }
 
-export const unseen = async (c: Ctx, me: Me): Promise<number> => (await c.db.one(`select count(*) as n from (select 1 ${FROM} where ${VISIBLE} and n.seen_at is null limit 100) x`, [me.id, await hiddenRooms(c.db, me)]))!.n;
+export const unseen = async (c: Ctx, me: Me, hidden?: Id[]): Promise<number> => (await c.db.one(`select count(*) as n from (select 1 ${FROM} where ${VISIBLE} and n.seen_at is null limit 100) x`, [me.id, hidden ?? (await hiddenRooms(c.db, me))]))!.n;
 
 /** Marks everything up to one entry, or everything from one chat that is on screen right now. */
 export async function seen(c: Ctx, me: Me, upTo: { id?: number; channelId?: Id }) {

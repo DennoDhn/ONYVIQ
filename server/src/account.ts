@@ -3,7 +3,7 @@ import { sanitizePrefs } from '../../src/domain/prefs';
 import { nickKey, normalizeInput, validateNick } from '../../src/domain/text';
 import type { Id, Interest, PresenceState, TitleId, UserPreferences } from '../../src/domain/types';
 import { canSomewhere } from '../../src/domain/permissions';
-import { hiddenRooms } from './access';
+import { survey } from './access';
 import * as areas from './areas';
 import { listRooms } from './rooms';
 import { openCaseCount } from './council';
@@ -326,16 +326,17 @@ export async function bootstrap(c: Ctx, me: Me) {
     serverTime: Date.now(),
   };
   if (locked) return { ...base, locked: true as const };
+  const seen = await survey(c.db, me);
   const [rooms, favorites, saved, blocks, mutes, conversations, openCases, events, notices, areaList] = await Promise.all([
-    listRooms(c, me),
+    listRooms(c, me, seen.rooms),
     c.db.rows('select room_id from room_favorites where user_id = $1', [me.id]),
-    listSaved(c, me),
+    listSaved(c, me, seen.hidden),
     c.db.rows('select target_id from blocks where user_id = $1', [me.id]),
     c.db.rows('select target_id from mutes where user_id = $1', [me.id]),
     listConversations(c.db, me.id),
     openCaseCount(c, me),
-    upcoming(c, me),
-    unseen(c, me),
+    upcoming(c, me, seen.hidden),
+    unseen(c, me, seen.hidden),
     areas.list(c, me),
   ]);
   const blocked = blocks.map((r) => r.target_id as Id);
@@ -385,14 +386,14 @@ async function ownProfile(c: Ctx, id: Id) {
   return { ...c.people.publicView(p), presence: p.presence, interests: p.interests, titles: titles as TitleId[] };
 }
 
-const listSaved = async (c: Ctx, me: Me) =>
+const listSaved = async (c: Ctx, me: Me, hidden: Id[]) =>
   (
     await c.db.rows(
       `select s.message_id, s.saved_at, m.channel_id, m.text, coalesce(al.name, p.nick) as nick from saved_messages s join messages m on m.id = s.message_id left join profiles p on p.user_id = m.author_id left join area_aliases al on al.id = m.alias_id
         where s.user_id = $1 and m.deleted is null and m.channel_id <> all($2)
           and (m.channel_id not like 'dm:%' or exists (select 1 from conversations v where v.channel_id = m.channel_id and $1 in (v.user_a, v.user_b)))
         order by s.saved_at desc limit 200`,
-      [me.id, await hiddenRooms(c.db, me)],
+      [me.id, hidden],
     )
   ).map((r) => ({ messageId: r.message_id as Id, channelId: r.channel_id as Id, authorNick: (r.nick ?? 'Unbekannt') as string, text: r.text as string, savedAt: r.saved_at as number }));
 
