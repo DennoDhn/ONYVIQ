@@ -42,7 +42,7 @@ time "$W/release/deploy/setup.sh" --domain "$D" --self-signed
 equal "Version läuft" "$(version)" "$V1"
 equal "Dienst aktiv" "$(systemctl is-active onyviq)" active
 equal "Dienst startet beim Hochfahren" "$(systemctl is-enabled onyviq)" enabled
-equal "Umgebung" "$(req x GET /config | jq -r '.env + " " + .registration + " " + (.privateImages|tostring) + " " + (.signal|tostring)')" "alpha invite false false"
+equal "Umgebung" "$(req x GET /config | jq -r '.env + " " + .registration + " " + (.privateImages|tostring) + " " + (.signal|tostring) + " " + (.safeZone|tostring)')" "alpha invite false false false"
 
 step "Webserver"
 H=$(curl -ksSI "$O/")
@@ -104,6 +104,15 @@ onyviq rollback
 equal "Vorherige Version" "$(version)" "$V1"
 equal "Daten" "$(texts bela)" "erste Nachricht|live durch nginx"
 
+step "Geschützter Raum"
+sql() { (cd / && runuser -u "$1" -- psql -Atqd onyviq -c "$2"); }
+rooms() { req "$1" GET /bootstrap | jq -r '[.rooms[].id] | index("r-midnight") != null'; }
+equal "Offener Raum sichtbar" "$(rooms bela)" true
+sql postgres "update rooms set kind = 'private' where id = 'r-midnight'" >/dev/null
+equal "Privater Raum unsichtbar für andere" "$(rooms bela)" false
+equal "Verlauf gesperrt" "$(req bela GET /channels/r-midnight/messages | jq -r '.items == null')" true
+equal "Ältere Versionen sehen ihn nicht" "$(sql onyviq "select count(*) from rooms where id = 'r-midnight'")" 0
+
 step "Verschlüsseltes Backup und Wiederherstellung"
 age-keygen -o "$W/key.txt" 2>/dev/null
 sed -i "s/^BACKUP_RECIPIENT=.*/BACKUP_RECIPIENT=$(age-keygen -y "$W/key.txt")/" /etc/onyviq/backup.env
@@ -117,6 +126,7 @@ echo "$B $(date -u +%FT%TZ)" >>/var/lib/onyviq/erasures.log
 ONYVIQ_YES=1 onyviq restore --apply "$file" --key "$W/key.txt"
 equal "Stand des Backups" "$(texts anna)" "erste Nachricht|live durch nginx"
 equal "Gelöschtes Konto bleibt gelöscht" "$(runuser -u postgres -- psql -Atqd onyviq -c "select status from users where id = '$B'")" deleted
+equal "Geschützter Raum bleibt geschützt" "$(rooms anna) $(sql onyviq "select count(*) from rooms where id = 'r-midnight'") $(sql postgres "select kind from rooms where id = 'r-midnight'")" "false 0 private"
 equal "Vorheriger Stand aufgehoben" "$(runuser -u postgres -- psql -Atqc "select count(*) from pg_database where datname like 'onyviq_before_%'")" 1
 post anna "nach der Wiederherstellung" >/dev/null
 equal "Schreiben geht weiter" "$(texts anna)" "erste Nachricht|live durch nginx|nach der Wiederherstellung"
