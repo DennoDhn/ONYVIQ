@@ -9,6 +9,8 @@ User=onyviq
 Group=onyviq
 EnvironmentFile=/etc/onyviq/onyviq.env
 Environment=NODE_ENV=production
+# Every password check needs 19 MB. Without this the C library keeps up to 115 MB of it for good.
+Environment=MALLOC_MMAP_THRESHOLD_=1048576
 ExecStart=/opt/onyviq/node/bin/node --max-old-space-size=256 --enable-source-maps /opt/onyviq/current/server/main.mjs
 Restart=always
 RestartSec=2
