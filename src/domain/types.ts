@@ -23,7 +23,8 @@ export const MIN_AGE = 18;
 export type RoleCheckState = 'none' | 'pending' | 'checked' | 'revoked';
 export type AccountType = 'member' | 'team';
 
-export type PresenceState = 'online' | 'away' | 'dnd' | 'open' | 'invisible';
+/** `offline` is never chosen: it is what others see when a person is away, invisible or hides their status. */
+export type PresenceState = 'online' | 'away' | 'dnd' | 'open' | 'invisible' | 'offline';
 
 export type Interest = 'talk' | 'friends' | 'meet' | 'flirt' | 'photos';
 export const INTERESTS: Interest[] = ['talk', 'friends', 'meet', 'flirt', 'photos'];
@@ -105,8 +106,8 @@ export interface PublicProfile {
   cosmetics?: Cosmetics;
   /** Fictional demo persona with a synthetic portrait; undefined = monogram. */
   portrait?: PortraitId;
-  /** True for every account in the demo. */
-  demo: true;
+  /** True only for fictional demo personas. Real accounts never carry it. */
+  demo?: true;
 }
 
 /**
@@ -155,8 +156,8 @@ export interface Room {
   moderatorIds: Id[];
   rules: string[];
   announcement?: string;
-  /** Simulated presence, always labelled as simulation in the UI. */
-  simulatedPresence: number;
+  /** Reading is open to all members; writing requires membership (never needed for Global). */
+  joined?: boolean;
 }
 
 export type ReactionKind = 'like' | 'sympathy' | 'funny' | 'helpful' | 'respect';
@@ -182,6 +183,8 @@ export interface MessageImage {
   alt: string;
   width: number;
   height: number;
+  /** Uploaded file this image refers to, before it is sent. */
+  mediaId?: Id;
 }
 
 export interface Message {
@@ -201,11 +204,19 @@ export interface Message {
   delivery?: DeliveryState;
   /** Only in private conversations after the recipient's consent. Never in Global or rooms. */
   image?: MessageImage;
+  /** Why the server refused it (delivery `failed`). */
+  failReason?: string;
   /** Monotonic sequence number within the channel (deterministic order). */
   seq: number;
+  /** Server change counter of the channel at the last change of this message. */
+  rev?: number;
 }
 
-export type RequestState = 'pending' | 'accepted' | 'declined' | 'blocked';
+/**
+ * `ended`: closed after a block was lifted or an account was deleted. A new request is possible.
+ * `closed`: the other person ended contact; the history stays readable so it can still be reported.
+ */
+export type RequestState = 'pending' | 'accepted' | 'declined' | 'blocked' | 'ended' | 'closed';
 
 export interface Conversation {
   id: Id;
@@ -226,6 +237,10 @@ export interface Conversation {
   /** The viewer asked the peer for consent to send images. */
   imageConsentAsked?: boolean;
   unread: number;
+  /** Newest message, known even before the conversation is opened. */
+  last?: Message;
+  /** The peer has read up to this sequence number. Only when both share read receipts. */
+  peerReadSeq?: number;
   peerTyping: boolean;
   createdAt: Millis;
   lastActivity: Millis;
@@ -264,6 +279,8 @@ export interface ModerationCase {
   action?: ModerationActionKind;
   reason?: string;
   createdAt: Millis;
+  /** The signed-in team member is involved and must not decide (conflict of interest). */
+  conflict?: boolean;
   timeline: { at: Millis; actorId: Id; text: string }[];
 }
 
@@ -282,7 +299,8 @@ export interface AuditEvent {
   outcome: 'success' | 'denied' | 'error';
   /** Minimal diff, never secrets or full private messages. */
   diff?: { field: string; before?: string; after?: string }[];
-  simulated: true;
+  /** True only for local demo entries. */
+  simulated?: true;
 }
 
 export type Density = 'classic' | 'compact' | 'comfort';
@@ -327,14 +345,23 @@ export interface SavedMessage {
   savedAt: Millis;
 }
 
-export interface FeatureFlags {
-  rooms: boolean;
-  private: boolean;
-  privateImages: boolean;
-  reputation: boolean;
-  pulse: boolean;
-  council: boolean;
-  signal: boolean;
-  places: boolean;
-  demoStudio: boolean;
+export type SanctionKind = 'warn' | 'removal' | 'timeout' | 'room-ban' | 'restrict' | 'suspend';
+export interface Sanction {
+  id: Id;
+  kind: SanctionKind;
+  roomId?: Id;
+  reason: string;
+  createdAt: Millis;
+  expiresAt?: Millis;
+  revokedAt?: Millis;
+  appeal?: { status: 'open' | 'upheld' | 'overturned'; text: string; answer?: string };
+}
+
+export interface CommunityEvent {
+  id: Id;
+  title: string;
+  description: string;
+  roomId: Id;
+  hostNick: string;
+  startsAt: Millis;
 }

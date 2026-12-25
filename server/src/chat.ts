@@ -1,0 +1,339 @@
+import type { Id, Message, ReactionKind, Room } from '../../src/domain/types';
+import { DEFAULT_SEND_POLICY, checkSend } from '../../src/domain/rateLimit';
+import { LIMITS, excerpt, extractMentionNicks, nickKey, normalizeInput, tokenize, validateMessage, validationMessage } from '../../src/domain/text';
+import { audit, requirePermission } from './audit';
+import type { Ctx } from './ctx';
+import { isUniqueViolation, type Q, type Row } from './db';
+import { conflict, forbidden, invalid, limited, notFound } from './errors';
+import { assertMayWrite, isNewcomerRow, may, type Me } from './session';
+
+/* ---------------------------------------------------------------- mapping */
+
+const SELECT = `select m.*, r.author_id as r_author, r.text as r_text, r.deleted as r_deleted, x.width, x.height,
+    (select jsonb_object_agg(kind, users) from (select kind, jsonb_agg(user_id order by user_id) as users from reactions where message_id = m.id group by kind) k) as reactions
+  from messages m left join messages r on r.id = m.reply_to left join media x on x.id = m.media_id and x.removed_at is null`;
+
+const toMessage = (r: Row): Message => ({
+  id: r.id,
+  clientId: r.client_id ?? undefined,
+  channelId: r.channel_id,
+  kind: r.kind,
+  authorId: r.author_id ?? 'system',
+  text: r.text,
+  createdAt: r.created_at,
+  editedAt: r.edited_at ?? undefined,
+  deleted: r.deleted ?? undefined,
+  // Always derived from the current original: a deleted message does not live on as a quote.
+  replyTo: r.reply_to ? { messageId: r.reply_to, authorId: r.r_author ?? 'system', excerpt: r.r_deleted ? 'Nachricht gelöscht' : excerpt(r.r_text ?? '') } : undefined,
+  mentions: r.mentions,
+  reactions: r.reactions ?? {},
+  delivery: 'sent',
+  image: r.media_id && r.width ? { src: `api/media/${r.media_id}`, alt: 'Privates Bild', width: r.width, height: r.height } : undefined,
+  seq: r.seq,
+  rev: r.rev,
+});
+
+export const loadMessages = async (q: Q, ids: Id[]) => (await q.rows(`${SELECT} where m.id = any($1)`, [ids])).map(toMessage);
+
+const peopleOf = (items: Message[]) => new Set(items.flatMap((m) => [m.authorId, ...(m.replyTo ? [m.replyTo.authorId] : [])]).filter((x) => x !== 'system'));
+
+/* ----------------------------------------------------------------- access */
+
+export interface Channel {
+  id: Id;
+  room?: Row;
+  conv?: Row;
+  users?: Id[];
+}
+
+const ID = /^(?:global|r-[a-z0-9-]{1,40}|dm:[0-9a-f-]{36})$/;
+
+/** The only gate to a stream. Unknown and foreign conversations look the same from outside. */
+export async function openChannel(q: Q, me: Me, id: Id, lock = false): Promise<Channel> {
+  if (!ID.test(id)) throw notFound('Diesen Raum gibt es nicht.');
+  if (id.startsWith('dm:')) {
+    const conv = await q.one(`select * from conversations where channel_id = $1 and (user_a = $2 or user_b = $2)${lock ? ' for share' : ''}`, [id, me.id]);
+    if (!conv) throw notFound('Dieses Gespräch gibt es nicht.');
+    return { id, conv, users: [conv.user_a, conv.user_b] };
+  }
+  const room = await q.one(
+    `select r.*, exists (select 1 from room_members m where m.room_id = r.id and m.user_id = $2) as joined from rooms r where r.id = $1${lock ? ' for share of r' : ''}`,
+    [id, me.id],
+  );
+  if (!room) throw notFound('Diesen Raum gibt es nicht.');
+  if (me.bannedRooms.has(id)) throw forbidden('Du bist für diesen Raum gesperrt.', 'room_ban');
+  return { id, room };
+}
+
+export const peerOf = (conv: Row, meId: Id): Id => (conv.user_a === meId ? conv.user_b : conv.user_a);
+
+async function assertWritable(q: Q, me: Me, ch: Channel) {
+  assertMayWrite(me);
+  if (ch.room) {
+    if (ch.room.status !== 'active') throw forbidden('Dieser Raum ist geschlossen.', 'room_closed');
+    if (ch.room.category !== 'global' && !ch.room.joined) throw forbidden('Tritt dem Raum bei, um mitzuschreiben.', 'not_member');
+    return;
+  }
+  if (ch.conv!.state !== 'accepted') throw forbidden('Ihr könnt erst nach angenommener Anfrage schreiben.', 'not_accepted');
+  const peer = peerOf(ch.conv!, me.id);
+  if (await q.one('select 1 from blocks where (user_id = $1 and target_id = $2) or (user_id = $2 and target_id = $1)', [me.id, peer])) {
+    throw forbidden('In diesem Gespräch kann gerade nicht geschrieben werden.', 'closed');
+  }
+}
+
+/* ------------------------------------------------------------------ spam */
+
+const recent = new Map<Id, { sends: number[]; texts: string[] }>();
+
+/** Runs without any await between check and record, so parallel requests cannot slip through. */
+function checkFlood(me: Me, text: string, isImage: boolean): () => void {
+  const now = Date.now();
+  const r = recent.get(me.id) ?? { sends: [], texts: [] };
+  const check = checkSend(r.sends, now, DEFAULT_SEND_POLICY);
+  if (!check.ok) throw limited('Kurz durchatmen – du hast gerade viele Nachrichten gesendet.', check.waitMs);
+  if (!isImage && r.texts.some((t) => t.toLowerCase() === text.toLowerCase())) throw invalid(validationMessage({ code: 'duplicate' }));
+  const next = { sends: [...r.sends.filter((t) => now - t < DEFAULT_SEND_POLICY.windowMs), now], texts: isImage ? r.texts : [text, ...r.texts].slice(0, 3) };
+  recent.delete(me.id);
+  recent.set(me.id, next);
+  if (recent.size > 5000) recent.delete(recent.keys().next().value!);
+  // A message that was not stored must not count against its author.
+  return () => recent.set(me.id, r);
+}
+
+async function mentionIds(q: Q, text: string, ch: Channel): Promise<Id[]> {
+  const nicks = extractMentionNicks(text);
+  if (!nicks.length || ch.conv) return [];
+  const wanted = new Set(nicks.map((n) => n.toLowerCase()));
+  return (await q.rows('select user_id, nick from profiles where nick_key = any($1)', [nicks.map(nickKey)])).filter((r) => wanted.has(r.nick.toLowerCase())).map((r) => r.user_id);
+}
+
+/* ---------------------------------------------------------------- writing */
+
+const nextRev = async (q: Q, channelId: Id, withSeq = false) =>
+  (await q.one(`update channels set last_rev = last_rev + 1${withSeq ? ', last_seq = last_seq + 1' : ''} where id = $1 returning last_rev, last_seq`, [channelId]))!;
+
+async function publish(c: Ctx, ch: Channel, ids: Id[]): Promise<Message[]> {
+  const items = await loadMessages(c.db, ids);
+  c.hub.messages(ch.id, items, await c.people.views(peopleOf(items)), ch.users);
+  return items;
+}
+
+export interface SendInput {
+  channelId: Id;
+  clientId: string;
+  text: string;
+  replyToId?: Id;
+  mediaId?: Id;
+}
+
+export async function send(c: Ctx, me: Me, input: SendInput): Promise<Message> {
+  // A retry after a lost answer returns the stored message instead of a second one.
+  const prior = await c.db.one('select id, channel_id from messages where author_id = $1 and client_id = $2', [me.id, input.clientId]);
+  if (prior) {
+    if (prior.channel_id !== input.channelId) throw conflict('Diese Kennung wurde schon verwendet.');
+    return (await loadMessages(c.db, [prior.id]))[0]!;
+  }
+  const text = normalizeInput(input.text);
+  const ch = await openChannel(c.db, me, input.channelId);
+  await assertWritable(c.db, me, ch);
+  const max = ch.room ? ch.room.max_length : LIMITS.directMaxLength;
+  if (!input.mediaId || text) {
+    const issue = validateMessage(text, { maxLength: max });
+    if (issue) throw invalid(validationMessage(issue));
+  }
+  if (ch.room && isNewcomerRow(me.row) && !me.actor.roleChecked && tokenize(text).some((t) => t.type === 'link')) throw forbidden('Links kannst du ab dem zweiten Tag teilen.', 'newcomer_link');
+  if (input.mediaId && ch.room) throw invalid('Bilder sind nur in privaten Gesprächen möglich.');
+  const undo = checkFlood(me, text, !!input.mediaId);
+  let id: Id;
+  try {
+    id = await c.db.tx(async (q) => {
+      const cur = await openChannel(q, me, input.channelId, true);
+      await assertWritable(q, me, cur);
+      const { last_rev, last_seq } = await nextRev(q, ch.id, true);
+      if (cur.room && cur.room.slow_mode > 0 && !may(me, 'room.slowmode', { scope: { kind: 'room', id: ch.id } })) {
+        const last = await q.one('select created_at from messages where author_id = $1 and channel_id = $2 order by created_at desc limit 1', [me.id, ch.id]);
+        const wait = last ? last.created_at + cur.room.slow_mode * 1000 - Date.now() : 0;
+        if (wait > 0) throw limited('Slow Mode ist aktiv. Gleich kannst du wieder schreiben.', wait, 'slow_mode');
+      }
+      if (input.replyToId && !(await q.one('select 1 from messages where id = $1 and channel_id = $2 and deleted is null', [input.replyToId, ch.id]))) throw invalid('Die Nachricht, auf die du antwortest, gibt es nicht mehr.');
+      if (input.mediaId) await assertMediaAllowed(q, me, cur.conv!, input.mediaId);
+      const row = await q.one(
+        `insert into messages (channel_id, seq, rev, author_id, client_id, text, reply_to, mentions, media_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+        [ch.id, last_seq, last_rev, me.id, input.clientId, text, input.replyToId ?? null, await mentionIds(q, text, ch), input.mediaId ?? null],
+      );
+      if (cur.conv) {
+        await q.run('update conversations set last_activity = now() where id = $1', [cur.conv.id]);
+        await q.run('update conversation_members set archived = false, read_seq = case when user_id = $2 then $3 else read_seq end where conversation_id = $1', [cur.conv.id, me.id, last_seq]);
+      }
+      return row!.id as Id;
+    });
+  } catch (e) {
+    undo();
+    if (isUniqueViolation(e, 'messages_client_idx')) return send(c, me, input);
+    throw e;
+  }
+  c.counters.messages++;
+  const [msg] = await publish(c, ch, [id]);
+  void c.push.onMessage(msg!, ch).catch((e: Error) => c.log.warn({ err: e.message }, 'push failed'));
+  return msg!;
+}
+
+async function assertMediaAllowed(q: Q, me: Me, conv: Row, mediaId: Id) {
+  const m = await q.one('select 1 from media where id = $1 and owner_id = $2 and conversation_id = $3 and removed_at is null and not exists (select 1 from messages where media_id = $1)', [mediaId, me.id, conv.id]);
+  if (!m) throw invalid('Dieses Bild kann nicht gesendet werden.');
+  await assertImageConsent(q, conv, peerOf(conv, me.id));
+}
+
+export async function assertImageConsent(q: Q, conv: Row, recipient: Id) {
+  const ok = await q.one(
+    `select 1 from conversation_members m join profiles p on p.user_id = m.user_id
+      where m.conversation_id = $1 and m.user_id = $2 and m.images_allowed and coalesce((p.prefs->>'receiveImages')::boolean, false)`,
+    [conv.id, recipient],
+  );
+  if (!ok) throw forbidden('Diese Person hat Bildern nicht zugestimmt.', 'no_consent');
+}
+
+async function ownMessage(q: Q, me: Me, id: Id) {
+  const m = await q.one('select * from messages where id = $1', [id]);
+  if (!m) throw notFound('Diese Nachricht gibt es nicht.');
+  const ch = await openChannel(q, me, m.channel_id);
+  return { m, ch };
+}
+
+export async function edit(c: Ctx, me: Me, id: Id, raw: string): Promise<Message> {
+  const { m, ch } = await ownMessage(c.db, me, id);
+  if (!may(me, 'message.edit.own', { ownerId: m.author_id })) throw forbidden('Nur eigene Nachrichten lassen sich bearbeiten.');
+  await assertWritable(c.db, me, ch);
+  if (m.deleted) throw conflict('Diese Nachricht wurde gelöscht.');
+  const text = normalizeInput(raw);
+  const issue = validateMessage(text, { maxLength: ch.room ? ch.room.max_length : LIMITS.directMaxLength });
+  if (issue) throw invalid(validationMessage(issue));
+  if (ch.room && isNewcomerRow(me.row) && tokenize(text).some((t) => t.type === 'link')) throw forbidden('Links kannst du ab dem zweiten Tag teilen.', 'newcomer_link');
+  if (text !== m.text) {
+    await c.db.tx(async (q) => {
+      const { last_rev } = await nextRev(q, ch.id);
+      const n = await q.run('update messages set text = $2, edited_at = now(), rev = $3, mentions = $4 where id = $1 and deleted is null', [id, text, last_rev, await mentionIds(q, text, ch)]);
+      if (!n) throw conflict('Diese Nachricht wurde gelöscht.');
+    });
+  }
+  return (await publish(c, ch, [id]))[0]!;
+}
+
+/** Empties a message for good. Copies in quotes and bookmarks are derived, so they vanish too. */
+export async function blank(q: Q, messageId: Id, channelId: Id, by: 'author' | 'moderation') {
+  const { last_rev } = await nextRev(q, channelId);
+  const row = await q.one('select media_id from messages where id = $1', [messageId]);
+  await q.run(`update messages set text = '', media_id = null, mentions = '{}', deleted = $2, rev = $3 where id = $1`, [messageId, by, last_rev]);
+  await q.run('delete from reactions where message_id = $1', [messageId]);
+  await q.run('delete from saved_messages where message_id = $1', [messageId]);
+  if (row?.media_id) await q.run('update media set removed_at = now() where id = $1', [row.media_id]);
+}
+
+export async function remove(c: Ctx, me: Me, id: Id) {
+  const { m, ch } = await ownMessage(c.db, me, id);
+  // Withdrawing own words stays possible during a writing pause or restriction.
+  if (m.author_id !== me.id) throw forbidden('Nur eigene Nachrichten lassen sich löschen.');
+  if (m.deleted) return;
+  await c.db.tx((q) => blank(q, id, ch.id, 'author'));
+  await publish(c, ch, [id]);
+}
+
+/** Team removal in rooms, outside of a case. Private messages are only reachable through a report. */
+export async function removeByTeam(c: Ctx, me: Me, id: Id, reason: string) {
+  const m = await c.db.one('select id, channel_id, author_id, deleted from messages where id = $1', [id]);
+  const scope = { kind: 'room' as const, id: m?.channel_id ?? 'unknown' };
+  await requirePermission(c.db, me, 'message.remove', { scope, action: 'message.remove', objectType: 'message', objectId: id });
+  if (!m || m.channel_id.startsWith('dm:')) throw notFound('Diese Nachricht gibt es nicht.');
+  if (m.deleted) return;
+  await c.db.tx(async (q) => {
+    await blank(q, id, m.channel_id, 'moderation');
+    if (m.author_id) await q.run(`insert into sanctions (user_id, kind, reason, created_by) values ($1, 'removal', $2, $3)`, [m.author_id, reason, me.id]);
+    await audit(q, me, { permission: 'message.remove', scope, action: 'message.remove', objectType: 'message', objectId: id, reason });
+  });
+  await publish(c, { id: m.channel_id }, [id]);
+  if (m.author_id) c.hub.toUser(m.author_id, { t: 'me' });
+}
+
+export async function publishIds(c: Ctx, channelId: Id, ids: Id[]) {
+  const conv = channelId.startsWith('dm:') ? await c.db.one('select user_a, user_b from conversations where channel_id = $1', [channelId]) : undefined;
+  await publish(c, { id: channelId, users: conv ? [conv.user_a, conv.user_b] : undefined }, ids);
+}
+
+export async function react(c: Ctx, me: Me, id: Id, kind: ReactionKind, on: boolean): Promise<Message> {
+  const { m, ch } = await ownMessage(c.db, me, id);
+  await assertWritable(c.db, me, ch);
+  if (m.deleted) throw conflict('Diese Nachricht wurde gelöscht.');
+  await c.db.tx(async (q) => {
+    const { last_rev } = await nextRev(q, ch.id);
+    if (on) await q.run('insert into reactions (message_id, user_id, kind) values ($1, $2, $3) on conflict do nothing', [id, me.id, kind]);
+    else await q.run('delete from reactions where message_id = $1 and user_id = $2 and kind = $3', [id, me.id, kind]);
+    // The revision is used up either way, keeping the counter gapless.
+    await q.run('update messages set rev = $2 where id = $1', [id, last_rev]);
+  });
+  return (await publish(c, ch, [id]))[0]!;
+}
+
+/* ---------------------------------------------------------------- reading */
+
+export interface PageOut {
+  items: Message[];
+  people: Awaited<ReturnType<Ctx['people']['views']>>;
+  rev: number;
+  more: boolean;
+  /** Too much changed while away: replace the held messages with this page. */
+  reset?: boolean;
+}
+
+const PAGE = 60;
+const JUMP_MAX = 600;
+
+export async function history(c: Ctx, me: Me, channelId: Id, before?: number, until?: number): Promise<PageOut> {
+  const ch = await openChannel(c.db, me, channelId);
+  // Revision first: anything committed in between arrives again instead of getting lost.
+  const { last_rev } = (await c.db.one('select last_rev from channels where id = $1', [ch.id]))!;
+  // `until`: everything down to one message in a single step, to open a search result. Bounded.
+  const size = until !== undefined && before !== undefined ? Math.min(JUMP_MAX, Math.max(PAGE, before - until + 10)) : PAGE;
+  const rows = await c.db.rows(`${SELECT} where m.channel_id = $1 and ($2::bigint is null or m.seq < $2) order by m.seq desc limit $3`, [ch.id, before ?? null, size + 1]);
+  const items = rows.slice(0, size).reverse().map(toMessage);
+  return { items, people: await c.people.views(peopleOf(items)), rev: last_rev, more: rows.length > size };
+}
+
+export async function changes(c: Ctx, me: Me, channelId: Id, since: number): Promise<PageOut> {
+  const ch = await openChannel(c.db, me, channelId);
+  const { last_rev } = (await c.db.one('select last_rev from channels where id = $1', [ch.id]))!;
+  if (last_rev < since || last_rev - since > 200) return { ...(await history(c, me, channelId)), reset: true };
+  const items = (await c.db.rows(`${SELECT} where m.channel_id = $1 and m.rev > $2 order by m.rev`, [ch.id, since])).map(toMessage);
+  return { items, people: await c.people.views(peopleOf(items)), rev: last_rev, more: false };
+}
+
+/** Full-text plus substring search over the retained history of one stream. */
+export async function search(c: Ctx, me: Me, channelId: Id, query: string): Promise<{ items: Message[]; people: PageOut['people'] }> {
+  const ch = await openChannel(c.db, me, channelId);
+  const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+  const items = (
+    await c.db.rows(
+      `${SELECT} where m.channel_id = $1 and m.deleted is null and m.kind = 'user'
+         and (to_tsvector('german', m.text) @@ websearch_to_tsquery('german', $2) or m.seq > (select last_seq - 5000 from channels where id = $1) and m.text ilike $3)
+       order by m.seq desc limit 50`,
+      [ch.id, query, like],
+    )
+  ).map(toMessage);
+  return { items, people: await c.people.views(peopleOf(items)) };
+}
+
+export const toRoom = (r: Row): Room => ({
+  id: r.id,
+  slug: r.slug,
+  name: r.name,
+  description: r.description,
+  category: r.category,
+  status: r.status,
+  policy: { slowModeSeconds: r.slow_mode, maxLength: r.max_length, textOnly: true },
+  hue: r.hue,
+  glyph: r.glyph,
+  hostId: r.host_id ?? undefined,
+  moderatorIds: [],
+  rules: r.rules,
+  announcement: r.announcement ?? undefined,
+  joined: r.joined || r.category === 'global',
+});

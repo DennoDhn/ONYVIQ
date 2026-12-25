@@ -67,3 +67,29 @@ export function isUnderAge(input: Pick<RegistrationInput, 'birthDate'>, now: Dat
   const age = ageOn(input.birthDate, now);
   return age !== null && age < MIN_AGE;
 }
+
+/**
+ * Real accounts collect less than the demo form shows: no legal name. The birth date is checked
+ * once and never stored; only the result and its time are kept.
+ */
+export type AccountInput = Omit<RegistrationInput, 'firstName' | 'lastName'>;
+export const PASSWORD_MIN = 10;
+export const PASSWORD_MAX = 200;
+
+export function validateAccount(input: AccountInput, now: Date = new Date()): Partial<Record<keyof AccountInput, string>> {
+  const { firstName: _f, lastName: _l, ...e } = validateRegistration({ ...input, firstName: '-', lastName: '-' }, [], now);
+  if (!e.password && input.password.length > PASSWORD_MAX) e.password = `Höchstens ${PASSWORD_MAX} Zeichen.`;
+  if (!e.password && isWeakPassword(input.password, [input.email, input.nick])) e.password = 'Dieses Passwort ist zu leicht zu erraten.';
+  return e;
+}
+
+/** Cheap local check; no request to third parties. */
+export function isWeakPassword(password: string, context: string[] = []): boolean {
+  const p = password.toLowerCase();
+  if (new Set(p).size < 5) return true;
+  if (/^(0123456789|1234567890|qwertzuiop|qwertyuiop|abcdefghij|passwort|password|onyviq)[\W\d_]*$/.test(p)) return true;
+  return context.some((c) => {
+    const part = c.toLowerCase().split('@')[0] ?? '';
+    return part.length >= 4 && p.replace(/[\W\d_]+$/, '') === part;
+  });
+}

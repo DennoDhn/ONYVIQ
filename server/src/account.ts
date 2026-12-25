@@ -1,0 +1,372 @@
+import { isUnderAge, isWeakPassword, PASSWORD_MAX, PASSWORD_MIN, UNDER_AGE_MESSAGE, validateAccount, type AccountInput } from '../../src/domain/registration';
+import { sanitizePrefs } from '../../src/domain/prefs';
+import { nickKey, normalizeInput, validateNick } from '../../src/domain/text';
+import type { Id, Interest, PresenceState, TitleId, UserPreferences } from '../../src/domain/types';
+import { canSomewhere } from '../../src/domain/permissions';
+import { toRoom } from './chat';
+import { openCaseCount } from './council';
+import { base32, burnPassword, codeHash, hashPassword, matchTotp, newToken, readableCode, sha256, verifyPassword } from './crypto';
+import type { Ctx } from './ctx';
+import { isUniqueViolation, type Q, type Row } from './db';
+import { listConversations, pushConversation } from './direct';
+import { AppError, conflict, forbidden, invalid, notFound } from './errors';
+import { createSession, type Me } from './session';
+import { clearThrottle, throttle } from './throttle';
+import { randomBytes, randomInt } from 'node:crypto';
+
+export const emailKey = (email: string) => email.trim().toLowerCase().normalize('NFKC');
+
+/* ----------------------------------------------------------- registration */
+
+export interface RegisterInput extends AccountInput {
+  invite?: string;
+  interests: Interest[];
+}
+
+export async function register(c: Ctx, input: RegisterInput, ip: string, ua?: string): Promise<string> {
+  if (c.cfg.REGISTRATION === 'closed') throw forbidden('Neue Konten sind gerade nicht möglich.', 'registration_closed');
+  const ipKey = c.keys.pseudonym('ip', ip).toString('base64url');
+  await throttle(c.db, `register:${ipKey}`, 20, 3600);
+  // Under 18: a clear refusal, nothing is stored.
+  if (isUnderAge(input)) throw new AppError(403, 'under_age', UNDER_AGE_MESSAGE, { fields: { birthDate: UNDER_AGE_MESSAGE } });
+  const fields: Record<string, string> = { ...validateAccount(input) };
+  if (c.cfg.REGISTRATION === 'invite' && !input.invite?.trim()) fields.invite = 'Bitte gib deinen Einladungscode ein.';
+  if (Object.keys(fields).length) throw invalid('Bitte prüfe deine Angaben.', { fields });
+  const key = emailKey(input.email);
+  if (await c.db.one('select 1 from barred_identities where email_mac = $1 and expires_at > now()', [c.keys.pseudonym('email', key)])) throw forbidden('Eine Registrierung ist nicht möglich.', 'barred');
+  const passwordHash = await hashPassword(input.password);
+  const nick = input.nick.trim();
+  try {
+    const { token, userId } = await c.db.tx(async (q) => {
+      if (c.cfg.REGISTRATION === 'invite') {
+        const used = await q.run('update invites set uses = uses + 1 where code_hash = $1 and revoked_at is null and expires_at > now() and uses < max_uses', [codeHash(input.invite!)]);
+        if (!used) throw invalid('Der Einladungscode ist ungültig oder verbraucht.', { fields: { invite: 'Der Einladungscode ist ungültig oder verbraucht.' } });
+      }
+      const id = await insertAccount(q, { email: input.email.trim(), key, passwordHash, nick, interests: input.interests, terms: c.cfg.TERMS_VERSION });
+      return { token: await createSession(q, id, ua, false), userId: id };
+    });
+    await sendVerification(c, userId, input.email.trim());
+    return token;
+  } catch (e) {
+    if (isUniqueViolation(e, 'users_email_key_key')) throw invalid('Mit dieser E-Mail-Adresse gibt es schon ein Konto.', { fields: { email: 'Mit dieser E-Mail-Adresse gibt es schon ein Konto.' } });
+    if (isUniqueViolation(e, 'profiles_nick_key_key')) throw invalid('Dieser Nickname ist vergeben.', { fields: { nick: 'Dieser oder ein sehr ähnlicher Nickname ist schon vergeben.' } });
+    throw e;
+  }
+}
+
+export async function insertAccount(q: Q, a: { email: string; key: string; passwordHash: string; nick: string; interests: Interest[]; terms: string }): Promise<Id> {
+  const u = (await q.one('insert into users (email, email_key, password_hash, adult_confirmed_at, terms_version, terms_accepted_at) values ($1, $2, $3, now(), $4, now()) returning id', [a.email, a.key, a.passwordHash, a.terms]))!;
+  await q.run('insert into profiles (user_id, nick, nick_key, interests, hue) values ($1, $2, $3, $4, $5)', [u.id, a.nick, nickKey(a.nick), a.interests, randomInt(360)]);
+  await q.run(`insert into room_favorites (user_id, room_id) select $1, id from rooms where id = 'r-stammtisch'`, [u.id]);
+  return u.id;
+}
+
+export async function nickAvailable(c: Ctx, nick: string, selfId?: Id): Promise<{ available: boolean; message?: string }> {
+  const issue = validateNick(nick);
+  if (issue) return { available: false, message: issue };
+  const taken = await c.db.one('select user_id from profiles where nick_key = $1', [nickKey(nick.trim())]);
+  return taken && taken.user_id !== selfId ? { available: false, message: 'Dieser oder ein sehr ähnlicher Nickname ist schon vergeben.' } : { available: true };
+}
+
+/* ------------------------------------------------------------ mail tokens */
+
+async function mailToken(q: Q, userId: Id, purpose: 'verify' | 'reset', hours: number) {
+  const token = newToken();
+  await q.run('delete from email_tokens where user_id = $1 and purpose = $2', [userId, purpose]);
+  await q.run('insert into email_tokens (token_hash, user_id, purpose, expires_at) values ($1, $2, $3, now() + make_interval(hours => $4))', [sha256(token), userId, purpose, hours]);
+  return token;
+}
+
+/** Mail problems are logged but never undo the action that triggered them. */
+async function mail(c: Ctx, to: string, subject: string, text: string) {
+  try {
+    await c.mail.send(to, subject, text);
+  } catch (e) {
+    c.log.error({ err: (e as Error).message }, 'mail failed');
+  }
+}
+
+export async function sendVerification(c: Ctx, userId: Id, email: string) {
+  if (!c.mail.enabled) return;
+  await throttle(c.db, `verify:${userId}`, 5, 86_400);
+  const token = await mailToken(c.db, userId, 'verify', 48);
+  await mail(c, email, 'Bitte bestätige deine E-Mail-Adresse', `Willkommen bei ONYVIQ.\n\nBestätige deine Adresse mit diesem Link (48 Stunden gültig):\n${c.cfg.APP_ORIGIN}/#/verify/${token}\n\nDu hast dich nicht angemeldet? Dann ignoriere diese Nachricht.`);
+}
+
+const takeToken = (q: Q, token: string, purpose: string) =>
+  q.one('update email_tokens set used_at = now() where token_hash = $1 and purpose = $2 and used_at is null and expires_at > now() returning user_id', [sha256(token), purpose]);
+
+export async function verifyEmail(c: Ctx, token: string) {
+  const r = await takeToken(c.db, token, 'verify');
+  if (!r) throw invalid('Dieser Link ist abgelaufen oder wurde schon benutzt.');
+  await c.db.run('update users set email_verified_at = now() where id = $1', [r.user_id]);
+  c.hub.toUser(r.user_id, { t: 'me' });
+}
+
+/** Always answers the same, whether or not the address is known. */
+export async function requestReset(c: Ctx, email: string, ip: string) {
+  await throttle(c.db, `reset-ip:${c.keys.pseudonym('ip', ip).toString('base64url')}`, 20, 3600);
+  if (!c.mail.enabled) throw new AppError(503, 'mail_off', 'Der E-Mail-Versand ist noch nicht eingerichtet. Bitte wende dich an das Team.');
+  const key = emailKey(email);
+  await throttle(c.db, `reset:${c.keys.pseudonym('email', key).toString('base64url')}`, 3, 3600);
+  const u = await c.db.one(`select id, email from users where email_key = $1 and status <> 'deleted'`, [key]);
+  if (!u) return;
+  const token = await mailToken(c.db, u.id, 'reset', 1);
+  void mail(c, u.email, 'Neues Passwort festlegen', `Mit diesem Link legst du ein neues Passwort fest (1 Stunde gültig):\n${c.cfg.APP_ORIGIN}/#/reset/${token}\n\nDu hast das nicht angefordert? Dann musst du nichts tun.`);
+}
+
+function assertPassword(password: string, context: string[]) {
+  if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) throw invalid(`Das Passwort braucht ${PASSWORD_MIN} bis ${PASSWORD_MAX} Zeichen.`, { fields: { password: `Mindestens ${PASSWORD_MIN} Zeichen.` } });
+  if (isWeakPassword(password, context)) throw invalid('Dieses Passwort ist zu leicht zu erraten.', { fields: { password: 'Dieses Passwort ist zu leicht zu erraten.' } });
+}
+
+export async function setPassword(c: Ctx, userId: Id, password: string, keepSession?: Id) {
+  const u = await c.db.one('select u.email, p.nick from users u join profiles p on p.user_id = u.id where u.id = $1', [userId]);
+  assertPassword(password, [u!.email, u!.nick]);
+  const hash = await hashPassword(password);
+  await c.db.tx(async (q) => {
+    await q.run('update users set password_hash = $2 where id = $1', [userId, hash]);
+    await q.run('delete from sessions where user_id = $1 and id is distinct from $2', [userId, keepSession ?? null]);
+    await q.run('delete from email_tokens where user_id = $1', [userId]);
+  });
+  c.hub.closeWhere((x) => x.userId === userId && x.sessionId !== keepSession);
+}
+
+export async function resetPassword(c: Ctx, token: string, password: string) {
+  const known = await c.db.one(`select user_id from email_tokens where token_hash = $1 and purpose = 'reset' and used_at is null and expires_at > now()`, [sha256(token)]);
+  if (!known) throw invalid('Dieser Link ist abgelaufen oder wurde schon benutzt.');
+  const u = await c.db.one('select u.email, p.nick from users u join profiles p on p.user_id = u.id where u.id = $1', [known.user_id]);
+  assertPassword(password, [u!.email, u!.nick]);
+  if (!(await takeToken(c.db, token, 'reset'))) throw invalid('Dieser Link ist abgelaufen oder wurde schon benutzt.');
+  await setPassword(c, known.user_id, password);
+  await c.db.run('update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [known.user_id]);
+}
+
+/* ----------------------------------------------------------------- sign-in */
+
+export async function login(c: Ctx, input: { email: string; password: string; code?: string }, ip: string, ua?: string): Promise<string> {
+  const key = emailKey(input.email);
+  const account = c.keys.pseudonym('email', key).toString('base64url');
+  const from = c.keys.pseudonym('ip', ip).toString('base64url');
+  const pair = `login:${account}:${from}`;
+  await throttle(c.db, `login-ip:${from}`, 60, 900);
+  await throttle(c.db, `login:${account}`, 100, 900);
+  await throttle(c.db, pair, 10, 900, 'Zu viele Anmeldeversuche. Bitte warte eine Viertelstunde.');
+  const u = await c.db.one(`select * from users where email_key = $1 and status <> 'deleted'`, [key]);
+  const wrong = () => new AppError(401, 'wrong_credentials', 'E-Mail oder Passwort stimmt nicht.');
+  if (!u) {
+    await burnPassword(input.password);
+    throw wrong();
+  }
+  if (!(await verifyPassword(input.password, u.password_hash))) throw wrong();
+  let mfa = false;
+  if (u.totp_enabled_at) {
+    if (!input.code) throw new AppError(401, 'code_required', 'Bitte gib den Code aus deiner Authenticator-App ein.');
+    if (!(await spendSecondFactor(c, u, input.code))) throw new AppError(401, 'wrong_code', 'Der Code stimmt nicht.');
+    mfa = true;
+  }
+  await clearThrottle(c.db, pair);
+  return createSession(c.db, u.id, ua, mfa);
+}
+
+/** Each time step and each recovery code works once, also for parallel requests. */
+async function spendSecondFactor(c: Ctx, u: Row, code: string): Promise<boolean> {
+  const digits = code.replace(/\s/g, '');
+  if (/^\d{6}$/.test(digits)) {
+    const step = matchTotp(c.keys.open(u.totp_secret), digits, u.totp_last_step ?? 0);
+    return step !== null && (await c.db.run('update users set totp_last_step = $2 where id = $1 and coalesce(totp_last_step, 0) < $2', [u.id, step])) === 1;
+  }
+  const h = codeHash(code).toString('base64url');
+  return (await c.db.run('update users set recovery_hashes = array_remove(recovery_hashes, $2) where id = $1 and $2 = any(recovery_hashes)', [u.id, h])) === 1;
+}
+
+export async function confirmPassword(c: Ctx, me: Me, password: string) {
+  await throttle(c.db, `confirm:${me.id}`, 10, 900);
+  if (!(await verifyPassword(password, me.row.password_hash))) throw new AppError(403, 'wrong_password', 'Das Passwort stimmt nicht.', { fields: { current: 'Das Passwort stimmt nicht.' } });
+  await clearThrottle(c.db, `confirm:${me.id}`);
+}
+
+export async function startTotp(c: Ctx, me: Me, password: string) {
+  await confirmPassword(c, me, password);
+  if (me.row.totp_enabled_at) throw conflict('Die Zwei-Faktor-Anmeldung ist schon aktiv.');
+  const secret = base32(randomBytes(20));
+  await c.db.run('update users set totp_secret = $2, totp_last_step = null where id = $1', [me.id, c.keys.seal(secret)]);
+  return { secret, uri: `otpauth://totp/ONYVIQ:${encodeURIComponent(me.row.nick)}?secret=${secret}&issuer=ONYVIQ` };
+}
+
+export async function enableTotp(c: Ctx, me: Me, code: string): Promise<{ recovery: string[] }> {
+  if (me.row.totp_enabled_at) throw conflict('Die Zwei-Faktor-Anmeldung ist schon aktiv.');
+  if (!me.row.totp_secret) throw invalid('Bitte beginne die Einrichtung neu.');
+  await throttle(c.db, `totp:${me.id}`, 10, 900);
+  if (!(await spendSecondFactor(c, me.row, code))) throw invalid('Der Code stimmt nicht.', { fields: { code: 'Der Code stimmt nicht.' } });
+  const recovery = Array.from({ length: 8 }, () => readableCode());
+  await c.db.tx(async (q) => {
+    await q.run('update users set totp_enabled_at = now(), recovery_hashes = $2 where id = $1', [me.id, recovery.map((r) => codeHash(r).toString('base64url'))]);
+    await q.run('update sessions set mfa = true where id = $1', [me.sessionId]);
+    // Other devices signed in without the second factor.
+    await q.run('delete from sessions where user_id = $1 and id <> $2', [me.id, me.sessionId]);
+  });
+  c.hub.closeWhere((x) => x.userId === me.id && x.sessionId !== me.sessionId);
+  c.hub.closeWhere((x) => x.sessionId === me.sessionId, 4000, 'rights changed');
+  return { recovery };
+}
+
+export async function disableTotp(c: Ctx, me: Me, password: string) {
+  await confirmPassword(c, me, password);
+  await c.db.tx(async (q) => {
+    await q.run(`update users set totp_enabled_at = null, totp_secret = null, recovery_hashes = '{}' where id = $1`, [me.id]);
+    await q.run('update sessions set mfa = false where user_id = $1', [me.id]);
+  });
+  c.hub.closeWhere((x) => x.userId === me.id, 4000, 'rights changed');
+}
+
+/* ---------------------------------------------------------------- profile */
+
+export interface ProfilePatch {
+  nick?: string;
+  presence?: Exclude<PresenceState, 'offline'>;
+  interests?: Interest[];
+  interestsVisible?: boolean;
+  title?: TitleId | null;
+  bio?: string;
+}
+
+const NICK_CHANGE_DAYS = 14;
+
+export async function patchProfile(c: Ctx, me: Me, p: ProfilePatch) {
+  if (me.actor.restricted && (p.nick !== undefined || p.bio !== undefined)) throw forbidden('Konto vorübergehend eingeschränkt (Prüfung läuft)');
+  const cur = (await c.db.one('select * from profiles where user_id = $1', [me.id]))!;
+  if (p.title && !cur.titles.includes(p.title)) throw forbidden('Diesen Titel hast du noch nicht.');
+  let nick: string | null = null;
+  if (p.nick !== undefined && p.nick.trim() !== cur.nick) {
+    nick = p.nick.trim();
+    const issue = validateNick(nick);
+    if (issue) throw invalid(issue, { fields: { nick: issue } });
+    const next = (cur.nick_changed_at ?? 0) + NICK_CHANGE_DAYS * 86_400_000;
+    if (next > Date.now()) throw forbidden(`Den Nickname kannst du ab dem ${new Date(next).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })} wieder ändern.`, 'nick_cooldown');
+  }
+  try {
+    await c.db.run(
+      `update profiles set nick = coalesce($2, nick), nick_key = coalesce($3, nick_key), nick_changed_at = case when $2::text is null then nick_changed_at else now() end,
+         presence = coalesce($4, presence), interests = coalesce($5, interests), interests_visible = coalesce($6, interests_visible),
+         title = case when $7 then $8 else title end, bio = coalesce($9, bio) where user_id = $1`,
+      [me.id, nick, nick && nickKey(nick), p.presence ?? null, p.interests ?? null, p.interestsVisible ?? null, p.title !== undefined, p.title ?? null, p.bio === undefined ? null : normalizeInput(p.bio).slice(0, 160)],
+    );
+  } catch (e) {
+    if (isUniqueViolation(e)) throw invalid('Dieser Nickname ist vergeben.', { fields: { nick: 'Dieser oder ein sehr ähnlicher Nickname ist schon vergeben.' } });
+    throw e;
+  }
+  profileChanged(c, me.id);
+}
+
+function profileChanged(c: Ctx, id: Id) {
+  c.people.invalidate(id);
+  c.hub.presenceChanged(id);
+  c.hub.toUser(id, { t: 'me' });
+}
+
+export async function patchPrefs(c: Ctx, me: Me, patch: Partial<UserPreferences>) {
+  const before = sanitizePrefs(me.row.prefs);
+  const next = sanitizePrefs(patch, before);
+  await c.db.run('update profiles set prefs = $2 where user_id = $1', [me.id, JSON.stringify(next)]);
+  c.people.invalidate(me.id);
+  if (next.showPresence !== before.showPresence) c.hub.presenceChanged(me.id);
+  if (next.allowRequests === 'nobody' && before.allowRequests !== 'nobody') {
+    // Fully off also withdraws what is still waiting for an answer.
+    const rows = await c.db.rows(`update conversations set state = 'ended' where state = 'pending' and requested_by <> $1 and (user_a = $1 or user_b = $1) returning id`, [me.id]);
+    for (const r of rows) await pushConversation(c, r.id);
+  }
+  return next;
+}
+
+/* -------------------------------------------------------------- bootstrap */
+
+export async function bootstrap(c: Ctx, me: Me) {
+  const locked = me.actor.suspended;
+  const base = {
+    me: {
+      id: me.id,
+      email: me.row.email as string,
+      emailVerified: !!me.row.email_verified_at,
+      createdAt: me.row.created_at as number,
+      sessionId: me.sessionId,
+      grants: me.actor.grants,
+      roleChecked: me.actor.roleChecked,
+      /** Team roles exist but this session has no second factor yet. */
+      mfaNeeded: !!me.row.role_checked_at && !me.actor.roleChecked && me.actor.grants.length > 0,
+      mfa: !!me.row.totp_enabled_at,
+      suspended: me.sanctions.some((s) => s.kind === 'suspend'),
+      restricted: !!me.actor.restricted,
+      timeoutUntil: me.timeoutUntil,
+      deletionAt: (me.row.status === 'deletion_pending' ? me.row.deletion_at : null) as number | null,
+      sanctions: me.sanctions,
+      prefs: sanitizePrefs(me.row.prefs),
+    },
+    profile: await ownProfile(c, me.id),
+    serverTime: Date.now(),
+  };
+  if (locked) return { ...base, locked: true as const };
+  const [rooms, favorites, saved, blocks, mutes, conversations, openCases] = await Promise.all([
+    c.db.rows('select r.*, m.user_id is not null as joined from rooms r left join room_members m on m.room_id = r.id and m.user_id = $1 order by r.position, r.name', [me.id]),
+    c.db.rows('select room_id from room_favorites where user_id = $1', [me.id]),
+    listSaved(c, me.id),
+    c.db.rows('select target_id from blocks where user_id = $1', [me.id]),
+    c.db.rows('select target_id from mutes where user_id = $1', [me.id]),
+    listConversations(c.db, me.id),
+    openCaseCount(c, me),
+  ]);
+  const blocked = blocks.map((r) => r.target_id as Id);
+  const muted = mutes.map((r) => r.target_id as Id);
+  const hosts = rooms.map((r) => r.host_id as Id | null).filter((x): x is Id => !!x);
+  return {
+    ...base,
+    locked: false as const,
+    rooms: rooms.map(toRoom),
+    bannedRooms: [...me.bannedRooms],
+    favorites: favorites.map((r) => r.room_id as Id),
+    saved,
+    blocked,
+    muted,
+    conversations,
+    openCases,
+    people: await c.people.views([...blocked, ...muted, ...hosts, ...conversations.map((x) => x.peerId)]),
+    features: features(c),
+    council: canSomewhere(me.actor, 'council.access'),
+  };
+}
+
+export const features = (c: Ctx) => ({
+  env: c.cfg.APP_ENV,
+  registration: c.cfg.REGISTRATION,
+  mail: c.mail.enabled,
+  privateImages: c.cfg.FEATURE_PRIVATE_IMAGES,
+  signal: c.cfg.FEATURE_SIGNAL,
+  pushKey: c.cfg.VAPID_PUBLIC_KEY || null,
+  imprint: c.cfg.IMPRINT_URL || null,
+  privacy: c.cfg.PRIVACY_URL || null,
+  terms: c.cfg.TERMS_URL || null,
+});
+
+/** The person's own view: their chosen status and hidden interests included. */
+async function ownProfile(c: Ctx, id: Id) {
+  const p = (await c.people.get(id))!;
+  const { titles } = (await c.db.one('select titles from profiles where user_id = $1', [id]))!;
+  return { ...c.people.publicView(p), presence: p.presence, interests: p.interests, titles: titles as TitleId[] };
+}
+
+const listSaved = async (c: Ctx, id: Id) =>
+  (
+    await c.db.rows(
+      `select s.message_id, s.saved_at, m.channel_id, m.text, p.nick from saved_messages s join messages m on m.id = s.message_id left join profiles p on p.user_id = m.author_id
+        where s.user_id = $1 and m.deleted is null
+          and (m.channel_id not like 'dm:%' or exists (select 1 from conversations v where v.channel_id = m.channel_id and $1 in (v.user_a, v.user_b)))
+        order by s.saved_at desc limit 200`,
+      [id],
+    )
+  ).map((r) => ({ messageId: r.message_id as Id, channelId: r.channel_id as Id, authorNick: (r.nick ?? 'Unbekannt') as string, text: r.text as string, savedAt: r.saved_at as number }));
+
+export async function getProfile(c: Ctx, id: Id) {
+  const p = await c.people.get(id);
+  if (!p || p.deleted) throw notFound('Dieses Profil ist nicht sichtbar.');
+  return c.people.publicView(p);
+}

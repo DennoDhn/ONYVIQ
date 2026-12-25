@@ -16,9 +16,12 @@ export type Permission =
   | 'report.assign'
   | 'report.resolve'
   | 'report.escalate'
+  | 'report.handle.escalated'
   | 'user.warn'
   | 'user.timeout'
   | 'user.suspend'
+  | 'user.manage'
+  | 'invite.manage'
   | 'room.propose'
   | 'room.create'
   | 'room.update.own'
@@ -47,9 +50,12 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   'report.assign': 'Meldungen zuweisen',
   'report.resolve': 'Meldungen abschließen',
   'report.escalate': 'Meldungen eskalieren',
+  'report.handle.escalated': 'Eskalierte Meldungen entscheiden',
   'user.warn': 'Verwarnen',
   'user.timeout': 'Zeitlich stummschalten',
   'user.suspend': 'Account sperren',
+  'user.manage': 'Konten verwalten',
+  'invite.manage': 'Einladungen verwalten',
   'room.propose': 'Raum vorschlagen',
   'room.create': 'Raum erstellen',
   'room.update.own': 'Eigenen Raum bearbeiten',
@@ -86,9 +92,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   locationmanager: [...BASE, 'council.access', 'location.update.own'],
   communitymanager: [...BASE, 'council.access', 'room.propose', 'event.submit', 'event.approve'],
   moderator: [...BASE, ...MOD],
-  'senior-moderator': [...BASE, ...MOD, 'user.suspend', 'audit.read'],
-  administrator: [...BASE, ...MOD, 'user.suspend', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve'],
-  owner: [...BASE, ...MOD, 'user.suspend', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve', 'flags.manage'],
+  'senior-moderator': [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'audit.read'],
+  administrator: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve'],
+  owner: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve', 'flags.manage'],
 };
 
 /** Permissions withheld from a grant on probation. */
@@ -160,6 +166,32 @@ export function decide(actor: Actor, permission: Permission, resource: Resource 
 
 export function can(actor: Actor, permission: Permission, resource: Resource = {}): boolean {
   return decide(actor, permission, resource).allowed;
+}
+
+/**
+ * True when any of the actor's grants carries the permission, whatever its scope. Used to decide
+ * whether an area is shown at all (e.g. the Council for a room host). Never sufficient to act on an object.
+ */
+export function canSomewhere(actor: Actor, permission: Permission): boolean {
+  if (can(actor, permission)) return true;
+  return actor.grants.some((g) => can(actor, permission, { scope: g.scope, ownerId: actor.id }));
+}
+
+/** Team seniority. Sanctions and role changes only ever go downwards. */
+export function seniority(grants: readonly Pick<PermissionGrant, 'role'>[]): number {
+  const level: Partial<Record<Role, number>> = { owner: 4, administrator: 3, 'senior-moderator': 2, moderator: 1 };
+  return Math.max(0, ...grants.map((g) => level[g.role] ?? 0));
+}
+
+/**
+ * Conflict of interest: nobody decides a case they reported or that concerns themselves,
+ * and nobody sanctions someone of equal or higher team seniority.
+ */
+export function mayDecideCase(actor: Actor, c: { reporterId: Id; subjectId: Id; status: string }, subjectGrants: readonly Pick<PermissionGrant, 'role'>[] = []): Decision {
+  if (c.subjectId === actor.id || c.reporterId === actor.id) return { allowed: false, reason: 'Du bist an diesem Fall beteiligt' };
+  if (c.status === 'escalated' && !can(actor, 'report.handle.escalated', { scope: { kind: 'case' } })) return { allowed: false, reason: 'Eskalierte Fälle entscheidet die Senior-Moderation' };
+  if (seniority(subjectGrants) > 0 && seniority(actor.grants) <= seniority(subjectGrants)) return { allowed: false, reason: 'Teammitglieder prüft nur eine höhere Rolle' };
+  return { allowed: true, reason: 'zulässig' };
 }
 
 /**

@@ -24,7 +24,10 @@ const REQUEST: Table<RequestState, RequestEvent> = {
   pending: { accept: 'accepted', decline: 'declined', block: 'blocked' },
   accepted: { block: 'blocked' },
   declined: { block: 'blocked' },
-  blocked: { unblock: 'declined' },
+  // Lifting a block never restores the old contact, but a new request becomes possible.
+  blocked: { unblock: 'ended' },
+  ended: { block: 'blocked' },
+  closed: { block: 'blocked' },
 };
 export const nextRequest = (s: RequestState, e: RequestEvent) => transition(REQUEST, s, e);
 

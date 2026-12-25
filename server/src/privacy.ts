@@ -1,0 +1,125 @@
+import { appendFile, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Id } from '../../src/domain/types';
+import { sanitizePrefs } from '../../src/domain/prefs';
+import { audit } from './audit';
+import { confirmPassword } from './account';
+import type { Ctx } from './ctx';
+import type { Q } from './db';
+import { conflict } from './errors';
+import { listConversations } from './direct';
+import type { Me } from './session';
+
+/** Everything stored about the person, in one readable file. Texts written by others are not included. */
+export async function exportData(c: Ctx, me: Me) {
+  const q = c.db;
+  const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
+  const [profile, sessions, messages, reactions, rooms, favorites, saved, blocks, mutes, reports, sanctions, grants, proposals] = await Promise.all([
+    q.one('select * from profiles where user_id = $1', [me.id]),
+    q.rows('select device, created_at, seen_at, expires_at from sessions where user_id = $1', [me.id]),
+    q.rows('select channel_id, text, created_at, edited_at, deleted from messages where author_id = $1 order by created_at', [me.id]),
+    q.rows('select message_id, kind from reactions where user_id = $1', [me.id]),
+    q.rows('select room_id, joined_at from room_members where user_id = $1', [me.id]),
+    q.rows('select room_id from room_favorites where user_id = $1', [me.id]),
+    q.rows('select message_id, saved_at from saved_messages where user_id = $1', [me.id]),
+    q.rows('select p.nick, b.created_at from blocks b join profiles p on p.user_id = b.target_id where b.user_id = $1', [me.id]),
+    q.rows('select p.nick from mutes b join profiles p on p.user_id = b.target_id where b.user_id = $1', [me.id]),
+    q.rows('select category, note, created_at, status from cases where reporter_id = $1', [me.id]),
+    q.rows('select s.kind, s.reason, s.created_at, s.expires_at, s.revoked_at, a.text as appeal, a.answer from sanctions s left join appeals a on a.sanction_id = s.id where s.user_id = $1', [me.id]),
+    q.rows('select role, scope_kind, scope_id, granted_at, revoked_at from role_grants where user_id = $1', [me.id]),
+    q.rows('select name, description, status, created_at from room_proposals where user_id = $1', [me.id]),
+  ]);
+  const conversations = await listConversations(q, me.id);
+  const nicks = await c.people.load(conversations.map((x) => x.peerId));
+  const times = (rows: Record<string, unknown>[]) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k.endsWith('_at') ? iso(v as number | null) : v])));
+  return {
+    hinweis: 'Alle zu deinem Konto gespeicherten Daten. Passwort und Sicherheitscodes sind nur als Prüfwert gespeichert und nicht enthalten.',
+    erstellt: new Date().toISOString(),
+    konto: { email: me.row.email, bestaetigt: iso(me.row.email_verified_at), registriert: iso(me.row.created_at), volljaehrigkeitBestaetigt: iso(me.row.adult_confirmed_at), nutzungsbedingungen: { version: me.row.terms_version, zugestimmt: iso(me.row.terms_accepted_at) }, zweiFaktor: !!me.row.totp_enabled_at },
+    profil: { nickname: profile!.nick, status: profile!.presence, interessen: profile!.interests, ueberMich: profile!.bio, rank: profile!.rank, titel: profile!.title, einstellungen: sanitizePrefs(profile!.prefs) },
+    anmeldungen: times(sessions),
+    nachrichten: times(messages),
+    reaktionen: reactions,
+    raeume: { mitglied: times(rooms), favoriten: favorites.map((f) => f.room_id) },
+    gespraeche: conversations.map((x) => ({ mit: nicks.get(x.peerId)?.nick, status: x.state, seit: iso(x.createdAt) })),
+    gespeichert: times(saved),
+    blockiert: times(blocks),
+    stummgeschaltet: mutes.map((m) => m.nick),
+    meldungen: times(reports),
+    massnahmen: times(sanctions),
+    rollen: times(grants),
+    raumvorschlaege: times(proposals),
+  };
+}
+
+export async function requestDeletion(c: Ctx, me: Me, password: string) {
+  await confirmPassword(c, me, password);
+  await c.db.tx(async (q) => {
+    await q.run('select pg_advisory_xact_lock(727101)');
+    const others = await q.one(`select count(*) filter (where user_id = $1) as mine, count(*) as n from role_grants where role = 'owner' and revoked_at is null`, [me.id]);
+    if (others!.mine > 0 && others!.n <= 1) throw conflict('Du bist die letzte Owner-Person. Übergib die Rolle, bevor du dein Konto löschst.');
+    await q.run(`update users set status = 'deletion_pending', deletion_at = now() + make_interval(days => $2) where id = $1`, [me.id, c.cfg.DELETION_GRACE_DAYS]);
+    await q.run('delete from sessions where user_id = $1', [me.id]);
+  });
+  c.hub.closeWhere((x) => x.userId === me.id);
+}
+
+export const cancelDeletion = (c: Ctx, me: Me) => c.db.run(`update users set status = 'active', deletion_at = null where id = $1 and status = 'deletion_pending'`, [me.id]);
+
+/** Removes a person for good. What stays: an empty shell for references and the moderation record. */
+export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'>, userId: Id): Promise<{ channels: Id[]; done: boolean }> {
+  const files: Id[] = [];
+  const channels = await c.db.tx(async (q) => {
+    const u = await q.one(`select * from users where id = $1 and status <> 'deleted' for update`, [userId]);
+    if (!u) return null;
+    if (await q.one(`select 1 from sanctions where user_id = $1 and kind = 'suspend' and revoked_at is null`, [userId])) {
+      // Otherwise deleting the account would lift the suspension.
+      await q.run(`insert into barred_identities (email_mac, expires_at) values ($1, now() + interval '1 year') on conflict (email_mac) do update set expires_at = excluded.expires_at`, [c.keys.pseudonym('email', u.email_key)]);
+    }
+    files.push(...(await q.rows('select id from media where owner_id = $1', [userId])).map((r) => r.id));
+    const touched = (await q.rows('select distinct channel_id from messages where author_id = $1 order by channel_id', [userId])).map((r) => r.channel_id as Id);
+    for (const ch of touched) await blankAll(q, ch, userId);
+    await q.run('update messages set mentions = array_remove(mentions, $1) where mentions @> array[$1::uuid]', [userId]);
+    for (const t of ['reactions', 'saved_messages', 'room_favorites', 'room_members', 'sessions', 'email_tokens', 'push_subscriptions', 'mutes', 'blocks', 'room_proposals']) await q.run(`delete from ${t} where user_id = $1`, [userId]);
+    await q.run('delete from mutes where target_id = $1', [userId]);
+    await q.run('delete from blocks where target_id = $1', [userId]);
+    await q.run(`update conversations set state = 'ended', note = case when requested_by = $1 then null else note end where user_a = $1 or user_b = $1`, [userId]);
+    await q.run('update role_grants set revoked_at = now() where user_id = $1 and revoked_at is null', [userId]);
+    await q.run('update rooms set host_id = null where host_id = $1', [userId]);
+    await q.run('update media set removed_at = now() where owner_id = $1', [userId]);
+    const anon = `Gelöscht-${userId.slice(0, 8)}`;
+    await q.run(`update profiles set nick = $2, nick_key = $2, presence = 'invisible', interests = '{}', title = null, rank = 'member', titles = '{}', bio = '', prefs = '{}' where user_id = $1`, [userId, anon]);
+    await q.run(
+      `update users set status = 'deleted', email = null, email_key = null, email_verified_at = null, password_hash = null, adult_confirmed_at = null, terms_version = null, terms_accepted_at = null,
+         role_checked_at = null, role_checked_by = null, totp_secret = null, totp_enabled_at = null, totp_last_step = null, recovery_hashes = '{}', deletion_at = null where id = $1`,
+      [userId],
+    );
+    await audit(q, null, { permission: 'account.delete.own', action: 'account.erased', objectType: 'account', objectId: userId });
+    return touched;
+  });
+  if (!channels) return { channels: [], done: false };
+  if (c.cfg.MEDIA_DIR) for (const f of files) await rm(join(c.cfg.MEDIA_DIR, f), { force: true });
+  // Kept outside the database: after restoring an older backup these deletions are applied again.
+  if (c.cfg.ERASURE_LOG) await appendFile(c.cfg.ERASURE_LOG, `${userId} ${new Date().toISOString()}\n`, { mode: 0o600 });
+  return { channels, done: true };
+}
+
+async function blankAll(q: Q, channelId: Id, userId: Id) {
+  const { last_rev } = (await q.one('select last_rev from channels where id = $1 for update', [channelId]))!;
+  const n = await q.run(
+    `with t as (select id, row_number() over (order by seq) as n from messages where channel_id = $1 and author_id = $2 and deleted is null)
+     update messages m set text = '', media_id = null, mentions = '{}', client_id = null, deleted = 'author', rev = $3 + t.n from t where t.id = m.id`,
+    [channelId, userId, last_rev],
+  );
+  await q.run('update messages set client_id = null where channel_id = $1 and author_id = $2 and client_id is not null', [channelId, userId]);
+  await q.run('update channels set last_rev = last_rev + $2 where id = $1', [channelId, n]);
+  await q.run('delete from reactions r using messages m where m.id = r.message_id and m.channel_id = $1 and m.author_id = $2', [channelId, userId]);
+  await q.run('delete from saved_messages s using messages m where m.id = s.message_id and m.channel_id = $1 and m.author_id = $2', [channelId, userId]);
+}
+
+export async function reapplyErasures(c: Pick<Ctx, 'db' | 'keys' | 'cfg'>): Promise<number> {
+  const text = c.cfg.ERASURE_LOG ? await readFile(c.cfg.ERASURE_LOG, 'utf8').catch(() => '') : '';
+  let n = 0;
+  for (const id of new Set(text.split('\n').map((l) => l.split(' ')[0]!).filter((x) => /^[0-9a-f-]{36}$/.test(x)))) if ((await eraseUser({ ...c, cfg: { ...c.cfg, ERASURE_LOG: '' } }, id)).done) n++;
+  return n;
+}
