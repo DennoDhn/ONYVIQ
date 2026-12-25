@@ -38,6 +38,12 @@ export default defineConfig({
   build: { outDir: live ? 'dist-live' : 'dist', target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 400, modulePreload: { polyfill: false } },
   plugins: [
     react(),
+    {
+      // The bundler notes where a module lies relative to this folder, and that would change the file names.
+      name: 'onyviq-same-everywhere',
+      enforce: 'post',
+      renderChunk: (code) => ({ code: code.replace(/^\/\/ (?:\.\.\/)+/gm, '// ').replace(/__VITE_PRELOAD__[\da-f]{32}/g, '__VITE_PRELOAD__'), map: null }),
+    },
     live && {
       name: 'onyviq-live',
       transformIndexHtml: (html: string) => html.replace(' Öffentliche Demo-Vorschau mit ausschließlich fiktiven Inhalten.', ''),
