@@ -105,6 +105,9 @@ test('the owner sets up the second factor; a report leads to a suspension that r
 
   await owner.goto('./#/council/cases');
   await owner.locator('.case-row').filter({ hasText: bn }).click();
+  const excerpt = owner.locator('.case-context');
+  await excerpt.evaluate(el => { el.textContent = 'https://example.org/' + 'a'.repeat(240); });
+  expect(await excerpt.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await owner.getByRole('button', { name: 'Übernehmen' }).click();
   await owner.getByRole('button', { name: 'Prüfung beginnen' }).click();
   await owner.getByRole('button', { name: /sperr/i }).first().click();

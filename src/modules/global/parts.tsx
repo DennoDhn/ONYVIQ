@@ -85,7 +85,7 @@ export function Subline({ channelId, presence, extra, lead }: { channelId: Id; p
           {presence !== undefined && (
             <>
               <span className="presence-dot presence-dot--online presence-dot--inline" aria-hidden="true" />
-              <span className="num">{presence.toLocaleString('de-DE')}</span>&nbsp;online
+              <span className="num">{presence.toLocaleString('de-DE')}&nbsp;online</span>
             </>
           )}
           {extra && <span className="subline__extra">{extra}</span>}

@@ -296,3 +296,16 @@ h2.list-label {
 .section .prose {
   margin: 8px 0 4px;
 }
+
+
+.world-card__name { max-width: 100%; }
+.world-grid li, .world-card { min-width: 0; }
+@media (min-width: 900px) {
+  .screen--split:not(.has-detail):has(.world-grid) .split-list {
+    width: 100%;
+    max-width: 1080px;
+    margin-inline: auto;
+    border-right: 0;
+  }
+  .screen--split:not(.has-detail):has(.world-grid) .split-detail { display: none; }
+}

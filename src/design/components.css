@@ -1434,3 +1434,10 @@ a.btn {
   .app__body, .welcome { margin-left: var(--safe-left); margin-right: var(--safe-right); }
   .overlay { left: var(--safe-left); right: var(--safe-right); }
 }
+
+
+.split-list__tabs { overflow-x: auto; }
+.split-list__tabs .ec-seg { min-width: calc(285px * var(--font-scale)); }
+.world-card .world-card__name { white-space: normal; overflow-wrap: anywhere; }
+.reg-form .reg-group { min-inline-size: 0; }
+.surface__body :is(input, select, textarea) { max-width: 100%; }

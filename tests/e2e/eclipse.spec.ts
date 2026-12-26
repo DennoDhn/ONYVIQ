@@ -188,8 +188,13 @@ test('Signal is prepared but hidden; navigation is Global · Räume · Privat ·
   const nav = isMobile ? page.locator('.tabbar') : page.locator('.rail');
   await expect(nav.getByRole('button', { name: /Signal/ })).toHaveCount(0);
   for (const label of ['Global', 'Räume', 'Privat', 'Profil']) await expect(nav.getByRole('button', { name: new RegExp(label) }).first()).toBeVisible();
-  await page.goto('./#/signal');
-  await expect(page.locator('.composer__input').first()).toBeVisible();
+  for (const path of ['signal', 'safe-zone', 'unbekannt']) {
+    await page.goto('./#/' + path);
+    await expect(page.getByRole('heading', { name: path === 'unbekannt' ? 'Seite nicht gefunden' : 'Dieser Bereich ist deaktiviert' })).toBeVisible();
+    await expect(page.locator('.composer__input')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Zum Global Chat' }).click();
+    await expect(page.locator('.composer__input').first()).toBeVisible();
+  }
 });
 
 test('navigation returns after leaving a focused composer', async ({ page, isMobile }) => {

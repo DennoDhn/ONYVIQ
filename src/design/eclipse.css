@@ -1734,3 +1734,9 @@
     height: 21px;
   }
 }
+
+
+.chat .msg-system { flex-direction: column; align-items: center; gap: 3px; }
+@media (min-width: 900px) {
+  .chat-head--direct .chat-head__back, .is-global .ec-brand .logo-lit { display: none; }
+}
