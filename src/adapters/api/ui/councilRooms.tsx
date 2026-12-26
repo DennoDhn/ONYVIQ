@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus } from '../../../design/icons';
+import { Plus } from '../../../design/icons/more';
 import type { Requirement, Room, RoomKind } from '../../../domain/types';
 import { kindOf, matches, ROOM_KIND, roomScope } from '../../../domain/rooms';
 import { REQUIREMENT_LABEL } from '../../../domain/trust';

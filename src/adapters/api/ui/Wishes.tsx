@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, IdeaIcon, Vote } from '../../../design/icons';
+import { ChevronLeft } from '../../../design/icons';
+import { IdeaIcon, Vote } from '../../../design/icons/more';
 import { WISH_KIND, WISH_STATUS, type WishKind } from '../../../domain/support';
 import { toast } from '../../../state/core';
 import { navigate } from '../../../app/router';
@@ -115,7 +116,15 @@ function WishRow({ w, onChange }: { w: Wish; onChange: () => void }) {
 }
 
 function WishSheet({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
-  const [kind, setKind] = useState<WishKind>('feature');
+  return (
+    <Sheet open onClose={onClose} title="Vorschlag machen" subtitle="Ein Vorschlag, eine Sache. So lässt sich gut darüber abstimmen." initialFocus="input">
+      <WishForm onSent={() => (onSent(), onClose())} />
+    </Sheet>
+  );
+}
+
+export function WishForm({ kind: first = 'feature', onSent }: { kind?: WishKind; onSent: () => void }) {
+  const [kind, setKind] = useState<WishKind>(first);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [similar, setSimilar] = useState<Wish[]>([]);
@@ -126,7 +135,6 @@ function WishSheet({ onClose, onSent }: { onClose: () => void; onSent: () => voi
     return () => clearTimeout(t);
   }, [title]);
   return (
-    <Sheet open onClose={onClose} title="Vorschlag machen" subtitle="Ein Vorschlag, eine Sache. So lässt sich gut darüber abstimmen." initialFocus="input">
       <form
         className="reg-form"
         onSubmit={async (e) => {
@@ -134,7 +142,6 @@ function WishSheet({ onClose, onSent }: { onClose: () => void; onSent: () => voi
           if (!(await run(() => platform.createWish({ kind, title: title.trim(), body: body.trim() })))) return;
           toast('Danke. Das Team prüft deinen Vorschlag.', 'positive');
           onSent();
-          onClose();
         }}
       >
         <label className="field">
@@ -161,7 +168,7 @@ function WishSheet({ onClose, onSent }: { onClose: () => void; onSent: () => voi
                     </small>
                   </span>
                   {!w.mine && !w.voted && ['open', 'planned', 'progress'].includes(w.status) && (
-                    <Button size="sm" type="button" onClick={async () => (await platform.vote(w.id, true)) && (toast('Stimme gezählt', 'positive'), onSent(), onClose())}>
+                    <Button size="sm" type="button" onClick={async () => (await platform.vote(w.id, true)) && (toast('Stimme gezählt', 'positive'), onSent())}>
                       Dafür stimmen
                     </Button>
                   )}
@@ -180,6 +187,5 @@ function WishSheet({ onClose, onSent }: { onClose: () => void; onSent: () => voi
           Einreichen
         </Button>
       </form>
-    </Sheet>
   );
 }

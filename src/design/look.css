@@ -1,0 +1,43 @@
+/*
+ * What people choose for themselves: frame, colour of the name, sheet. Drawn from what can be seen
+ * at the coast. Purely visual, and gone for everybody who reduces the cosmetics of others.
+ */
+.avatar--look .avatar__frame { background: var(--frame-own); }
+.avatar--linie { --frame-own: linear-gradient(135deg, var(--text-3), var(--line-3) 45%, var(--text-3)); }
+.avatar--horizont { --frame-own: linear-gradient(180deg, #3b4252 0 56%, #ffd9a0 60% 64%, #8a5a2c 68%, #2a1a0e); }
+.avatar--facette { --frame-own: conic-gradient(from 22deg, #eef1f4 0 12.5%, #7d858f 0 25%, #c9ced5 0 37.5%, #565d66 0 50%, #dfe3e8 0 62.5%, #6b727c 0 75%, #b3b9c1 0 87.5%, #8d949d 0); }
+.avatar--gezeiten { --frame-own: conic-gradient(from 200deg, #0f3b4d, #58b7bd 22%, #d8f3ee 30%, #2f7f8e 46%, #0f3b4d 62%, #7fd0cd 80%, #0f3b4d); }
+.avatar--leuchtfeuer { --frame-own: conic-gradient(from 30deg, #ffe9b8 0 9%, #d9893a 14%, #4a2412 34%, #2a1510 70%, #a4552a 90%, #ffe9b8); }
+.avatar--polar { --frame-own: conic-gradient(from 0deg, #fff7e4 0 3%, #b98a3e 9%, #6d4a18 20%, #b98a3e 24%, #fff0cc 25%, #b98a3e 26%, #6d4a18 34%, #b98a3e 47%, #fff7e4 50%, #b98a3e 53%, #6d4a18 66%, #b98a3e 74%, #fff0cc 75%, #b98a3e 76%, #6d4a18 84%, #b98a3e 94%, #fff7e4); }
+.avatar--legende { --frame-own: conic-gradient(from 45deg, #fff1d6, #f3b59a, #c79bf0, #7fd3d6, #f2d39c, #fff1d6); }
+
+/* Colours of names. Each pair is at least 4.5 : 1 on the ground of its theme. */
+.has-tint[data-tint='sand'] { color: #e2c79c; }
+.has-tint[data-tint='moos'] { color: #a9c98f; }
+.has-tint[data-tint='see'] { color: #8fc3dc; }
+.has-tint[data-tint='heide'] { color: #d0afe0; }
+.has-tint[data-tint='glut'] { color: #f0a988; }
+[data-theme='platin'] .has-tint[data-tint='sand'] { color: #6d5426; }
+[data-theme='platin'] .has-tint[data-tint='moos'] { color: #3f5f27; }
+[data-theme='platin'] .has-tint[data-tint='see'] { color: #1f5a78; }
+[data-theme='platin'] .has-tint[data-tint='heide'] { color: #6a3f82; }
+[data-theme='platin'] .has-tint[data-tint='glut'] { color: #8f3d1b; }
+
+/* Sheets: a horizon each. The writing on them has its own ground, so it stays legible in every theme. */
+.sheet-look { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background-size: 100% 100%; }
+.sheet-look::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 20%, var(--sheet-ground, var(--surface-1)) 96%); }
+.sheet-look[data-sheet='duene'] { background: radial-gradient(120% 60% at 20% 105%, #a5834f 0 52%, transparent 53%), radial-gradient(110% 52% at 90% 100%, #7c5f36 0 50%, transparent 51%), linear-gradient(180deg, #4a4438, #b79a6d 60%, #e4cda0 78%); }
+.sheet-look[data-sheet='hafen'] { background: linear-gradient(90deg, transparent 12%, #ffcf8a 12% 12.6%, transparent 12.6% 31%, #ffdca8 31% 31.5%, transparent 31.5% 66%, #ffcf8a 66% 66.7%, transparent 66.7%) 0 50% / 100% 6% no-repeat, linear-gradient(180deg, #131c2c, #3a4a63 34%, #a9775a 45%, #dd9c63 49%, #26334a 50.5%, #131c2c); }
+.sheet-look[data-sheet='watt'] { background: radial-gradient(90% 9% at 30% 66%, #cfdcdd 0 60%, transparent 62%), radial-gradient(70% 6% at 84% 77%, #b9cacc 0 60%, transparent 62%), radial-gradient(60% 5% at 40% 88%, #a4b8bb 0 60%, transparent 62%), linear-gradient(180deg, #7793a0, #c5cfcd 52%, #6b6f69 54%, #47504f); }
+.sheet-look[data-sheet='nacht'] { background: radial-gradient(1.4px 1.4px at 12% 22%, #fff, transparent), radial-gradient(1.2px 1.2px at 28% 44%, #dfe8ff, transparent), radial-gradient(1.6px 1.6px at 47% 16%, #fff, transparent), radial-gradient(1.2px 1.2px at 63% 38%, #fff, transparent), radial-gradient(1.6px 1.6px at 79% 20%, #ffe9c2, transparent), radial-gradient(1.2px 1.2px at 91% 46%, #fff, transparent), linear-gradient(180deg, #070b18, #18233f 68%, #35456a); }
+.sheet-look[data-sheet='polarlicht'] { background: linear-gradient(100deg, transparent 8%, rgb(104 226 172 / 0.62) 19%, transparent 32%, rgb(111 214 201 / 0.46) 45%, transparent 56%, rgb(164 134 230 / 0.55) 70%, transparent 86%), linear-gradient(180deg, #071119, #0c2530 72%, #1b3a40); }
+[data-theme='platin'] .sheet-look { opacity: 0.72; }
+
+/* Badges next to a name on a profile */
+.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; list-style: none; margin: 0; padding: 0; }
+.badges li { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); }
+.award-glyph { flex: none; }
+.award-glyph .oi__light { fill: var(--accent); }
+.award-glyph.is-off { opacity: 0.45; }
+.level-mark { display: inline-flex; align-items: baseline; gap: 5px; font-size: var(--fs-sm); color: var(--text-2); }
+.level-mark b { font-size: var(--fs-md); color: var(--text-1); font-weight: var(--fw-semibold); }

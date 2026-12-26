@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Bookmark, BookmarkOn, Copy, Flag, Pencil, ProfileIcon, Reply, Search, Trash, VolumeX } from '../../design/icons';
+import { Pencil, ProfileIcon, Reply, Search } from '../../design/icons';
+import { Bookmark, BookmarkOn, Copy, Flag, ShieldBan, Trash, VolumeX } from '../../design/icons/more';
 import type { Id, Interest, Message, PublicProfile } from '../../domain/types';
 import { REACTIONS } from '../../domain/types';
 import { Sheet } from '../../design/components/Sheet';
@@ -28,6 +29,7 @@ export function ActionsSheet({
   onRemove,
   onProfile,
   onMute,
+  onBlock,
   onReport,
 }: {
   message: Message | null;
@@ -47,6 +49,8 @@ export function ActionsSheet({
   onRemove?: (reason: string) => void;
   onProfile: () => void;
   onMute: () => void;
+  /** Only with ModBOT, which explains first what blocking means. */
+  onBlock?: () => void;
   onReport: () => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -145,6 +149,13 @@ export function ActionsSheet({
                 <VolumeX size={18} /> {author?.alias ? 'Vorerst ausblenden' : `${author?.nick ?? 'Person'} stummschalten`}
               </button>
             </li>
+            {onBlock && !author?.alias && (
+              <li>
+                <button className="menu__item" onClick={run(onBlock)}>
+                  <ShieldBan size={18} /> {author?.nick ?? 'Person'} blockieren
+                </button>
+              </li>
+            )}
             <li>
               <button className="menu__item menu__item--danger" onClick={run(onReport)}>
                 <Flag size={18} /> Melden

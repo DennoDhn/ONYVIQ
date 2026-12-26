@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Done, Scroll, ShieldAlert, ShieldCheck } from '../../design/icons';
+import { Done } from '../../design/icons';
+import { Scroll, ShieldAlert, ShieldCheck } from '../../design/icons/more';
 import type { AuditEvent, ModerationActionKind, ModerationCase, Role } from '../../domain/types';
 import { REPORT_CATEGORIES } from '../../domain/types';
 import { CASE_STATUS_LABEL } from '../../domain/stateMachines';

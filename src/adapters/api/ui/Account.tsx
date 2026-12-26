@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { BellRing, CompassIcon, Devices, Download, Fingerprint, IdeaIcon, Key, LogOut, Mail, NewsIcon, ShieldCheck, SupportIcon, Trash } from '../../../design/icons';
+import { BellRing, CompassIcon, Devices, Download, Fingerprint, IdeaIcon, Key, LogOut, Mail, NewsIcon, ShieldCheck, SupportIcon, Trash } from '../../../design/icons/more';
 import { PASSWORD_MIN } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';
 import { navigate, useRoute } from '../../../app/router';

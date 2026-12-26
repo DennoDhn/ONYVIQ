@@ -20,6 +20,7 @@ export const RoomAdmin = lazy(() => import('./councilRooms').then((m) => ({ defa
 
 export const RankBasis = lazy(() => account().then((m) => ({ default: m.RankBasis })));
 export const Games = lazy(() => import('./Games').then((m) => ({ default: m.Games })));
+export const BotFeedback = lazy(() => import('./BotFeedback').then((m) => ({ default: m.BotFeedback })));
 const SanctionCard = lazy(() => import('./parts').then((m) => ({ default: m.SanctionCard })));
 const TermsSheet = lazy(() => import('./Welcome').then((m) => ({ default: m.TermsSheet })));
 const OnboardingSheet = lazy(() => import('./Onboarding').then((m) => ({ default: m.OnboardingSheet })));
@@ -31,6 +32,11 @@ export const SCREENS: Record<string, ComponentType<{ detail?: string }>> = {
   support: lazy(() => import('./Support').then((m) => ({ default: m.SupportScreen }))),
   wishes: lazy(() => import('./Wishes').then((m) => ({ default: m.WishesScreen }))),
   newsletter: lazy(() => import('./Newsletter').then((m) => ({ default: m.NewsletterScreen }))),
+  mein: lazy(() => import('./Mein').then((m) => ({ default: m.MeinScreen }))),
+  fortschritt: lazy(() => import('./Fortschritt').then((m) => ({ default: m.FortschrittScreen }))),
+  verkehr: lazy(() => import('./Verkehr').then((m) => ({ default: m.VerkehrScreen }))),
+  termine: lazy(() => import('./Termine').then((m) => ({ default: m.TermineScreen }))),
+  markt: lazy(() => import('./Markt').then((m) => ({ default: m.MarktScreen }))),
   signal: lazy(() => import('./Signal').then((m) => ({ default: m.SignalScreen }))),
 };
 

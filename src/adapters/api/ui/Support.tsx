@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, SupportIcon } from '../../../design/icons';
+import { ChevronLeft } from '../../../design/icons';
+import { SupportIcon } from '../../../design/icons/more';
 import { SUPPORT_CATEGORIES, TICKET_STATUS, type SupportCategory } from '../../../domain/support';
 import { toast, useApp } from '../../../state/core';
 import { navigate } from '../../../app/router';
@@ -63,8 +64,8 @@ export function Overview({ onOpen, embedded }: { onOpen: (id: string) => void; e
   );
 }
 
-function TicketForm({ onSent }: { onSent: (id: string) => void }) {
-  const [category, setCategory] = useState<SupportCategory | ''>('');
+export function TicketForm({ category: first = '', onSent }: { category?: SupportCategory | ''; onSent: (id: string, number: number) => void }) {
+  const [category, setCategory] = useState<SupportCategory | ''>(first);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const { busy, failure, run } = useSubmit();
@@ -80,7 +81,7 @@ function TicketForm({ onSent }: { onSent: (id: string) => void }) {
           setCategory('');
           setSubject('');
           setBody('');
-          onSent(t.id);
+          onSent(t.id, t.number);
         });
       }}
     >

@@ -1352,3 +1352,13 @@
     display: none;
   }
 }
+
+/* A hint of ModBOT: a private note between the messages and the text field */
+.bot-hint { display: flex; align-items: flex-start; gap: 10px; margin: 0 12px 4px; padding: 10px 12px; border: 1px solid var(--accent-line); border-radius: 12px 0 12px 12px; background: color-mix(in srgb, var(--accent) 7%, var(--surface-2)); font-size: var(--fs-sm); line-height: 1.45; }
+.bot-hint > svg { flex: none; margin-block-start: 1px; }
+.bot-hint > div { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.bot-hint small { color: var(--text-3); }
+.bot-hint__acts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.bot-hint__acts .text-link { min-height: 32px; }
+.chat.is-calm .reactions { display: none; }
+@media (max-width: 359px) { .composer__bot + .composer__tool { display: none; } }

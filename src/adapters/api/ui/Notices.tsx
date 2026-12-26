@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AdsIcon, AtSign, Bell, CouncilIcon, DoorOpen, EventsIcon, Flag, Reply, GamesIcon, Gavel, IdeaIcon, Key, MarketIcon, RankIcon, RoomsIcon, SupportIcon, TrafficIcon, type Icon } from '../../../design/icons';
+import { AtSign, Bell, CouncilIcon, EventsIcon, Reply, MarketIcon, RoomsIcon, TrafficIcon, type Icon } from '../../../design/icons';
+import { AdsIcon, DoorOpen, Flag, GamesIcon, Gavel, IdeaIcon, Key, RankIcon, SupportIcon } from '../../../design/icons/more';
 import type { Notice, NoticeKind, PublicProfile } from '../../../domain/types';
 import { upsertProfiles, useApp } from '../../../state/core';
 import { ui } from '../../../state/ui';

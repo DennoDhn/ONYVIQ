@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, Clock, Mail, ShieldCheck, UserCheck, Verified, type Icon } from '../../../design/icons';
+import { ChevronLeft, Clock, type Icon } from '../../../design/icons';
+import { Mail, ShieldCheck, UserCheck, Verified } from '../../../design/icons/more';
 import { OUTCOME_LABEL, type AccessDecision, type TrustOverview } from '../../../domain/trust';
 import { toast, useApp } from '../../../state/core';
 import { navigate } from '../../../app/router';

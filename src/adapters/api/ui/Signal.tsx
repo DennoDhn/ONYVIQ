@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ExternalLink, MapPin, SignalIcon } from '../../../design/icons';
+import { SignalIcon } from '../../../design/icons';
+import { ExternalLink, MapPin } from '../../../design/icons/more';
 import { SIGNAL_KIND, SIGNAL_KINDS, signalLabel, signalProblem, type SignalInput, type SignalItem, type SignalKind, type SignalRegion } from '../../../domain/signal';
 import type { Id, PublicProfile } from '../../../domain/types';
 import { toast, upsertProfiles, useApp } from '../../../state/core';

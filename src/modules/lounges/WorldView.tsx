@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { BellPlus, BellRing, ChevronLeft, IdeaIcon } from '../../design/icons';
+import { ChevronLeft } from '../../design/icons';
+import { BellPlus, BellRing, IdeaIcon } from '../../design/icons/more';
 import type { Topic } from '../../domain/types';
 import { useApp } from '../../state/store';
 import { useCommunities } from '../../state/communities';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, EmptyBox, Key } from '../../../design/icons';
+import { Download, EmptyBox, Key } from '../../../design/icons/more';
 import type { ExportList, ExportRow } from '../../../domain/desk';
 import { EXPORT_AREAS, EXPORT_AREA_IDS, type ExportArea } from '../../../domain/exportAreas';
 import { toast } from '../../../state/core';

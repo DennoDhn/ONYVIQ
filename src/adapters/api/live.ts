@@ -1,3 +1,5 @@
+import { ui } from '../../state/ui';
+import type { Step } from '../../domain/modRules';
 import type { CommunityEvent, Conversation, GameMatch, Id, Message, PublicProfile, Room } from '../../domain/types';
 import {
   GLOBAL_ROOM_ID,
@@ -188,7 +190,8 @@ type ServerEvent =
   | { t: 'notice'; c?: Id }
   | { t: 'notices'; n: number }
   | { t: 'game'; match: GameMatch }
-  | { t: 'events' | 'signal' | 'desk' }
+  | { t: 'modbot'; c: Id; message: Id; step: Step; text: string }
+  | { t: 'events' | 'signal' | 'desk' | 'traffic' | 'dash' }
   | { t: 'subscribed'; c: Id; rev?: number }
   | { t: 'me' | 'case' | 'pong' };
 
@@ -433,12 +436,18 @@ function handle(e: ServerEvent) {
       set({ notices: e.n });
       break;
     case 'events':
+      window.dispatchEvent(new Event('onyviq:events'));
       // Everybody gets this at once: spread the requests over a few seconds.
       clearTimeout(eventsTimer);
       eventsTimer = setTimeout(() => void api<{ events: CommunityEvent[]; reminders: Id[] }>('GET', '/events').then(set, () => {}), Math.random() * 8000);
       break;
+    case 'modbot':
+      ui.setHint(e.c, { text: e.text, step: e.step, messageId: e.message });
+      break;
+    case 'traffic':
+    case 'dash':
     case 'desk':
-      window.dispatchEvent(new Event('onyviq:desk'));
+      window.dispatchEvent(new Event(`onyviq:${e.t}`));
       break;
     case 'signal':
       window.dispatchEvent(new Event('onyviq:signal'));

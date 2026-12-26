@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Clipboard, Done, Key, PulseIcon, Refused } from '../../../design/icons';
+import { Done, PulseIcon } from '../../../design/icons';
+import { Clipboard, Key, Refused } from '../../../design/icons/more';
 import { canAssignRole, decide } from '../../../domain/permissions';
 import { GLOBAL_ROOM_ID, permit, roomById, useApp } from '../../../state/core';
 import { Button, DemoTag } from '../../../design/components/primitives';

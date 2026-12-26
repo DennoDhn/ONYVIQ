@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Done, Warning } from '../../../design/icons';
+import { Done } from '../../../design/icons';
+import { Warning } from '../../../design/icons/more';
 import type { OperationView, OpsLimits } from '../../../domain/desk';
 import { toast } from '../../../state/core';
 import { Button } from '../../../design/components/primitives';

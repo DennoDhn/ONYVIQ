@@ -217,7 +217,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
   const meta = (
     <>
       {author?.rank && <RankMark rank={author.rank} />}
-      <button tabIndex={tab} className={`msg__nick ${cosmetics && author?.cosmetics?.nameAccent ? 'msg__nick--accent' : ''}`} onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'profile', userId: m.authorId }))}>
+      <button tabIndex={tab} className={`msg__nick ${cosmetics && author?.cosmetics?.nameAccent ? 'msg__nick--accent' : ''} ${cosmetics && author?.look?.tint ? 'has-tint' : ''}`} data-tint={author?.look?.tint} onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'profile', userId: m.authorId }))}>
         {nick}
       </button>
       {author?.teamBadge && <TeamBadge kind={author.teamBadge} />}
@@ -228,7 +228,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
       )}
       {density !== 'compact' && m.editedAt && !deleted && <span className="msg__edited">bearbeitet</span>}
       {density !== 'compact' && own && <Delivery m={m} read={p.read} />}
-      {author?.title && cosmetics && density !== 'compact' && <TitleTag title={author.title} />}
+      {author && cosmetics && density !== 'compact' && <TitleTag of={author} />}
     </>
   );
 

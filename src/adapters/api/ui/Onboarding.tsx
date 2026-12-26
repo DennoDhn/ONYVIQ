@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Chats, PrivateChat, RoomsIcon, ShieldCheck } from '../../../design/icons';
+import { PrivateChat, RoomsIcon } from '../../../design/icons';
+import { Chats, ShieldCheck } from '../../../design/icons/more';
 import { INTERESTS } from '../../../domain/types';
 import { recommend } from '../../../domain/rooms';
 import { regionTopics, type UserRegion } from '../../../domain/regions';

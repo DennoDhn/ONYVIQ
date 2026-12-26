@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { ShareOut, ShieldCheck } from '../../../design/icons';
+import { ShareOut, ShieldCheck } from '../../../design/icons/more';
 import { GLOBAL_ROOM_ID, permit, roomById, toast, useApp } from '../../../state/core';
 import { canSomewhere, type Permission } from '../../../domain/permissions';
 import { Button, EmptyState } from '../../../design/components/primitives';

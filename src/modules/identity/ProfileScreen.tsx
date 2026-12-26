@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Bookmark, Check, Download, Pencil, Refresh, ShieldBan } from '../../design/icons';
+import { Check, Pencil, Refresh } from '../../design/icons';
+import { Bookmark, Download, ShieldBan } from '../../design/icons/more';
 import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceState, TitleId } from '../../domain/types';
 import { INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
@@ -70,7 +71,7 @@ export function ProfileScreen() {
               <div className="identity__badges">
                 {me.teamBadge && <TeamBadge kind={me.teamBadge} />}
                 {me.rank && <RankMark rank={me.rank} withLabel />}
-                {me.title && <TitleTag title={me.title} />}
+                <TitleTag of={me} />
               </div>
               <p className="identity__meta">
                 {roleLabel} <PersonNote profile={me} />

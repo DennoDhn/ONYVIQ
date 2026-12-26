@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Inbox, Lock, PenLine, Sliders } from '../../../design/icons';
+import { ChevronLeft } from '../../../design/icons';
+import { Inbox, Lock, PenLine, Sliders } from '../../../design/icons/more';
 import type { MailDraft, Mailbox, MailLogRow, MailOverview, MailThread } from '../../../domain/desk';
 import { toast } from '../../../state/core';
 import { ui } from '../../../state/ui';

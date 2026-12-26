@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 
-import { Archive, ArchiveOut, BellOff, EyeOff, Flag, GamesIcon, ImageOff, ImagePlus, Inbox, More, PrivateChat, ShieldBan, Star } from '../../design/icons';
+import { ImagePlus, More, PrivateChat } from '../../design/icons';
+import { Archive, ArchiveOut, BellOff, EyeOff, Flag, GamesIcon, ImageOff, Inbox, ShieldBan, Star } from '../../design/icons/more';
 import type { Conversation, Id } from '../../domain/types';
 import { dmChannel, useApp } from '../../state/store';
 import { askImageConsent, loadProfile, markConversationRead, requestContact, respondRequest, setConversationFlags, setImagesAllowed, toggleBlock } from '#adapter/later';

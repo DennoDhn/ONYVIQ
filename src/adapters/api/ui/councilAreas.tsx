@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Done, Pending } from '../../../design/icons';
+import { Done } from '../../../design/icons';
+import { Pending } from '../../../design/icons/more';
 import type { AreaAdmin, HelpOffer } from '../../../domain/areas';
 import type { Requirement } from '../../../domain/types';
 import { REQUIREMENT_LABEL } from '../../../domain/trust';

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, Download, Link, More, MoreVertical, ShareOut, SquarePlus } from '../design/icons';
+import { Check, More } from '../design/icons';
+import { Download, Link, MoreVertical, ShareOut, SquarePlus } from '../design/icons/more';
 import { Button } from '../design/components/primitives';
 import { deviceOf, type Way } from './installEnv';
 import { counted, useInstall } from './pwa';

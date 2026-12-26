@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Check, ChevronLeft, EyeOff, Info, Lock, LogOut, More, Sliders, Star, Users, X } from '../../design/icons';
+import { Check, ChevronLeft, Info, More, X } from '../../design/icons';
+import { EyeOff, Lock, LogOut, Sliders, Star, Users } from '../../design/icons/more';
 import type { Room, RoomNotify } from '../../domain/types';
 import { kindOf, ROOM_KIND, roomScope } from '../../domain/rooms';
 import { REQUIREMENT_LABEL } from '../../domain/trust';

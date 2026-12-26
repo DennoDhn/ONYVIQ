@@ -1,6 +1,9 @@
 import type { AuditEvent, Conversation, Id, Message, MessageImage, ModerationActionKind, ModerationCase, PublicProfile, ReportCategory, Requirement, RoomKind, UserPreferences } from '../../domain/types';
+import type { ModbotInfo, OwnReport } from '../../domain/modbot';
+import type { Quiet } from '../../domain/quiet';
 import { validateNick } from '../../domain/text';
 import { ACTION_LABEL, toast, upsertProfiles, useApp, type MePatch } from '../../state/core';
+import type { ReportTarget } from '../../state/ui';
 import { latest } from '../../state/latest';
 import { attempt, ok, people } from './actions';
 import { ApiError, api, messageOf } from './client';
@@ -94,9 +97,29 @@ export async function toggleBlock(userId: Id) {
   toast(on ? `${nick} ist blockiert. Ihr könnt euch nicht mehr schreiben.` : `${nick} ist nicht mehr blockiert`, on ? 'positive' : 'neutral');
 }
 
-export async function report(input: { category: ReportCategory; subjectId: Id; messageId?: Id; channelId?: Id; note?: string }): Promise<boolean> {
-  const r = await attempt(() => api<{ number: number }>('POST', '/reports', { category: input.category, subjectId: input.subjectId, messageId: input.messageId, note: input.note?.trim() || undefined }));
-  if (r) toast(`Danke. Deine Meldung ist beim Team eingegangen (Nr. ${r.number}).`, 'positive');
+/** Number of the case, or nothing when it did not arrive. */
+export async function report(input: ReportTarget & { category: ReportCategory; note?: string }): Promise<number | undefined> {
+  const { object: o } = input;
+  const body = { category: input.category, subjectId: input.subjectId, messageId: input.messageId, object: o && { type: o.type, id: o.id }, note: input.note?.trim() || undefined };
+  return (await attempt(() => api<{ number: number }>('POST', '/reports', body)))?.number;
+}
+
+/** Somebody whose name begins like this, for the choice of a person. */
+export async function searchPeople(q: string): Promise<PublicProfile[]> {
+  const list = await api<PublicProfile[]>('GET', `/people?q=${encodeURIComponent(q)}`).catch(() => []);
+  return list.filter((p) => p.id !== get().me?.id);
+}
+
+/* ------------------------------------------------------ ModBOT, quiet time */
+
+export const loadModbot = (): Promise<ModbotInfo | null> => api<ModbotInfo>('GET', '/modbot').catch(() => null);
+/** Sums only: a name from a fixed list, never what somebody typed. */
+export const countModbot = (kind: 'open' | 'command' | 'help' | 'missed' | 'left' | 'went' | 'quiet', key = '') => void api('POST', '/modbot/count', { kind, key }).catch(() => {});
+export const myReports = () => attempt(() => api<OwnReport[]>('GET', '/reports/mine'));
+
+export async function setQuiet(q: (Omit<Quiet, 'until'> & { hours: number }) | null): Promise<boolean> {
+  const r = await attempt(() => api<{ quiet: Quiet | null }>(q ? 'PUT' : 'DELETE', '/quiet', q ?? undefined));
+  if (r) set((s) => (s.me ? { me: { ...s.me, quiet: r.quiet } } : {}));
   return !!r;
 }
 

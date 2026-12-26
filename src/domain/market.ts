@@ -27,7 +27,7 @@ export const AD_CATEGORIES: Record<string, string> = {
 export type ListingStatus = 'review' | 'active' | 'paused' | 'ended' | 'rejected';
 export const LISTING_STATUS: Record<ListingStatus, string> = { review: 'In Prüfung', active: 'Veröffentlicht', paused: 'Pausiert', ended: 'Beendet', rejected: 'Abgelehnt' };
 export const LISTING_DAYS = [7, 14, 30, 60] as const;
-/** Longest gap without a report: enough for a household, too little for a shop. */
+/** Listings of one person at the same time: enough for a household, too little for a shop. */
 export const MAX_LISTINGS = 10;
 
 export interface Listing {

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react';
-import { CouncilIcon, GlobalChat, PrivateChat, ProfileIcon, RoomsIcon, SignalIcon } from '../design/icons';
+import { CouncilIcon, EventsIcon, GlobalChat, MarketIcon, MineIcon, ModBotIcon, PrivateChat, ProfileIcon, RoomsIcon, SignalIcon, TrafficIcon } from '../design/icons';
 import { entry as start, navigate, useRoute } from './router';
 import { useInstall } from './pwa';
 import { hasCouncil, useApp, useMe } from '../state/store';
@@ -23,13 +23,14 @@ const RoomsScreen = lazy(() => rooms().then((m) => ({ default: m.RoomsScreen }))
 const PrivateScreen = lazy(() => privat().then((m) => ({ default: m.PrivateScreen })));
 const ProfileScreen = lazy(() => profile().then((m) => ({ default: m.ProfileScreen })));
 const GlobalOverlays = lazy(() => import('../modules/identity/Overlays').then((m) => ({ default: m.GlobalOverlays })));
+const ModBot = lazy(() => import('../modules/modbot/ModBot').then((m) => ({ default: m.ModBot })));
 const InstallGuide = lazy(() => import('./InstallGuide').then((m) => ({ default: m.InstallGuide })));
 /** Only the team sees it, so nobody else loads it. */
 const CouncilScreen = lazy(() => import('../modules/council/CouncilScreen').then((m) => ({ default: m.CouncilScreen })));
 
 function usePreload() {
   useEffect(() => {
-    const t = setTimeout(() => void Promise.allSettled([rooms(), privat(), profile(), import('../modules/global/EmojiPanel')]), 1200);
+    const t = setTimeout(() => void Promise.allSettled([rooms(), privat(), profile(), import('../modules/global/EmojiPanel'), import('../modules/modbot/SlashMenu'), import('../modules/modbot/ModBot')]), 1200);
     return () => clearTimeout(t);
   }, []);
 }
@@ -77,21 +78,30 @@ function usePrivateBadge() {
   }, [conversations, meId, blocked]);
 }
 
-/** Main navigation: Global · Signal · Räume · Privat · Profil. Signal stays hidden until its flag is on. */
+/** Five places on a phone. The rail of a desktop has room for the screens behind "Mein" as well. */
 const NAV_ALL = [
   { id: 'global', label: 'Global', icon: GlobalChat, path: '/global' },
-  { id: 'signal', label: 'Signal', icon: SignalIcon, path: '/signal' },
   { id: 'rooms', label: 'Räume', icon: RoomsIcon, path: '/rooms' },
+  { id: 'mein', label: 'Mein', long: 'Mein ONYVIQ', icon: MineIcon, path: '/mein' },
   { id: 'private', label: 'Privat', icon: PrivateChat, path: '/private' },
   { id: 'profile', label: 'Profil', icon: ProfileIcon, path: '/profile' },
-] as const;
-const NAV_WITHOUT_SIGNAL = NAV_ALL.filter((n) => n.id !== 'signal');
+];
+const NAV = NAV_ALL.filter((n) => n.id !== 'mein' || SCREENS.mein);
+const RAIL_MORE = [
+  { id: 'termine', label: 'Termine', icon: EventsIcon, path: '/termine' },
+  { id: 'verkehr', label: 'Verkehr', icon: TrafficIcon, path: '/verkehr', feature: 'traffic' },
+  { id: 'markt', label: 'Markt', icon: MarketIcon, path: '/markt', feature: 'market' },
+  { id: 'signal', label: 'Signal', icon: SignalIcon, path: '/signal', feature: 'signal' },
+] as { id: string; label: string; long?: string; icon: typeof EventsIcon; path: string; feature?: 'traffic' | 'market' | 'signal' }[];
+/** Screens that belong to one of the five places. */
+const HOME_OF: Record<string, string> = { council: 'profile', support: 'profile', wishes: 'profile', newsletter: 'profile', 'safe-zone': 'rooms', fortschritt: 'mein', verkehr: 'mein', termine: 'mein', markt: 'mein', signal: 'mein' };
 
 export function App() {
   useApplyPreferences();
   useSignatureFx();
   const route = useRoute();
   const phase = useApp((s) => s.phase);
+  const startAtMine = useApp((s) => s.prefs.startAtMine);
   // Links from an e-mail work whether or not someone is signed in.
   const linked = ['verify', 'reset', 'email'].includes(route.parts[0] ?? '') || (route.parts[0] === 'newsletter' && !!route.parts[1]);
 
@@ -99,13 +109,13 @@ export function App() {
     if (linked) return;
     const entry = route.parts[0] === 'welcome' || route.parts[0] === 'join';
     if (phase === 'guest' && !entry) {
-      if (['rooms', 'support', 'wishes', 'newsletter', 'notices'].includes(route.parts[0] ?? '')) start.target = route.path;
+      if (['rooms', 'support', 'wishes', 'newsletter', 'notices', 'mein', 'termine', 'verkehr', 'markt', 'fortschritt'].includes(route.parts[0] ?? '')) start.target = route.path;
       navigate('/welcome');
     } else if (phase === 'in' && (route.parts.length === 0 || entry)) {
-      navigate(start.target);
+      navigate(start.target === '/global' && startAtMine && SCREENS.mein ? '/mein' : start.target);
       start.target = '/global';
     }
-  }, [phase, route.parts, route.path, linked]);
+  }, [phase, route.parts, route.path, linked, startAtMine]);
 
   if (phase === 'loading' && !linked) return <div className="welcome grain" aria-busy="true" />;
   if (phase !== 'in' || linked || route.parts[0] === 'welcome') {
@@ -133,11 +143,11 @@ function Shell() {
   const me = useMe();
   const label = useApp((s) => s.roleLabel);
   const features = useApp((s) => s.features);
-  const signal = features.signal;
-  const NAV = signal ? NAV_ALL : NAV_WITHOUT_SIGNAL;
+  const bot = useUi((s) => s.bot !== 'closed' || !!s.report);
+  const RAIL = [...NAV.slice(0, -1), ...RAIL_MORE.filter((n) => SCREENS[n.id] && (!n.feature || features[n.feature])), ...NAV.slice(-1)] as typeof RAIL_MORE;
 
   // Give unavailable routes an explicit way back.
-  const off = (section === 'signal' && !signal) || (section === 'safe-zone' && !features.safeZone) || (section === 'support' && !features.support) || (section === 'wishes' && !features.wishes) || (section === 'newsletter' && !features.newsletter);
+  const off = (section === 'signal' && !features.signal) || (section === 'verkehr' && !features.traffic) || (section === 'markt' && !features.market) || (section === 'safe-zone' && !features.safeZone) || (section === 'support' && !features.support) || (section === 'wishes' && !features.wishes) || (section === 'newsletter' && !features.newsletter);
   const Extra = off ? undefined : SCREENS[section];
   const Access = SCREENS.access;
 
@@ -165,10 +175,9 @@ function Shell() {
   }
   const nested = (section === 'rooms' || section === 'private') && !!detail;
   const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section) && !Extra;
-  const underProfile = ['council', 'support', 'wishes', 'newsletter'].includes(section);
   const navIndex = Math.max(
     0,
-    NAV.findIndex((n) => section === n.id || (n.id === 'profile' && underProfile) || (n.id === 'rooms' && section === 'safe-zone')),
+    NAV.findIndex((n) => (HOME_OF[section] ?? section) === n.id),
   );
 
   return (
@@ -180,20 +189,28 @@ function Shell() {
             <Brand size={30} />
           </button>
           <ul className="rail__nav">
-            {NAV.map((n) => {
+            {RAIL.map((n) => {
               const Icon = n.icon;
               const active = section === n.id || (n.id === 'global' && isGlobal) || (n.id === 'rooms' && section === 'safe-zone');
               return (
                 <li key={n.id}>
                   <button className={`rail__item ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(n.path)}>
                     <Icon size={19} aria-hidden="true" />
-                    <span>{n.label}</span>
+                    <span>{n.long ?? n.label}</span>
                     {n.id === 'private' && badge > 0 && <span className="rail__badge num">{badge > 99 ? '99+' : badge}</span>}
                   </button>
                 </li>
               );
             })}
             {NoticeBell && <NoticeBell rail active={section === 'notices'} />}
+            {features.modbot && (
+              <li>
+                <button className="rail__item" aria-haspopup="dialog" onClick={() => ui.askBot({ command: 'mod' })}>
+                  <ModBotIcon size={19} aria-hidden="true" />
+                  <span>ModBOT</span>
+                </button>
+              </li>
+            )}
             {councilAccess && (
               <li className="rail__sep">
                 <button className={`rail__item ${section === 'council' ? 'is-active' : ''}`} aria-current={section === 'council' ? 'page' : undefined} onClick={() => navigate('/council')}>
@@ -229,7 +246,7 @@ function Shell() {
         <span className="tabbar__glow" aria-hidden="true" />
         {NAV.map((n) => {
           const Icon = n.icon;
-          const active = section === n.id || (n.id === 'profile' && underProfile) || (n.id === 'global' && isGlobal) || (n.id === 'rooms' && section === 'safe-zone');
+          const active = (HOME_OF[section] ?? section) === n.id || (n.id === 'global' && isGlobal);
           return (
             <button key={n.id} className={`tabbar__item ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(n.path)}>
               <span className="tabbar__icon">
@@ -244,6 +261,11 @@ function Shell() {
       <Suspense fallback={null}>
         <GlobalOverlays />
       </Suspense>
+      {features.modbot && bot && (
+        <Suspense fallback={null}>
+          <ModBot />
+        </Suspense>
+      )}
       <Extras />
       <InstallHelp />
       <UpdatePrompt />

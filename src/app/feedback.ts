@@ -1,3 +1,4 @@
+import { quietNow } from '../domain/quiet';
 import { toast, useApp } from '../state/core';
 import { navigate } from './history';
 
@@ -36,8 +37,8 @@ const PATH = { mention: '/global', private: '/private', request: '/private' };
 
 let last = 0;
 export function feedback(kind: FeedbackKind, path = PATH[kind]) {
-  const { prefs } = useApp.getState();
-  if (!prefs[PREF[kind]] || (prefs.quietHours && isQuiet(new Date()))) return;
+  const { prefs, me } = useApp.getState();
+  if (!prefs[PREF[kind]] || quietNow(me?.quiet)?.pause || (prefs.quietHours && isQuiet(new Date()))) return;
   // A short note only where the person cannot see the message anyway.
   if (!document.hidden && !location.hash.startsWith(`#${path}`)) toast(NOTE[kind], 'neutral', { label: 'Ansehen', run: () => navigate(path) });
   if (Date.now() - last < 1500) return;

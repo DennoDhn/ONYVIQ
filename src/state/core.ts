@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type {
   AuditEvent,
@@ -23,6 +24,7 @@ import { DEFAULT_SEND_POLICY, checkSend } from '../domain/rateLimit';
 import { DEFAULT_PREFS } from '../domain/prefs';
 import { roomScope } from '../domain/rooms';
 import { uid } from '../domain/random';
+import { quietNow, type Quiet } from '../domain/quiet';
 
 /**
  * State shared by both builds. It knows neither the demo world nor the server: the adapter
@@ -58,6 +60,9 @@ export interface Toast {
 export interface MyProfile extends PublicProfile {
   /** Titles this person may show. */
   titles: TitleId[];
+  level?: number;
+  /** A quiet time that is running, only known to oneself. */
+  quiet?: Quiet | null;
 }
 
 export interface MePatch {
@@ -85,6 +90,12 @@ export interface Features {
   wishes?: boolean;
   newsletter?: boolean;
   statistics?: boolean;
+  modbot?: boolean;
+  /** Rooms without ModBOT. */
+  modbotOff?: Id[];
+  traffic?: boolean;
+  market?: boolean;
+  ads?: boolean;
   pushKey: string | null;
   imprint: string | null;
   privacy: string | null;
@@ -195,6 +206,19 @@ export function emptyChannel(): ChannelState {
 /* ---------------------------------------------------------------- selectors */
 
 export const useMe = () => useApp((s) => s.me);
+
+/** The quiet time that applies right now. Ends by itself, also on a device that is offline. */
+export function useQuiet(): Quiet | null {
+  const q = useApp((s) => s.me?.quiet);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const left = (q?.until ?? 0) - Date.now();
+    if (left <= 0) return;
+    const t = setTimeout(() => tick((n) => n + 1), Math.min(left + 50, 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [q?.until]);
+  return quietNow(q);
+}
 export const roomById = (id: Id, s: AppState = get()): Room | undefined => s.rooms.find((r) => r.id === id);
 export const useRoom = (id: Id) => useApp((s) => roomById(id, s));
 

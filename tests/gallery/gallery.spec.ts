@@ -9,6 +9,7 @@ import { liveEnv, team } from '../live/helpers';
  */
 const OUT = process.env.OUT ?? 'out/gallery';
 const ONLY = process.env.ONLY?.split(',');
+const later = process.env.LATER === 'yes';
 const PEOPLE = ['Mira', 'Jonas', 'Aylin', 'Tomke', 'Ruben', 'Elif', 'Kjell', 'Nadja'];
 const LINES: [number, string][] = [
   [0, 'Moin zusammen! Wer ist heute noch am Hafen unterwegs?'],
@@ -48,11 +49,30 @@ async function seed(ownerNick: string) {
   for (const [i, [kind, title]] of ([['feature', 'Räume nach Entfernung sortieren'], ['world', 'Themenwelt für Gartenfreunde'], ['improvement', 'Größere Schrift im Profil']] as const).entries())
     await db.query(`insert into wishes (user_id, kind, title, body, status) values ($1, $2, $3, 'Das würde mir im Alltag helfen.', $4)`, [ids[i], kind, title, i === 1 ? 'planned' : 'open']);
   await db.query(`insert into cases (category, priority, status, reporter_id, subject_id, channel_id, excerpt) values ('harassment', 'high', 'open', $1, $2, 'global', 'Synthetischer Beispieltext'), ('spam', 'normal', 'open', $2, $3, 'global', 'Noch ein Beispieltext')`, [ids[0], ids[6], ids[1]]);
+  if (later) {
+    const h = (n: number) => `now() + interval '${n} hours'`;
+    await db.query(`insert into community_events (title, description, host_id, starts_at, ends_at, status, created_by, decided_by, audience, category, region, place, provider) values
+      ('Spaziergang an der Förde', 'Eine gemütliche Runde von etwa sechs Kilometern. Wir machen Pausen und nehmen alle mit.', $1, ${h(50)}, ${h(53)}, 'approved', $1, $1, 'community', 'sport', 'DE-SH', 'Kiellinie, Kiel', ''),
+      ('Lesung im Hafenkino', 'Ein Abend mit kurzen Geschichten von der Küste.', $2, ${h(99)}, ${h(101)}, 'approved', $2, $1, 'commercial', 'kultur', 'DE-MV', 'Hafenkino, Rostock', 'Beispielkino, Rostock')`, [ids[0], ids[1]]);
+    await db.query(`insert into traffic_reports (kind, region, place, details, source, source_name, source_url, author_id, updated_at, expires_at) values
+      ('roadworks', 'DE-SH', 'B76, Kiel Richtung Eckernförde', 'Rechte Spur gesperrt, Umleitung ist ausgeschildert.', 'official', 'Beispielbehörde', 'https://example.org/baustelle', $1, now() - interval '3 hours', ${h(60)}),
+      ('jam', 'DE-SH', 'A7, Rendsburg Richtung Norden', 'Stockend vor der Hochbrücke.', 'member', '', '', $1, now() - interval '12 minutes', ${h(1)}),
+      ('transit', 'DE-SH', 'Fähre Laboe', 'Fällt wegen Wind aus.', 'member', '', '', $2, now() - interval '40 minutes', ${h(3)})`, [ids[1], ids[2]]);
+    await db.query(`insert into listings (kind, category, title, body, price, region, city, provider, author_id, decided_by, status, starts_at, expires_at) values
+      ('offer', 'fahrzeuge', 'Damenrad, 28 Zoll', 'Gut gepflegt, neue Reifen, Licht funktioniert. Abholung in der Innenstadt.', '80 €', 'DE-SH', 'Kiel', '', $1, $3, 'active', now() - interval '2 hours', ${h(500)}),
+      ('request', 'hilfe', 'Wer hilft beim Tragen eines Regals?', 'Samstagvormittag, dauert eine halbe Stunde. Kaffee gibt es auch.', '', 'DE-SH', 'Kiel', '', $2, $3, 'active', now() - interval '5 hours', ${h(500)}),
+      ('ad', 'gastronomie', 'Frühstück mit Blick aufs Wasser', 'Sonntags von 9 bis 13 Uhr. Eine erfundene Anzeige zur Ansicht.', '', 'DE-SH', 'Kiel', 'Beispielcafé, Kiel', $2, $3, 'active', now() - interval '1 hour', ${h(500)})`, [ids[0], ids[3], ids[4]]);
+    await db.query(`insert into user_regions (user_id, country, region) values ($1, 'DE', 'DE-SH')`, [me[0].user_id]);
+    await db.query(`insert into user_awards (user_id, award_id) values ($1, 'early-member'), ($1, 'nordlicht'), ($1, 'ideengeber'), ($1, 'danke') on conflict do nothing`, [me[0].user_id]);
+    await db.query(`update profiles set level = 9, rank = 'insider', look = '{"frame":"horizont","tint":"see","sheet":"hafen","title":"nordlicht","badges":["ideengeber","danke"],"showLevel":true}' where user_id = $1`, [me[0].user_id]);
+    await db.query(`update profiles set look = '{"frame":"gezeiten","tint":"moos","sheet":"polarlicht","badges":["danke"]}', level = 14 where user_id = $1`, [ids[0]]);
+    await db.query(`insert into user_awards (user_id, award_id) values ($1, 'danke') on conflict do nothing`, [ids[0]]);
+    await db.query(`insert into user_dashboards (user_id, layout) values ($1, '{"tiles":["global","progress","rooms","events","traffic","modbot","market","suggested"],"links":["/private","/termine","/verkehr","/rooms/r-stammtisch","/markt"]}')`, [me[0].user_id]);
+  }
   await db.end();
   return ids;
 }
 
-const later = process.env.LATER === 'yes';
 type View = [name: string, hash: string, act?: (p: Page) => Promise<unknown>];
 const VIEWS: View[] = [
   ['global', '/global'],
@@ -69,10 +89,22 @@ const VIEWS: View[] = [
   ['council-insights', '/council/insights'],
   ['council-ops', '/council/ops'],
 ];
+const openBot = (tab?: string) => async (p: Page) => {
+  await p.locator('.composer__bot').click();
+  await p.getByRole('dialog', { name: 'ModBOT' }).waitFor();
+  if (tab) await p.getByRole('tab', { name: tab }).click();
+};
 const LATER: View[] = [
-  ['modbot', '/global', async (p) => p.getByRole('button', { name: /^ModBOT/ }).first().click()],
+  ['modbot', '/global', openBot()],
+  ['modbot-schutz', '/global', openBot('Schutz')],
+  ['modbot-befehle', '/global', async (p) => p.locator('.composer__input').fill('/')],
+  ['modbot-melden', '/global', async (p) => (await p.locator('[data-id] [data-focus]').nth(2).press('Enter'), p.getByRole('button', { name: 'Melden' }).click())],
   ['mein', '/mein'],
+  ['mein-anpassen', '/mein', async (p) => p.getByRole('button', { name: 'Mein ONYVIQ anpassen' }).click()],
+  ['mein-unten', '/mein', async (p) => (await p.locator('.rubric').first().waitFor(), p.locator('.screen--page').evaluate((e) => e.scrollTo(0, 700)))],
   ['fortschritt', '/fortschritt'],
+  ['auszeichnungen', '/fortschritt/auszeichnungen'],
+  ['aussehen', '/fortschritt/aussehen', async (p) => p.locator('.swatch').first().waitFor()],
   ['verkehr', '/verkehr'],
   ['termine', '/termine'],
   ['markt', '/markt'],

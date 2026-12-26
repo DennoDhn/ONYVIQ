@@ -1,17 +1,20 @@
-import { useEffect, useState } from 'react';
-import { BellRing, EventsIcon, ExternalLink, Flag, PrivateChat, ShieldBan, VolumeX } from '../../design/icons';
-import type { ReportCategory } from '../../domain/types';
-import { REPORT_CATEGORIES } from '../../domain/types';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { AwardGlyph } from '../../design/icons/awards';
+import { EventsIcon, PrivateChat } from '../../design/icons';
+import { BellRing, ExternalLink, Flag, ShieldBan, VolumeX } from '../../design/icons/more';
 import { RANK_META } from '../../domain/reputation';
 import { roomById, toggleMute, useApp, useMe, GLOBAL_ROOM_ID } from '../../state/store';
-import { report, requestContact, toggleBlock, toggleReminder, loadProfile } from '#adapter/later';
+import { requestContact, toggleBlock, toggleReminder, loadProfile } from '#adapter/later';
 import { ui, useUi } from '../../state/ui';
 import { navigate } from '../../app/router';
 import { PersonNote, TEXT } from '#adapter/ui';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, PresenceLabel, RankMark, TeamBadge, TitleTag } from '../../design/components/primitives';
+import { CommunityRules } from './CommunityRules';
 import { INTEREST_LABEL } from './labels';
 import { RoomEmblem } from '../global/parts';
+
+const ReportFlow = lazy(() => import('../modbot/Report').then(async (m) => (await import('../modbot/modbot.css'), { default: m.ReportFlow })));
 
 export function GlobalOverlays() {
   return (
@@ -31,6 +34,7 @@ function ProfileSheet() {
   const id = useUi((s) => s.profileId);
   const profile = useApp((s) => (id ? s.profiles[id] : undefined));
   const me = useMe();
+  const plain = useApp((s) => s.prefs.reduceOthersCosmetics);
   const blocked = useApp((s) => (id ? s.blocked.includes(id) : false));
   const muted = useApp((s) => (id ? s.muted.includes(id) : false));
   const conv = useApp((s) => (id ? Object.values(s.conversations).find((c) => c.peerId === id) : undefined));
@@ -41,6 +45,7 @@ function ProfileSheet() {
     if (id && missing) void loadProfile(id);
   }, [id, missing]);
   if (!id) return null;
+  const self = id === me?.id;
   const close = () => {
     ui.closeProfile();
     setAsking(false);
@@ -63,18 +68,31 @@ function ProfileSheet() {
       </Sheet>
     );
   }
-  const self = profile.id === me.id;
   return (
     <Sheet open onClose={close} title={<span className="sr-only">Profil von {profile.nick}</span>} size="sm" className="profile-sheet">
       <div className="profile-card">
-        <div className="profile-card__halo" aria-hidden="true" style={{ ['--hue' as string]: profile.hue }} />
-        <Avatar profile={profile} size={88} presence={profile.presence} live />
-        <h2 className="profile-card__nick">{profile.nick}</h2>
+        {!plain && profile.look?.sheet ? <div className="sheet-look" data-sheet={profile.look.sheet} aria-hidden="true" /> : <div className="profile-card__halo" aria-hidden="true" style={{ ['--hue' as string]: profile.hue }} />}
+        <Avatar profile={profile} size={88} presence={profile.presence} plain={plain && !self} live />
+        <h2 className={`profile-card__nick ${plain ? '' : 'has-tint'}`} data-tint={profile.look?.tint}>{profile.nick}</h2>
         <div className="profile-card__badges">
           {profile.teamBadge && <TeamBadge kind={profile.teamBadge} />}
           {profile.rank && <RankMark rank={profile.rank} withLabel />}
-          {profile.title && <TitleTag title={profile.title} />}
+          <TitleTag of={profile} />
         </div>
+        {profile.level && (
+          <span className="level-mark num">
+            Level <b>{profile.level}</b>
+          </span>
+        )}
+        {profile.badges && profile.badges.length > 0 && (
+          <ul className="badges" aria-label="Abzeichen">
+            {profile.badges.map((b) => (
+              <li key={b.id}>
+                <AwardGlyph glyph={b.glyph} size={18} /> {b.name}
+              </li>
+            ))}
+          </ul>
+        )}
         <PresenceLabel state={profile.presence} />
         {profile.bio && <p className="profile-card__bio">{profile.bio}</p>}
         {profile.interestsVisible && profile.interests.length > 0 && (
@@ -164,72 +182,16 @@ function ProfileSheet() {
 
 /* ------------------------------------------------------------------ report */
 
+/** ModBOT takes over when it is there. Reporting never depends on it. */
 function ReportDialog() {
   const target = useUi((s) => s.report);
-  const subject = useApp((s) => (target ? s.profiles[target.subjectId] : undefined));
-  const isBlocked = useApp((s) => (target ? s.blocked.includes(target.subjectId) : false));
-  const [category, setCategory] = useState<ReportCategory | null>(null);
-  const [note, setNote] = useState('');
-  const [alsoBlock, setAlsoBlock] = useState(true);
-  const [busy, setBusy] = useState(false);
-  if (!target) return null;
-  const close = () => {
-    ui.closeReport();
-    setCategory(null);
-    setNote('');
-    setAlsoBlock(true);
-  };
+  const modbot = useApp((s) => s.features.modbot);
+  if (!target || modbot) return null;
   return (
-    <Sheet
-      open
-      onClose={close}
-      kind="dialog"
-      size="sm"
-      title={`${subject?.nick ?? 'Person'} melden`}
-      subtitle={target.messageId ? 'Die gemeldete Nachricht wird dem Team als Kontext übermittelt – nicht dein ganzer Verlauf.' : 'Das Team sieht nur den notwendigen Kontext.'}
-      footer={
-        <>
-          <Button variant="ghost" onClick={close}>
-            Abbrechen
-          </Button>
-          <Button
-            variant="danger"
-            disabled={!category || busy}
-            onClick={async () => {
-              if (!category) return;
-              setBusy(true);
-              const sent = await report({ category, subjectId: target.subjectId, messageId: target.messageId, channelId: target.channelId, note });
-              if (alsoBlock && !isBlocked && !subject?.alias) await toggleBlock(target.subjectId);
-              setBusy(false);
-              // Kept open when it did not arrive, so nothing typed is lost.
-              if (sent) close();
-            }}
-          >
-            Meldung senden
-          </Button>
-        </>
-      }
-    >
-      <fieldset className="radio-list">
-        <legend className="field-label">Was ist passiert?</legend>
-        {REPORT_CATEGORIES.map((c) => (
-          <label key={c.id} className={`radio ${category === c.id ? 'is-on' : ''}`}>
-            <input type="radio" name="report-cat" value={c.id} checked={category === c.id} onChange={() => setCategory(c.id)} />
-            <span>{c.label}</span>
-          </label>
-        ))}
-      </fieldset>
-      <label className="field">
-        <span className="field-label">Ergänzung (optional)</span>
-        <textarea className="input input--area" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={TEXT.reportPlaceholder} />
-      </label>
-      {!isBlocked && !subject?.alias && (
-        <label className="check">
-          <input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} />
-          <span>Diese Person zusätzlich blockieren</span>
-        </label>
-      )}
-      <p className="hint">Bei akuter Gefahr wende dich bitte sofort an den Notruf 110 oder 112. {TEXT.reportNote}</p>
+    <Sheet open onClose={ui.closeReport} size="sm" title="Melden" subtitle="Vertraulich. Ein Mensch aus dem Team prüft es.">
+      <Suspense fallback={null}>
+        <ReportFlow target={target} onClose={ui.closeReport} />
+      </Suspense>
     </Sheet>
   );
 }
@@ -285,32 +247,7 @@ function RulesSheet() {
   const open = useUi((s) => s.rules);
   return (
     <Sheet open={open} onClose={() => ui.setRules(false)} title="Community-Regeln" subtitle="Kurz, klar und für alle gleich.">
-      <ol className="rules">
-        <li>
-          <strong>Respekt zuerst.</strong> Keine Beleidigungen, keine Belästigung, keine Hetze.
-        </li>
-        <li>
-          <strong>Privates bleibt privat.</strong> Keine Telefonnummern, Adressen oder Daten anderer öffentlich teilen.
-        </li>
-        <li>
-          <strong>Ein Nein ist ein Nein.</strong> Interessen oder Status sind keine Einladung. Abgelehnte Anfragen nicht wiederholen.
-        </li>
-        <li>
-          <strong>Nur Text im Global Chat.</strong> Keine Bilder, Dateien, Sprach- oder Videonachrichten in öffentlichen Räumen.
-        </li>
-        <li>
-          <strong>Kein Spam.</strong> Keine Werbung, Kettenbriefe, Spendenaufrufe oder Massen-Erwähnungen.
-        </li>
-        <li>
-          <strong>Melden hilft.</strong> Melden und Blockieren gehen immer – auch gleichzeitig.
-        </li>
-        <li>
-          <strong>Nur für Erwachsene.</strong> ONYVIQ ist ausschließlich ab 18 Jahren. Wenn du vermutest, dass jemand minderjährig ist, melde es. Das Team prüft den Hinweis.
-        </li>
-        <li>
-          <strong>Bilder nur mit Zustimmung.</strong> Privat kann ein Bild erst gesendet werden, wenn die andere Person zugestimmt hat. Es wird zuerst verdeckt angezeigt.
-        </li>
-      </ol>
+      <CommunityRules />
       <p className="hint">{TEXT.rulesNote}</p>
     </Sheet>
   );

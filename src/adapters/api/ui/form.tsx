@@ -1,5 +1,6 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Eye, EyeOff } from '../../../design/icons';
+import { Eye } from '../../../design/icons';
+import { EyeOff } from '../../../design/icons/more';
 import { ApiError, messageOf } from '../client';
 
 /** Small form pieces shared by the account screens. */

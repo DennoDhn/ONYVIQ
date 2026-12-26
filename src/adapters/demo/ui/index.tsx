@@ -1,5 +1,6 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { Flask, LogOut, Refresh, Trash } from '../../../design/icons';
+import { Refresh } from '../../../design/icons';
+import { Flask, LogOut, Trash } from '../../../design/icons/more';
 import type { Id, MessageImage, PublicProfile, Room } from '../../../domain/types';
 import { hasCouncil, toast, useApp } from '../../../state/core';
 import { navigate } from '../../../app/router';
@@ -99,6 +100,8 @@ export const AreaEntry = null as null | (() => ReactNode);
 export const MoreSection = null as null | (() => ReactNode);
 export const RankBasis = null as null | (() => ReactNode);
 export const Games = null as null | ((p: { conversationId: Id; open: boolean; onOpen: () => void; onClose: () => void }) => ReactNode);
+
+export const BotFeedback = null as null | ((p: { what: 'ticket' | 'moderation' | 'idea' | 'bug' | 'mine'; onDone: () => void; onLeave: (path: string) => void }) => ReactNode);
 
 export const NotifyExtra = () => <p className="hint">In der Demo gibt es keine echten Push-Nachrichten. Die Schalter wirken auf Ton, Vibration und kurze Hinweise in der App.</p>;
 

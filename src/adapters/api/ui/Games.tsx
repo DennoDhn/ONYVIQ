@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GamesIcon } from '../../../design/icons';
+import { GamesIcon } from '../../../design/icons/more';
 import { GAMES, GAME_IDS, replay, target, type GameId } from '../../../domain/games';
 import type { GameMatch, Id } from '../../../domain/types';
 import { useApp } from '../../../state/core';

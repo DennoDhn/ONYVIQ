@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellPlus, ChevronRight, IdeaIcon, Lock, Search, Star, X } from '../../design/icons';
+import { ChevronRight, Search, X } from '../../design/icons';
+import { BellPlus, IdeaIcon, Lock, Star } from '../../design/icons/more';
 import type { Room, Topic } from '../../domain/types';
 import { kindOf, matches, recommend, relevance, ROOM_KIND } from '../../domain/rooms';
 import { useApp, useRoom } from '../../state/store';
@@ -11,6 +12,7 @@ import { AreaEntry, NoticeBell } from '#adapter/ui';
 import { Button, EmptyState, IconButton } from '../../design/components/primitives';
 import { EclipseHeader, EclipseSegmented } from '../../design/eclipse/Eclipse';
 import { RoomEmblem } from '../global/parts';
+import { ui, useUi } from '../../state/ui';
 import { ApplySheet } from './ApplySheet';
 import { RoomItem } from './RoomItem';
 import { RoomView } from './RoomView';
@@ -67,7 +69,8 @@ function RoomList({ activeId }: { activeId?: string }) {
   const [shown, setShown] = useState(STEP);
   const [tab, setTab] = useState<Tab>('discover');
   const [query, setQuery] = useState('');
-  const [applying, setApplying] = useState(false);
+  const applying = useUi((s) => s.applying);
+  const { setApplying } = ui;
   // Rooms of a protected area are listed only inside of it.
   const rooms = useMemo(() => all.filter((r) => r.category !== 'global' && !r.areaId), [all]);
   const byTopic = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics]);

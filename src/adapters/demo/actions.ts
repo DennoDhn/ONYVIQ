@@ -1,4 +1,7 @@
-import type { AuditEvent, CaseStatus, Conversation, Id, Interest, Message, ModerationActionKind, ModerationCase, ReactionKind, ReportCategory, UserPreferences } from '../../domain/types';
+import type { ModbotInfo, OwnReport } from '../../domain/modbot';
+import type { Quiet } from '../../domain/quiet';
+import type { ReportTarget } from '../../state/ui';
+import type { AuditEvent, CaseStatus, Conversation, Id, Interest, Message, ModerationActionKind, ModerationCase, PublicProfile, ReactionKind, ReportCategory, UserPreferences } from '../../domain/types';
 import { mayDecideCase, rolesOf, type Permission } from '../../domain/permissions';
 import { excerpt, nickKey, normalizeInput, validateNick } from '../../domain/text';
 import { nextCase, nextRequest } from '../../domain/stateMachines';
@@ -48,7 +51,7 @@ export function syncMe() {
   const p = currentPersona();
   const profile = meProfile();
   // What the demo can show is known before a persona is chosen: the first page names it.
-  const features = { ...get().features, privateImages: true, communities: true };
+  const features = { ...get().features, privateImages: true, communities: true, modbot: true };
   if (!p || !profile) return set({ features, phase: 'guest', me: null, actor: null, roleLabel: '' });
   const { own } = useDemo.getState();
   const fresh = get().phase !== 'in';
@@ -340,9 +343,26 @@ export async function toggleMute(userId: Id) {
   toast(on ? `${nick} ist wieder sichtbar` : `${nick} ist für dich stummgeschaltet`);
 }
 
-export async function report(input: { category: ReportCategory; subjectId: Id; messageId?: Id; channelId?: Id; note?: string }): Promise<boolean> {
+export async function searchPeople(q: string): Promise<PublicProfile[]> {
+  const w = q.toLowerCase();
+  return Object.values(get().profiles).filter((p) => p.id !== get().me?.id && p.id !== 'system' && p.nick.toLowerCase().startsWith(w)).slice(0, 8);
+}
+
+/* The demo has the built-in help and protection. Nothing is counted. */
+export const loadModbot = async (): Promise<ModbotInfo | null> => ({ active: true, off: [], rooms: {}, articles: [] });
+export const countModbot = (_kind: string, _key = '') => {};
+export async function myReports(): Promise<OwnReport[]> {
+  const { cases, actor } = get();
+  return cases.filter((c) => c.reporterId === actor?.id).map((c, i, all) => ({ number: all.length - i, category: c.category, what: c.messageId ? 'message' : 'person', state: c.status === 'resolved' ? 'done' : c.status === 'open' ? 'received' : 'review', at: c.createdAt }));
+}
+export async function setQuiet(q: (Omit<Quiet, 'until'> & { hours: number }) | null): Promise<boolean> {
+  set((s) => (s.me ? { me: { ...s.me, quiet: q && { until: Date.now() + q.hours * 3_600_000, pause: q.pause, noReactions: q.noReactions, noSystem: q.noSystem, people: q.people } } } : {}));
+  return true;
+}
+
+export async function report(input: ReportTarget & { category: ReportCategory; note?: string }): Promise<number | undefined> {
   const s = get();
-  if (!s.actor) return false;
+  if (!s.actor || !input.subjectId) return undefined;
   const m = input.channelId && input.messageId ? s.channels[input.channelId]?.byId[input.messageId] : undefined;
   const priority = ['sexual', 'minor'].includes(input.category) ? 'critical' : ['harassment', 'fraud', 'unwanted-images', 'privacy'].includes(input.category) ? 'high' : 'normal';
   const c: ModerationCase = {
@@ -361,8 +381,7 @@ export async function report(input: { category: ReportCategory; subjectId: Id; m
     timeline: [{ at: Date.now(), actorId: s.actor.id, text: 'Meldung eingegangen' }],
   };
   set((st) => ({ cases: [c, ...st.cases] }));
-  toast('Danke. Deine Meldung ist eingegangen (Demo).', 'positive');
-  return true;
+  return get().cases.filter((x) => x.reporterId === c.reporterId).length;
 }
 
 /* ------------------------------------------------------------- moderation */

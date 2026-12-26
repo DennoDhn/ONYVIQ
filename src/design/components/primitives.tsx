@@ -65,7 +65,7 @@ export function initials(nick: string): string {
   return [...clean].slice(0, 2).join('').toUpperCase() || '·';
 }
 
-type AvatarProfile = Pick<PublicProfile, 'nick' | 'hue'> & Partial<Pick<PublicProfile, 'cosmetics' | 'rank' | 'portrait'>>;
+type AvatarProfile = Pick<PublicProfile, 'nick' | 'hue'> & Partial<Pick<PublicProfile, 'cosmetics' | 'rank' | 'portrait' | 'look'>>;
 
 /**
  * Facet avatar: an octagonal cut stone. The frame is the rank's material (cosmetic only);
@@ -89,6 +89,7 @@ export const Avatar = memo(function Avatar({
   const hue = profile?.hue ?? 40;
   const rank = plain ? undefined : profile?.rank;
   const frame = plain ? 'none' : rank ? `rank-${rank}` : (profile?.cosmetics?.frame ?? 'none');
+  const own = plain ? undefined : profile?.look?.frame;
   const ring = size >= 56 ? 3 : size >= 36 ? 2 : 1.5;
   // Portrait (fictional demo persona only): replaces the inner face, never the ring or dot.
   // A failed file falls back to the monogram; the failure is remembered per portrait id.
@@ -98,7 +99,7 @@ export const Avatar = memo(function Avatar({
   const face = size - ring * 2;
   return (
     <span
-      className={`avatar avatar--${frame} ${live ? 'avatar--live' : ''} ${pic ? 'avatar--portrait' : ''}`}
+      className={`avatar avatar--${frame} ${own ? `avatar--look avatar--${own}` : ''} ${live ? 'avatar--live' : ''} ${pic ? 'avatar--portrait' : ''}`}
       data-tone={Math.floor(hue / 45) % 8}
       style={{ width: size, height: size, ['--hue' as string]: hue, ['--ring' as string]: `${ring}px`, fontSize: Math.round(size * 0.34) }}
       aria-hidden="true"
@@ -246,8 +247,9 @@ export function RankInsignia({ rank }: { rank: Rank }) {
 }
 
 /** Cosmetic title: set in italic serif – an inscription, never confused with an official role. */
-export function TitleTag({ title }: { title: TitleId }) {
-  return <span className="title-tag">{TITLE_META[title].label}</span>;
+export function TitleTag({ of }: { of: { title?: TitleId; line?: string } }) {
+  const text = of.line ?? (of.title && TITLE_META[of.title]?.label);
+  return text ? <span className="title-tag">{text}</span> : null;
 }
 
 export type TeamKind = NonNullable<PublicProfile['teamBadge']>;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, SupportIcon } from '../../../design/icons';
+import { ChevronLeft } from '../../../design/icons';
+import { SupportIcon } from '../../../design/icons/more';
 import type { DeskTicket } from '../../../domain/desk';
 import { SUPPORT_CATEGORIES, TICKET_PRIORITY, TICKET_STATUS, type SupportCategory } from '../../../domain/support';
 import { ui } from '../../../state/ui';

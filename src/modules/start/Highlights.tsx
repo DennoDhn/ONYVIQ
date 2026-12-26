@@ -1,4 +1,5 @@
-import { ArrowRight, GamesIcon, GlobalChat, PrivateChat, RoomsIcon, SafeZoneIcon, SignalIcon, type Icon } from '../../design/icons';
+import { GlobalChat, PrivateChat, RoomsIcon, SafeZoneIcon, SignalIcon, type Icon } from '../../design/icons';
+import { ArrowRight, GamesIcon } from '../../design/icons/more';
 import { useApp } from '../../state/core';
 import './start.css';
 

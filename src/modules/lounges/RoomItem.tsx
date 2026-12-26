@@ -1,4 +1,4 @@
-import { Lock, Star } from '../../design/icons';
+import { Lock, Star } from '../../design/icons/more';
 import type { Room } from '../../domain/types';
 import { kindOf, ROOM_KIND } from '../../domain/rooms';
 import { useApp } from '../../state/store';

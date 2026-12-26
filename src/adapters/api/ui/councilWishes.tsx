@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IdeaIcon } from '../../../design/icons';
+import { IdeaIcon } from '../../../design/icons/more';
 import type { DeskWish } from '../../../domain/desk';
 import { WISH_KIND, WISH_STATUS, type WishStatus } from '../../../domain/support';
 import { toast } from '../../../state/core';

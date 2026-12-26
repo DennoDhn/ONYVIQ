@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AdsIcon, NewsIcon } from '../../../design/icons';
+import { AdsIcon, NewsIcon } from '../../../design/icons/more';
 import type { Letter, LetterRow } from '../../../domain/desk';
 import { NEWSLETTER_TOPICS, type NewsletterTopic } from '../../../domain/newsletter';
 import { toast, useApp } from '../../../state/core';

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Note, Verified } from '../../../design/icons';
+import { Note, Verified } from '../../../design/icons/more';
 import type { Id } from '../../../domain/types';
 import { useApp } from '../../../state/core';
 import { Button } from '../../../design/components/primitives';

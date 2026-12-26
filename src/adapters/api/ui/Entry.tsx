@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
-import { ChevronLeft, Fingerprint, LogIn, UserPlus, WifiOff } from '../../../design/icons';
+import { ChevronLeft, WifiOff } from '../../../design/icons';
+import { Fingerprint, LogIn, UserPlus } from '../../../design/icons/more';
 import { INTERESTS, type Interest } from '../../../domain/types';
 import { PASSWORD_MIN, UNDER_AGE_MESSAGE, isUnderAge, validateAccount, type AccountInput } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';

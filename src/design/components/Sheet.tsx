@@ -13,7 +13,7 @@ import { consumeIgnoredPop, programmaticBack } from '../../app/history';
 
 const stack: string[] = [];
 
-function useOverlayHistory(id: string, open: boolean, onClose: () => void) {
+export function useOverlayHistory(id: string, open: boolean, onClose: () => void) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {

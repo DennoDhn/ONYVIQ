@@ -1,4 +1,5 @@
-import { Eraser, Pause, Play, Refresh, Warning, Wifi, WifiOff, Zap } from '../../../design/icons';
+import { Pause, Play, Refresh, WifiOff } from '../../../design/icons';
+import { Eraser, Warning, Wifi, Zap } from '../../../design/icons/more';
 import { create } from 'zustand';
 import { toast } from '../../../state/core';
 import { resetDemo, startPersona } from '../actions';

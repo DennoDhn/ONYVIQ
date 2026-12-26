@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ImagePlus, Pencil, Reply, Smile, Timer, X } from '../../design/icons';
+import { Check, ImagePlus, ModBotIcon, Pencil, Reply, Smile, Timer, X } from '../../design/icons';
+import type { Command } from '../../domain/commands';
 import type { Id, Message, MessageImage, PublicProfile } from '../../domain/types';
 import { graphemeLength, validateMessage, validationMessage } from '../../domain/text';
 import { ImagePicker, TEXT } from '#adapter/ui';
@@ -7,7 +8,9 @@ import { checkOutgoing, sendTyping, useApp } from '../../state/store';
 import { ui } from '../../state/ui';
 import { Avatar } from '../../design/components/primitives';
 import { EclipseSendButton } from '../../design/eclipse/Eclipse';
+import type { SlashHandle } from '../modbot/SlashMenu';
 
+const SlashMenu = lazy(() => import('../modbot/SlashMenu').then((m) => ({ default: m.SlashMenu })));
 const EmojiPanel = lazy(() => import('./EmojiPanel').then((m) => ({ default: m.EmojiPanel })));
 
 const drafts = new Map<Id, string>();
@@ -137,6 +140,8 @@ export function Composer(p: Props) {
   const update = (v: string) => {
     setText(v);
     setError(null);
+    // A command concerns nobody else: no typing signal, and the draft from before stays.
+    if (modbot && !p.editing && v.startsWith('/')) return stopTyping();
     if (!p.editing) {
       if (!v) stopTyping();
       else if (Date.now() - typedAt.current > 3000) {
@@ -147,6 +152,34 @@ export function Composer(p: Props) {
       else drafts.delete(draftKey(p.channelId));
       saveDrafts();
     }
+  };
+
+  /* ------------------------------------------------- commands for ModBOT */
+
+  const modbot = useApp((s) => !!s.features.modbot && !s.features.modbotOff?.includes(p.channelId));
+  const slash = modbot && !p.editing && text.startsWith('/');
+  const menu = useRef<SlashHandle>(null);
+  const [slashOff, setSlashOff] = useState(false);
+  useEffect(() => {
+    if (!slash) setSlashOff(false);
+  }, [slash]);
+  /** The field goes back to the draft from before the slash. */
+  const endCommand = () => {
+    setText(drafts.get(draftKey(p.channelId)) ?? '');
+    setError(null);
+  };
+  const pickCommand = async (c: Command, complete: boolean) => {
+    const rest = text.trim().split(/\s+/).slice(1).join(' ');
+    if ((complete || c.arg === 'person') && !rest) {
+      const next = `/${c.name}${c.arg ? ' ' : ''}`;
+      if (next !== text) {
+        setText(next);
+        setError(null);
+        return requestAnimationFrame(() => (ref.current?.focus(), ref.current?.setSelectionRange(next.length, next.length), setCaret(next.length)));
+      }
+    }
+    endCommand();
+    await (await import('../modbot/run')).runCommand(c.id, rest, p.channelId);
   };
 
   /* ------------------------------------------------------------ mentions */
@@ -189,6 +222,12 @@ export function Composer(p: Props) {
       if (refused) setError(refused);
       return;
     }
+    if (slash) {
+      // Never sent, not even when this part of the app cannot be loaded right now.
+      const run = await import('../modbot/run').catch(() => null);
+      const issue = run ? run.submitCommand(text, p.channelId) : 'Befehle gehen gerade nicht. Der Text wurde nicht gesendet.';
+      return issue ? setError(issue) : endCommand();
+    }
     const refused = checkOutgoing(p.channelId, text, image ?? undefined);
     if (refused) {
       if (refused.waitMs) setBlockedUntil(Date.now() + refused.waitMs);
@@ -208,7 +247,8 @@ export function Composer(p: Props) {
     saveDrafts();
     setEmojiOpen(false);
     ref.current?.focus();
-  }, [p, text, image, stopTyping]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, text, image, stopTyping, slash]);
 
   const isTouch = typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches;
   const enterSends = enterPref === 'send' || (enterPref === 'auto' && !isTouch);
@@ -226,7 +266,9 @@ export function Composer(p: Props) {
         return;
       }
     }
+    if (slash && !slashOff && !e.nativeEvent.isComposing && menu.current?.key(e)) return e.preventDefault();
     if (e.key === 'Escape') {
+      if (slash && !slashOff) return setSlashOff(true);
       if (emojiOpen) return setEmojiOpen(false);
       if (p.editing || p.replyTo) {
         e.preventDefault();
@@ -269,6 +311,12 @@ export function Composer(p: Props) {
         </ul>
       )}
 
+      {slash && !slashOff && !mentionHits.length && (
+        <Suspense fallback={null}>
+          <SlashMenu ref={menu} text={text} channelId={p.channelId} onPick={(c, complete) => void pickCommand(c, complete)} />
+        </Suspense>
+      )}
+
       {emojiOpen && (
         <Suspense fallback={null}>
           <EmojiPanel onPick={addEmoji} onClose={() => setEmojiOpen(false)} />
@@ -299,6 +347,11 @@ export function Composer(p: Props) {
 
       <div className={`composer ${p.disabledReason ? 'is-disabled' : ''} ${error ? 'has-error' : ''} ${canSend ? 'is-ready' : ''} ${sending ? 'is-sending' : ''}`}>
         <span className="composer__pulse" aria-hidden="true" />
+        {modbot && (
+          <button className="composer__tool composer__bot" aria-label="ModBOT: Hilfe, Schutz, Feedback" aria-haspopup="dialog" onClick={() => ui.askBot({ command: 'mod', channelId: p.channelId })}>
+            <ModBotIcon size={23} aria-hidden="true" />
+          </button>
+        )}
         <button className={`composer__tool ${emojiOpen ? 'is-on' : ''}`} aria-label="Emoji einfügen" aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)} disabled={!!p.disabledReason}>
           <Smile size={23} strokeWidth={1.6} aria-hidden="true" />
         </button>

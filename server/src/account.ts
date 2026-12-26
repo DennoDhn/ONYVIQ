@@ -430,6 +430,7 @@ export const features = (c: Ctx) => ({
   signal: c.modules.on('signal'),
   games: c.modules.on('games'),
   modbot: c.modules.on('modbot') && c.modbot.settings.active,
+  modbotOff: [...c.modbot.rooms].filter(([, r]) => !r.active).map(([id]) => id),
   traffic: c.modules.on('traffic'),
   market: c.modules.on('market'),
   ads: c.modules.on('market') && c.modules.on('ads'),

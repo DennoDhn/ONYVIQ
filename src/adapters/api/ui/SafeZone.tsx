@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, EyeOff, SafeZoneIcon } from '../../../design/icons';
+import { ChevronLeft, SafeZoneIcon } from '../../../design/icons';
+import { EyeOff } from '../../../design/icons/more';
 import type { AreaView, HelpOffer } from '../../../domain/areas';
 import { REQUIREMENT_LABEL } from '../../../domain/trust';
 import { useApp } from '../../../state/core';

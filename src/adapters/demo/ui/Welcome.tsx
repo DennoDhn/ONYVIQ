@@ -1,5 +1,6 @@
 import { cloneElement, isValidElement, useLayoutEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
-import { ArrowRight, ChevronLeft, Lock, ShieldCheck, UserPlus } from '../../../design/icons';
+import { ChevronLeft } from '../../../design/icons';
+import { ArrowRight, Lock, ShieldCheck, UserPlus } from '../../../design/icons/more';
 import type { Interest } from '../../../domain/types';
 import { INTERESTS } from '../../../domain/types';
 import { UNDER_AGE_MESSAGE, isUnderAge, validateRegistration, type RegistrationInput } from '../../../domain/registration';

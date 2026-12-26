@@ -23,6 +23,7 @@ import {
   toggleSave,
   useApp,
   useMe,
+  useQuiet,
 } from '../../state/store';
 import { roomScope } from '../../domain/rooms';
 import { ui, useUi } from '../../state/ui';
@@ -37,6 +38,7 @@ import { EMPTY_FILTER, filterCount, type ChatFilter } from './filter';
 import { INTEREST_LABEL } from '../identity/labels';
 import { NoticeBell } from '#adapter/ui';
 import { NextEvent } from './parts';
+import { BotHint } from './BotHint';
 
 /** Not needed to show the chat, so they follow right after it. */
 const sheets = () => import('./sheets');
@@ -117,6 +119,9 @@ export function ChatView(p: Props) {
   const blocked = useMemo(() => new Set(blockedList), [blockedList]);
   const muted = useMemo(() => new Set(mutedList), [mutedList]);
   const meId = me?.id ?? '';
+  const quiet = useQuiet();
+  const modbot = useApp((s) => !!s.features.modbot);
+  const rest = useUi((s) => s.restUntil);
 
   const all = useMemo(() => (channel ? channel.ids.map((id) => channel.byId[id]!).filter(Boolean) : []), [channel]);
 
@@ -125,9 +130,9 @@ export function ChatView(p: Props) {
     const hidden = new Set<Id>();
     const active = filterCount(filter) > 0;
     for (const m of all) {
-      let ok = true;
+      let ok = !(quiet?.noSystem && m.kind === 'system');
       if (m.kind === 'user' && m.authorId !== meId) {
-        if (blocked.has(m.authorId) || muted.has(m.authorId)) ok = false;
+        if (blocked.has(m.authorId) || muted.has(m.authorId) || quiet?.people.includes(m.authorId)) ok = false;
         else if (active) {
           const a = profiles[m.authorId];
           if (filter.interests.length && !(a?.interestsVisible && a.interests.some((i) => filter.interests.includes(i)))) ok = false;
@@ -139,7 +144,7 @@ export function ChatView(p: Props) {
       else hidden.add(m.id);
     }
     return { visible: vis, hiddenIds: hidden };
-  }, [all, filter, blocked, muted, profiles, meId]);
+  }, [all, filter, blocked, muted, profiles, meId, quiet]);
 
   const recentAuthors = useMemo(() => {
     const seen = new Set<Id>();
@@ -239,7 +244,7 @@ export function ChatView(p: Props) {
   const mayRemove = !!room && permit('message.remove', { scope: roomScope(room) }).allowed;
 
   return (
-    <div className={`chat chat--${p.kind}`}>
+    <div className={`chat chat--${p.kind} ${quiet?.noReactions ? 'is-calm' : ''}`}>
       {p.hero ? (
         <EclipseHeader
           className="chat-head"
@@ -349,6 +354,7 @@ export function ChatView(p: Props) {
         readingControl={p.kind === 'room' && fast}
       />
 
+      <BotHint channelId={p.channelId} onShow={(id) => void goTo(id)} />
       {p.footer ?? (
         <Composer
           channelId={p.channelId}
@@ -369,7 +375,7 @@ export function ChatView(p: Props) {
             if (!refused) setEditing(null);
             return refused;
           }}
-          disabledReason={p.composerDisabled}
+          disabledReason={p.composerDisabled ?? (rest > Date.now() ? 'Du machst gerade eine Pause.' : undefined)}
           allowImages={!!p.allowImages}
           mentionPool={mentionPool}
         />
@@ -406,6 +412,7 @@ export function ChatView(p: Props) {
           onRemove={mayRemove ? (reason) => actionsFor && void removeByTeam(p.channelId, actionsFor.id, reason) : undefined}
           onProfile={() => actionsFor && ui.openProfile(actionsFor.authorId)}
           onMute={() => actionsFor && toggleMute(actionsFor.authorId)}
+          onBlock={!modbot ? undefined : () => actionsFor && ui.askBot({ command: 'blockieren', personId: actionsFor.authorId, channelId: p.channelId })}
           onReport={() => actionsFor && ui.openReport({ subjectId: actionsFor.authorId, messageId: actionsFor.id, channelId: p.channelId })}
         />
         <SearchSheet
