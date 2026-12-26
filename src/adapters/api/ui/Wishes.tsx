@@ -24,7 +24,7 @@ export function WishesScreen() {
           <h1 className="page-head__title display">Wünsche und Ideen</h1>
         </header>
         <p className="hint">Schlag Themenwelten, Funktionen und Verbesserungen vor oder nenne einen Fehler. Das Team prüft neue Vorschläge, bevor sie hier erscheinen. Viele Stimmen helfen beim Einordnen, sie entscheiden nicht allein.</p>
-        <Button variant="primary" icon={<Lightbulb size={16} />} onClick={() => setWriting(true)}>
+        <Button variant="primary" className="wish__new" icon={<Lightbulb size={16} />} onClick={() => setWriting(true)}>
           Vorschlag machen
         </Button>
         <div className="toolbar">

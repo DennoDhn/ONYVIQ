@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
-import { PASSWORD, addPasskey, liveEnv, newPerson, person, register, row, send, team, uniqueNick, virtualDevice } from './helpers';
+import { PASSWORD, addPasskey, liveEnv, mailTo, newPerson, person, register, row, send, team, uniqueNick, virtualDevice } from './helpers';
 
 const clean = async (page: Page, where: string) => {
   await page.waitForTimeout(350);
@@ -21,6 +21,11 @@ test('invitation link, first steps once, and a bad link says so at once', async 
   await clean(page, 'welcome');
   await page.getByRole('radio', { name: 'SAPHIR' }).or(page.getByRole('button', { name: 'SAPHIR' })).first().click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'saphir');
+  for (const step of ['Interessen', 'Passende Räume', 'Privatsphäre', 'Als App']) {
+    await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: step })).toBeVisible();
+    await clean(page, step);
+  }
   await page.getByRole('button', { name: 'Zum Chat' }).click();
   await page.reload();
   await expect(page.locator('.composer__input').first()).toBeVisible();
@@ -80,19 +85,21 @@ test('a mention waits in the notices and leads to the message', async ({ browser
 
 test('the administration does the daily work without a console', async ({ browser }) => {
   test.setTimeout(120_000);
-  const { page: o } = await team(browser, uniqueNick('Kapitaen'), 'administrator');
+  const boss = uniqueNick('Kapitaen');
+  const { page: o } = await team(browser, boss, 'administrator');
   const nick = uniqueNick('Otter');
   const m = await person(browser, nick);
+  const [game, evening] = [uniqueNick('Brettspiele '), uniqueNick('Würfelabend ')];
 
   // Room: create, change, announce an event in it.
   await o.goto('./#/council/rooms');
   await o.getByRole('button', { name: 'Raum anlegen' }).click();
-  await o.getByLabel('Name').fill('Brettspiele');
+  await o.getByLabel('Name').fill(game);
   await o.getByLabel('Beschreibung').fill('Für alle, die gern würfeln.');
   await o.getByRole('dialog').getByRole('combobox', { name: /^Thema/ }).selectOption({ index: 1 });
   await o.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
   await expect(o.getByText('Raum angelegt')).toBeVisible();
-  const line = o.locator('.blocklist li').filter({ hasText: 'Brettspiele' });
+  const line = o.locator('.blocklist li').filter({ hasText: game });
   await line.getByRole('button', { name: 'Verwalten' }).click();
   await o.getByLabel('Höchstlänge einer Nachricht').selectOption('1500');
   await o.getByLabel('Position in der Liste').fill('3');
@@ -102,21 +109,21 @@ test('the administration does the daily work without a console', async ({ browse
   await expect(o.getByRole('dialog')).toHaveCount(0);
 
   await o.goto('./#/council/events');
-  await o.getByLabel('Titel').fill('Würfelabend');
-  await o.getByRole('combobox', { name: 'Raum' }).selectOption({ label: 'Brettspiele' });
+  await o.getByLabel('Titel').fill(evening);
+  await o.getByRole('combobox', { name: 'Raum' }).selectOption({ label: game });
   const start = new Date(Date.now() + 30 * 60_000);
   await o.getByLabel('Beginn').fill(new Date(start.getTime() - start.getTimezoneOffset() * 60_000).toISOString().slice(0, 16));
   await o.getByRole('button', { name: 'Veröffentlichen' }).click();
-  await expect(o.locator('.cards')).toContainText('Würfelabend');
+  await expect(o.locator('.cards')).toContainText(evening);
 
   // The member sees it without reloading, opens the room and sets a reminder.
   await m.goto('./#/rooms');
-  await expect(m.locator('.room-item').filter({ hasText: 'Brettspiele' })).toContainText('Würfelabend', { timeout: 15_000 });
+  await expect(m.locator('.room-item').filter({ hasText: game })).toContainText(evening, { timeout: 15_000 });
   await m.goto('./#/global');
   await m.getByRole('button', { name: 'Mehr' }).click();
   await m.getByRole('button', { name: /Pulse/ }).click();
-  await m.getByRole('button', { name: 'Erinnern' }).click();
-  await expect(m.getByRole('button', { name: 'Erinnerung aktiv' })).toBeVisible();
+  await m.getByRole('button', { name: 'Erinnern' }).first().click();
+  await expect(m.getByRole('button', { name: 'Erinnerung aktiv' }).first()).toBeVisible();
   await m.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
   await m.locator('.room-item, body').first().waitFor();
 
@@ -156,7 +163,9 @@ test('the administration does the daily work without a console', async ({ browse
   await o.getByRole('button', { name: 'Neues Passwort' }).click();
   await o.getByLabel(/Begründung/).fill('Am Telefon geprüft');
   await o.getByRole('button', { name: 'Link erstellen' }).click();
-  await expect(o.getByText(/Link erstellt/)).toBeVisible();
+  // With mail the link goes to the person alone, the team never sees it.
+  await expect(o.getByText(/per E-Mail/).first()).toBeVisible();
+  expect((await mailTo(`${nick}@example.org`, /Neues Passwort/)).text).toContain('/#/reset/');
   await m.goto('./#/notices');
   await expect(m.locator('.notice').filter({ hasText: 'Hat drei Neuen geholfen' })).toBeVisible();
   await expect(m.locator('.notice').filter({ hasText: 'neues Passwort' })).toBeVisible();
@@ -165,11 +174,11 @@ test('the administration does the daily work without a console', async ({ browse
 
   // Invitations: with days and link; withdrawing asks first.
   await o.goto('./#/council/invites');
-  await o.getByLabel('Notiz zur Einladung').fill('Testrunde');
+  await o.getByLabel('Notiz zur Einladung').fill(`Runde ${nick}`);
   await o.getByLabel('Gültigkeit').selectOption('7');
   await o.getByRole('button', { name: 'Einladung erstellen' }).click();
   await expect(o.getByRole('button', { name: 'Link teilen' })).toBeVisible();
-  const invite = o.locator('.blocklist li').filter({ hasText: 'Testrunde' });
+  const invite = o.locator('.blocklist li').filter({ hasText: `Runde ${nick}` });
   await invite.getByRole('button', { name: 'Zurückziehen' }).click();
   await o.getByRole('dialog').getByRole('button', { name: 'Zurückziehen' }).click();
   await expect(invite).toContainText('zurückgezogen');
@@ -185,7 +194,7 @@ test('the administration does the daily work without a console', async ({ browse
   await clean(o, 'ops');
   await o.goto('./#/council/audit');
   await o.getByLabel('Audit durchsuchen').fill('password-link');
-  await expect(o.locator('tbody tr')).toHaveCount(1);
+  await expect(o.locator('tbody tr').filter({ hasText: boss })).toHaveCount(1);
 });
 
 test('games: two people play a short round', async ({ browser }) => {

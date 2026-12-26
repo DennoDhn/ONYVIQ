@@ -106,7 +106,7 @@ function Threads({ folder, box }: { folder: ThreadFilter['folder']; box?: string
       <div className="desk__filters">
         <Search label="Betreff, Absender oder Text" onSearch={(q) => setF({ ...f, q })} />
         <Pick label="Status" value={f.status} options={[['', 'Jeder Status'], ['open', 'Offen'], ['waiting', 'Beantwortet'], ['done', 'Erledigt']]} onChange={(status) => setF({ ...f, status })} />
-        <Pick label="Zuständig" value={f.assigned} options={[['', 'Alle'], ['me', 'Mir zugewiesen'], ['nobody', 'Nicht zugewiesen']]} onChange={(assigned) => setF({ ...f, assigned })} />
+        <Pick label="Zuständig" value={f.assigned} options={[['', 'Alle Zuständigen'], ['me', 'Mir zugewiesen'], ['nobody', 'Nicht zugewiesen']]} onChange={(assigned) => setF({ ...f, assigned })} />
       </div>
       {!items ? (
         <p className="hint" role="status">

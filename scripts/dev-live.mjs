@@ -6,6 +6,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
+import { SECRET, fakeResend } from './fake-resend.mjs';
 
 const e2e = process.argv.includes('--e2e');
 const admin = process.env.PG_ADMIN_URL ?? process.env.TEST_DATABASE_URL ?? 'postgres://onyviq_test:test@127.0.0.1:5432/postgres';
@@ -13,7 +14,7 @@ const name = e2e ? 'onyviq_e2e' : 'onyviq_dev';
 const role = 'onyviq_test_app';
 const port = e2e ? 4180 : 3000;
 const tmp = new URL(e2e ? '../node_modules/.tmp/e2e/' : '../node_modules/.tmp/dev/', import.meta.url).pathname;
-mkdirSync(`${tmp}media`, { recursive: true });
+for (const d of ['media', 'exports']) mkdirSync(`${tmp}${d}`, { recursive: true });
 
 const url = (user, password) => {
   const u = new URL(admin);
@@ -49,7 +50,12 @@ const env = {
   ERASURE_LOG: `${tmp}erasures.log`,
   WEB_ROOT: new URL('../dist-live', import.meta.url).pathname,
   LOG_LEVEL: 'warn',
+  EXPORT_DIR: `${tmp}exports`,
+  FEATURE_NEWSLETTER: 'true',
+  // Browser tests: mail goes to a stand-in on this machine, never to anybody.
+  ...(e2e ? { MAIL_FROM: 'ONYVIQ <noreply@example.org>', MAIL_DOMAIN: 'onyviq.de', RESEND_API_KEY: 're_synthetic_key_0001', RESEND_API_URL: 'http://127.0.0.1:4181', RESEND_WEBHOOK_SECRET: SECRET, MAIL_DAILY_LIMIT: '0', MAIL_PER_SECOND: '10' } : {}),
 };
+if (e2e) fakeResend(4181, `http://127.0.0.1:${port}`);
 execFileSync(process.execPath, ['dist-server/cli.mjs', 'migrate'], { env: { ...env, MIGRATE_DATABASE_URL: url(), APP_DB_ROLE: role }, stdio: ['ignore', 'inherit', 'inherit'] });
 // The browser tests use the command line tool with the same settings.
 writeFileSync(`${tmp}env.json`, JSON.stringify({ env, ownerUrl: url(), pid: process.pid }), { mode: 0o600 });

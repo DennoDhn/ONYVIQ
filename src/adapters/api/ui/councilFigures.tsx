@@ -19,7 +19,7 @@ const named = (l: Named[]) => l.map((x) => ({ ...x, name: NAME[x.name] ?? x.name
 const day = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.`;
 const Panel = ({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) => (
   <section>
-    <h3>{title}</h3>
+    <h2>{title}</h2>
     {children}
     {note && <p className="hint">{note}</p>}
   </section>
@@ -50,7 +50,7 @@ export function InsightsDesk() {
       <p className="hint">Nur Summen. Gruppen unter {data.minGroup} Personen zeigen keine Zahl. Gezählt wird ohne Cookies und ohne Wiedererkennung, deshalb sind Aufrufe von Gästen keine Personenzahl. Angemeldete Mitglieder werden je Tag genau gezählt.</p>
       <div className="ops-grid">
         <Card label="Aufrufe der App" value={num(v.visits)} note={`${num(v.members)} angemeldet, ${num(v.guests)} als Gast`} />
-        <Card label="Aktiv am Tag" value={few(v.day)} note="Mitglieder, letzter Tag" />
+        <Card label="Aktiv am Tag" value={few(v.day)} note="Mitglieder, letzter gezählter Tag" />
         <Card label="Aktiv in 7 Tagen" value={few(v.week)} />
         <Card label="Aktiv in 30 Tagen" value={few(v.month)} />
         <Card label="Neue Konten" value={num(r.done)} note={`${num(r.opened)} haben das Formular geöffnet, ${num(r.refused)} abgewiesen`} />

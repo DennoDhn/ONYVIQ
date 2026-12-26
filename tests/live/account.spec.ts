@@ -69,7 +69,7 @@ test('the owner sets up the second factor; a report leads to a suspension that r
   await owner.getByLabel('E-Mail-Adresse').fill('owner@example.org');
   await owner.getByLabel('Passwort').fill(PASSWORD);
   await owner.getByRole('button', { name: 'Anmelden' }).click();
-  await owner.getByRole('button', { name: 'Zum Chat' }).click();
+  await owner.getByRole('button', { name: 'Überspringen' }).click();
   await expect(owner.locator('.composer__input').first()).toBeVisible();
 
   // Without a second factor the role has no rights.

@@ -58,7 +58,7 @@ function Queue() {
         <Search label="Nummer oder Betreff" onSearch={(q) => setF({ ...f, q })} />
         <Pick label="Status" value={f.status} options={[['active', 'Alle laufenden'], ['open', 'Offen'], ['waiting', 'Beantwortet'], ['closed', 'Geschlossen']]} onChange={(status) => setF({ ...f, status })} />
         <Pick label="Kategorie" value={f.category} options={[['', 'Jede Kategorie'], ...cats.map((c): [SupportCategory, string] => [c, label(c)])]} onChange={(category) => setF({ ...f, category })} />
-        <Pick label="Zuständig" value={f.assigned} options={[['', 'Alle'], ['me', 'Mir zugewiesen'], ['nobody', 'Nicht zugewiesen']]} onChange={(assigned) => setF({ ...f, assigned })} />
+        <Pick label="Zuständig" value={f.assigned} options={[['', 'Alle Zuständigen'], ['me', 'Mir zugewiesen'], ['nobody', 'Nicht zugewiesen']]} onChange={(assigned) => setF({ ...f, assigned })} />
       </div>
       {!items ? (
         <p className="hint" role="status">

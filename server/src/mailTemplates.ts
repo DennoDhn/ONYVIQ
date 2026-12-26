@@ -159,7 +159,7 @@ export const templates = {
     subject: `Betriebswarnung: ${problems[0]!.slice(0, 60)}`,
     title: 'Betriebswarnung',
     text: [problems.join('\n'), 'Die Werte und ihr Verlauf stehen im Council unter Betrieb.'],
-    action: { label: 'Betrieb öffnen', url: `${origin}/#/council/ops` },
+    action: { label: 'Betrieb öffnen', url: `${origin}/#/council/server` },
     footer: 'Technische Warnung des Servers, höchstens alle sechs Stunden je Ursache.',
   }),
 };

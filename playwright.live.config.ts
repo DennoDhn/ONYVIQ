@@ -9,7 +9,7 @@ export default defineConfig({
   workers: 4,
   retries: 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: `http://localhost:${port}/`, actionTimeout: 10_000, trace: 'off', serviceWorkers: 'block' },
+  use: { baseURL: `http://localhost:${port}/`, actionTimeout: 10_000, trace: 'off', screenshot: process.env.SHOTS ? 'only-on-failure' : 'off', serviceWorkers: 'block' },
   // The restart hits everyone on the server, so it runs alone at the end.
   projects: [
     { name: 'live', testIgnore: /restart/, use: { ...devices['Pixel 7'] } },
@@ -19,10 +19,10 @@ export default defineConfig({
     // Its pictures are therefore no finer than needed; sizes and positions stay those of the phone.
     ...(process.env.ALL_ENGINES
       ? [
-          { name: 'webkit', testMatch: /talk|private|mobile|update/, timeout: 180_000, workers: 2, expect: { timeout: 15_000 }, dependencies: ['live'], use: { ...devices['iPhone 11'], deviceScaleFactor: 1, actionTimeout: 40_000 } },
-          { name: 'firefox', testMatch: /talk|private|mobile|update/, expect: { timeout: 10_000 }, dependencies: ['webkit'], use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', testMatch: /talk|private|mobile|update|member/, timeout: 180_000, workers: 2, expect: { timeout: 15_000 }, dependencies: ['live'], use: { ...devices['iPhone 11'], deviceScaleFactor: 1, actionTimeout: 40_000 } },
+          { name: 'firefox', testMatch: /talk|private|mobile|update|member/, expect: { timeout: 10_000 }, dependencies: ['webkit'], use: { ...devices['Desktop Firefox'] } },
         ]
       : []),
   ],
-  webServer: { command: 'node scripts/dev-live.mjs --e2e', url: `http://localhost:${port}/readyz`, reuseExistingServer: false, timeout: 60_000 },
+  webServer: { command: 'node scripts/dev-live.mjs --e2e', url: `http://localhost:${port}/readyz`, reuseExistingServer: false, timeout: 20_000 },
 });

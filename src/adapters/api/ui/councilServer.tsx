@@ -34,7 +34,7 @@ export function ServerDesk() {
           ))}
         </ul>
       ) : (
-        <p role="status">
+        <p className="desk__state" role="status">
           <CheckCircle2 size={16} aria-hidden="true" /> Alle Werte liegen innerhalb der Schwellen.
         </p>
       )}

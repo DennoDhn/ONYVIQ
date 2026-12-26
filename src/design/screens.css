@@ -1705,6 +1705,6 @@
   margin-bottom: var(--s-3);
 }
 
-/* Areas of the Council above their parts. On phones the list to choose from does both. */
+/* Areas of the Council above their parts. On phones the list to choose from names them. */
 .council-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-@media (max-width: 899px) { .council-tabs { display: none; } }
+@media (max-width: 899px) { .council-groups { display: none; } }
