@@ -95,3 +95,38 @@ test('far behind, the newest page does not hide what arrives while it is on its 
   await a.waitForTimeout(3000);
   await expect(row(a, `mittendrin ${bn}`)).toBeVisible();
 });
+
+test('the chat follows as long as nobody scrolls, whatever takes its room', async ({ browser }) => {
+  const [a, b] = await Promise.all([person(browser, uniqueNick('Birke')), person(browser, uniqueNick('Linde'))]);
+  const mark = uniqueNick('Folge');
+  // Few and long: more in a row would meet the limit against floods.
+  for (const n of ['eins', 'zwei']) await send(b, `${mark} ${n} ${'Wort '.repeat(80)}`);
+  await expect(row(a, `${mark} zwei`)).toBeInViewport();
+  const list = a.locator('.mlist__scroller').first();
+  const left = () => list.evaluate((e) => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight));
+  await expect.poll(left).toBeLessThan(32);
+  // The list gets lower in the very moment a message arrives, as with a keyboard.
+  await list.evaluate((e) => {
+    new MutationObserver((_, o) => {
+      o.disconnect();
+      e.style.flex = 'none';
+      e.style.height = '180px';
+    }).observe(e, { childList: true, subtree: true });
+  });
+  await send(b, `${mark} Auslöser`);
+  await expect(row(a, `${mark} Auslöser`)).toBeInViewport();
+  await send(b, `${mark} danach`);
+  await expect(row(a, `${mark} danach`)).toBeInViewport();
+  await expect.poll(left).toBeLessThan(32);
+
+  // Somebody who scrolls up stays there.
+  // A script gives no sign of a hand, so a message of another test in the same moment may win once.
+  await expect(async () => {
+    await list.evaluate((e) => e.scrollBy(0, -160));
+    await expect(a.getByRole('button', { name: /Zur neuesten Nachricht|neue/ }).first()).toBeVisible({ timeout: 1500 });
+  }).toPass();
+  const top = await list.evaluate((e) => e.scrollTop);
+  await send(b, `${mark} später`);
+  await expect(a.getByRole('button', { name: /neue/ }).first()).toBeVisible();
+  expect(await list.evaluate((e) => e.scrollTop)).toBe(top);
+});

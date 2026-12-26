@@ -8,7 +8,7 @@ Diese Liste ist die einzige laufend gepflegte. Sie ersetzt die Matrizen aus 0.8 
 | Offen | nicht begonnen | 0 |
 | In Bearbeitung | ein Teil ist fertig, der Rest benannt | 1 |
 | Implementiert | fertig, aber nicht vollständig nachweisbar geprüft | 4 |
-| Getestet | automatisierte Prüfung bestanden | 69 |
+| Getestet | automatisierte Prüfung bestanden | 70 |
 | Abgenommen | vom Betreiber auf dem echten Server oder Gerät bestätigt | 0 |
 | Extern blockiert | braucht Zugangsdaten, Server, Geräte, Personen oder Fachleute | 13 |
 | Zurückgestellt | bewusst nicht Teil dieser Version | 4 |
@@ -55,6 +55,7 @@ Priorität: 1 zuerst, 3 zuletzt.
 | D-01 | 1 | Bestandsaufnahme und Gestaltungskonzept | Getestet | DESIGN_0.10.0.md mit Vorher und Nachher |
 | D-02 | 1 | Eigenes Symbolsystem ohne fremde Sammlung | Getestet | Regeln prüft icons.test.ts |
 | D-03 | 1 | Ansichten beruhigt, Council gegliedert, drei Themes erhalten | Getestet | Bildvergleich, axe |
+| D-05 | 1 | Chat läuft mit, bis jemand selbst scrollt | Getestet | Fehler aus früheren Versionen, behoben, Test in drei Engines |
 | D-04 | 1 | Umschalter in der Raumliste fiel auf Handys zusammen | Getestet | Fehler aus früheren Versionen, behoben, mit Test |
 
 ## Grundlage

@@ -87,6 +87,8 @@ export function MessageList(p: Props) {
   const seen = useRef(new Set<Id>());
   const pendingCenter = useRef<Id | null>(null);
   const userUntil = useRef(0);
+  /** Where the list was last seen or put. */
+  const lastTop = useRef(0);
   const touchY = useRef<number | null>(null);
   const pressed = useRef<{ bar: boolean } | null>(null);
   const isTouch = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches, []);
@@ -166,12 +168,14 @@ export function MessageList(p: Props) {
     }
     if (follow && !pressed.current && performance.now() >= userUntil.current) {
       sc.scrollTop = sc.scrollHeight;
+      lastTop.current = sc.scrollTop;
       return;
     }
     const a = anchor.current;
     if (!a) return;
     const el = sc.querySelector<HTMLElement>(`[data-id="${CSS.escape(a.id)}"]`);
     if (el) sc.scrollTop = el.offsetTop - a.offset;
+    lastTop.current = sc.scrollTop;
   }, [follow, captureAnchor]);
 
   const latestRestore = useRef(restore);
@@ -224,8 +228,12 @@ export function MessageList(p: Props) {
     if (pressed.current && !pressed.current.bar) return;
     captureAnchor();
     const dist = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
+    const reader = sc.scrollTop < lastTop.current - 1 || !!pressed.current || performance.now() < userUntil.current;
+    lastTop.current = sc.scrollTop;
     if (follow && dist > LEAVE_EPS) {
-      freeze();
+      // Only a reader leaves the end. A row or a keyboard can take the room just as well.
+      if (reader) freeze();
+      else restore();
       return;
     }
     if (!follow && dist < FOLLOW_EPS) {
@@ -239,9 +247,6 @@ export function MessageList(p: Props) {
       if (nextEnd - startIdx > MAX_RENDER) setStartId(list[nextEnd - MAX_RENDER]!.id);
     }
     if (sc.scrollTop < 240) {
-      // A short conversation can be at its bottom and near its top at once: only a reader
-      // who actually left the bottom freezes the live window (else new arrivals vanish).
-      if (follow && dist > LEAVE_EPS) freeze();
       if (startIdx > 0) {
         const nextStart = Math.max(0, startIdx - STEP);
         setStartId(list[nextStart]!.id);

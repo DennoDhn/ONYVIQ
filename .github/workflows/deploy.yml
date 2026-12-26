@@ -82,6 +82,9 @@ jobs:
       # Browsers in use hold an earlier version: the update test starts from the real ones.
       - run: node scripts/old-web.mjs out/web 0.8.1=d6ee1e0 0.8.2=cfa1a6a 0.8.3=8d0810a 0.9.0=0bfc0ad
       - run: npm run e2e:live
+      - name: What the page showed (synthetic accounts)
+        if: failure()
+        run: find test-results -name error-context.md -exec cat {} +
         env:
           ALL_ENGINES: 'yes'
       # Built from scratch, as anyone else would.

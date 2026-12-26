@@ -46,6 +46,7 @@
     {"id": "D-01", "area": "look", "prio": 1, "title": "Bestandsaufnahme und Gestaltungskonzept", "status": "Getestet", "note": "DESIGN_0.10.0.md mit Vorher und Nachher"},
     {"id": "D-02", "area": "look", "prio": 1, "title": "Eigenes Symbolsystem ohne fremde Sammlung", "status": "Getestet", "note": "Regeln prüft icons.test.ts"},
     {"id": "D-03", "area": "look", "prio": 1, "title": "Ansichten beruhigt, Council gegliedert, drei Themes erhalten", "status": "Getestet", "note": "Bildvergleich, axe"},
+    {"id": "D-05", "area": "look", "prio": 1, "title": "Chat läuft mit, bis jemand selbst scrollt", "status": "Getestet", "note": "Fehler aus früheren Versionen, behoben, Test in drei Engines"},
     {"id": "D-04", "area": "look", "prio": 1, "title": "Umschalter in der Raumliste fiel auf Handys zusammen", "status": "Getestet", "note": "Fehler aus früheren Versionen, behoben, mit Test"},
     {"id": "G-01", "area": "base", "prio": 1, "title": "Bestandsaufnahme und zentrale Aufgabenmatrix", "status": "Getestet", "note": "diese Datei; `npm run tasks -- --check` in der CI"},
     {"id": "G-02", "area": "base", "prio": 1, "title": "Migrationen 004 und 005, vorwärts; frühere Versionen bleiben darauf lauffähig", "status": "Getestet", "note": "Servertests und Update-Jobs der CI mit den echten Paketen"},

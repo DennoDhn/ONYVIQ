@@ -20,6 +20,7 @@ ModBOT, Anerkennung, eigene Startansicht und überarbeitete Gestaltung. Enthält
 
 ### Behoben
 - Auf Handys verschwand der Umschalter „Entdecken / Meine / Favoriten“, sobald die Raumliste länger war als der Bildschirm. Der Fehler bestand schon in früheren Versionen.
+- Der Chat blieb gelegentlich stehen, obwohl niemand gescrollt hatte. Jetzt läuft er mit, bis jemand selbst nach oben scrollt.
 
 ## 0.9.0 – 26.12.2026
 
