@@ -1,7 +1,7 @@
 {
   "name": "onyviq",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "ONYVIQ – Connect Beyond. Premium-Textchat für Erwachsene: Web-App und Server.",
   "type": "module",
   "license": "UNLICENSED",
@@ -26,6 +26,7 @@
     "soak": "esbuild server/test/soak.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/soak.mjs --log-level=warning && node node_modules/.tmp/soak.mjs",
     "leak": "esbuild server/test/leak.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/leak.mjs --log-level=warning && node node_modules/.tmp/leak.mjs",
     "e2e": "playwright test",
+    "e2e:launch": "playwright test --config playwright.launch.config.ts",
     "e2e:live": "playwright test --config playwright.live.config.ts",
     "tasks": "node scripts/tasks.mjs",
     "icons": "node scripts/render-icons.mjs",

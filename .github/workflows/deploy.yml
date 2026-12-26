@@ -80,13 +80,17 @@ jobs:
       - name: Install the three browser engines
         run: npx playwright install --with-deps chromium webkit firefox
       # Browsers in use hold an earlier version: the update test starts from the real ones.
-      - run: node scripts/old-web.mjs out/web 0.8.1=d6ee1e0 0.8.2=cfa1a6a 0.8.3=8d0810a 0.9.0=0bfc0ad
+      - run: node scripts/old-web.mjs out/web 0.8.1=d6ee1e0 0.8.2=cfa1a6a 0.8.3=8d0810a 0.9.0=0bfc0ad 0.10.0=06c4225
       - run: npm run e2e:live
+        env:
+          ALL_ENGINES: 'yes'
+      # From the public page to the opening, on a server of its own.
+      - run: npm run e2e:launch
+        env:
+          ALL_ENGINES: 'yes'
       - name: What the page showed (synthetic accounts)
         if: failure()
         run: find test-results -name error-context.md -exec cat {} +
-        env:
-          ALL_ENGINES: 'yes'
       # Built from scratch, as anyone else would.
       - run: npm run release
       - name: Upload Playwright report
@@ -135,6 +139,7 @@ jobs:
           - { version: 0.8.2, commit: cfa1a6a }
           - { version: 0.8.3, commit: 8d0810a }
           - { version: 0.9.0, commit: 0bfc0ad }
+          - { version: 0.10.0, commit: 06c4225 }
     steps:
       - uses: actions/checkout@v5
         with:

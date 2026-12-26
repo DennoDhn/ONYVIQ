@@ -1,5 +1,5 @@
 /**
- * A small server on this machine: PostgreSQL, nginx with TLS and ONYVIQ share one CPU and a fixed amount of memory
+ * A small server on this machine: PostgreSQL, nginx with TLS and ONYVIQ share two CPUs (BOX_CPUS) and a fixed amount of memory
  * (Linux control groups v1, needs root). The configuration files are the ones from deploy/.
  * Not included: the operating system itself, real networks, the speed of another processor or disk.
  */
@@ -21,7 +21,7 @@ export async function openBox(memoryMb: number, o: { flags?: (dir: string) => st
   for (const g of new Set(Object.values(groups))) mkdirSync(g, { recursive: true });
   writeFileSync(`${groups.memory}/memory.limit_in_bytes`, String(memoryMb * 1024 * 1024));
   writeFileSync(`${groups.cpu}/cpu.cfs_period_us`, '100000');
-  writeFileSync(`${groups.cpu}/cpu.cfs_quota_us`, '100000');
+  writeFileSync(`${groups.cpu}/cpu.cfs_quota_us`, String(Number(process.env.BOX_CPUS ?? 2) * 100000));
   const enter = Object.values(groups).map((g) => `echo $$ > ${g}/cgroup.procs`).join('; ');
   const boxed = (cmd: string, env: Record<string, string> = {}) => spawn('bash', ['-c', `${enter}; exec ${cmd}`], { env: { PATH: process.env.PATH!, ...env }, stdio: ['ignore', 'inherit', 'inherit'] });
   const stat = (file: string) => Object.fromEntries(readFileSync(file, 'utf8').trim().split('\n').map((l) => l.split(' ')).map(([k, v]) => [k!, Number(v)])) as Record<string, number>;

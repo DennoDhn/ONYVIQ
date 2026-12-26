@@ -28,6 +28,9 @@ mkdirSync(root, { recursive: true });
 cpSync('dist-live', `${root}/web`, { recursive: true });
 cpSync('dist-server', `${root}/server`, { recursive: true });
 cpSync('deploy', `${root}/deploy`, { recursive: true, filter: (f) => !f.startsWith(join('deploy', 'test')) });
+// Drafts to be completed by the operator: sudo onyviq legal
+mkdirSync(`${root}/legal`);
+for (const f of ['01-impressum', '02-datenschutz', '03-nutzungsbedingungen']) cpSync(`docs/rechtsentwuerfe/${f}.md`, `${root}/legal/${f}.md`);
 writeFileSync(`${root}/RELEASE`, `${id}\n`);
 
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));

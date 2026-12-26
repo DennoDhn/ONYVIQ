@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import * as webpush from 'web-push';
 import { isWeakPassword, PASSWORD_MIN } from '../../src/domain/registration';
+import { LEGAL_CSS, legalBody, legalHtml, legalProblems } from '../../src/domain/legalPage';
 import { validateNick } from '../../src/domain/text';
 import { emailKey, insertAccount } from './account';
 import { audit } from './audit';
@@ -13,6 +15,7 @@ import { holdWaiting } from './launch';
 import { migrate } from './migrate';
 import { reapplyErasures } from './privacy';
 
+const LEGAL = [['impressum', 'Impressum'], ['datenschutz', 'Datenschutzerklärung'], ['nutzungsbedingungen', 'Nutzungsbedingungen']] as const;
 const HELP = `ONYVIQ-Verwaltung
 
   migrate                                 Datenbankstruktur aktualisieren (MIGRATE_DATABASE_URL)
@@ -22,6 +25,7 @@ const HELP = `ONYVIQ-Verwaltung
   reset-2fa --email <a>                   Zweiten Faktor und Passkeys entfernen (verlorenes Gerät)
   reapply-erasures                        Nach einer Wiederherstellung: Kontolöschungen erneut ausführen
   hold-waiting                            Vor einem Rückfall auf 0.10 oder älter: Wartende Konten sperren
+  legal <von> <nach>                      Fertige Rechtstexte (Markdown) in Seiten umwandeln
   check-config                            Konfiguration prüfen
   vapid                                   Schlüsselpaar für Push-Nachrichten erzeugen`;
 
@@ -67,6 +71,23 @@ async function run() {
       const url = process.env.MIGRATE_DATABASE_URL ?? stop('MIGRATE_DATABASE_URL fehlt');
       const done = await migrate(url, process.env.MIGRATIONS_DIR ?? join(import.meta.dirname, 'migrations'), { appRole: process.env.APP_DB_ROLE, log: console.log });
       return console.log(done.length ? `${done.length} Migration(en) angewendet.` : 'Datenbank ist aktuell.');
+    }
+    case 'legal': {
+      const [from = '', to = ''] = rest;
+      let bad = false;
+      const pages = LEGAL.map(([slug, title]) => {
+        const file = readdirSync(from).find((f) => f.includes(slug) && f.endsWith('.md')) ?? stop(`In ${from} fehlt eine Datei ${slug}.md`);
+        const text = readFileSync(join(from, file), 'utf8');
+        for (const p of legalProblems(text)) {
+          bad = true;
+          console.error(`${file}: ${p}`);
+        }
+        return [slug, legalHtml(title, legalBody(text))] as const;
+      });
+      if (bad) stop('Es wurde nichts veröffentlicht.');
+      for (const [slug, html] of pages) writeFileSync(join(to, `${slug}.html`), html, { mode: 0o644 });
+      writeFileSync(join(to, 'legal.css'), LEGAL_CSS, { mode: 0o644 });
+      return console.log('Impressum, Datenschutzerklärung und Nutzungsbedingungen liegen bereit.');
     }
     case 'check-config':
       loadConfig();

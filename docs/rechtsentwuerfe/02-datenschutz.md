@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.10.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.11.0.
 
 ## 1. Verantwortlich
 
@@ -21,6 +21,8 @@ Datenschutzbeauftragte Person: 【falls nötig】
 | E-Mail-Adresse, Passwort als Prüfwert (Argon2id) | Konto, Anmeldung, Zurücksetzen | Vertrag, Art. 6 Abs. 1 b DSGVO | bis zur Löschung des Kontos |
 | Geburtsdatum bei der Registrierung | Prüfung auf 18 Jahre | 【Art. 6 Abs. 1 b, c oder f】 | wird sofort geprüft und **nicht gespeichert**; gespeichert wird nur der Zeitpunkt der Bestätigung |
 | Version und Zeitpunkt der Zustimmung zu den Bedingungen | Nachweis | 【Art. 6 Abs. 1 b oder f】 | bis zur Löschung des Kontos |
+| Vorregistrierung: Zeitpunkt, Zugehörigkeit zur Gründungskampagne, Zeitpunkt der Freigabe und der Auszeichnung | Platz vormerken, Zugang freigeben, Auszeichnung einmalig vergeben | Vertrag (Art. 6 Abs. 1 b, vorvertraglich) | bis zur Löschung des Kontos |
+| E-Mails zur Vorregistrierung: Bestätigungslink, Bestätigung, Nachricht zum Start | Konto bestätigen und über den Zugang informieren | Vertrag | siehe „Von uns verschickte E-Mails“ |
 | Nickname, Status, Interessen, Text über dich, Rank, Titel | Profil für andere Mitglieder | Vertrag; für das Interesse „Flirt“ siehe offene Fragen | bis du sie änderst oder das Konto löschst |
 | Nachrichten und Reaktionen in Räumen | öffentliches Gespräch | Vertrag | 90 Tage |
 | Private Nachrichten, Anfragen, Lesestand | privates Gespräch | Vertrag | bis du sie löschst oder dein Konto löschst |
@@ -68,6 +70,8 @@ Datenschutzbeauftragte Person: 【falls nötig】
 **Pseudonym in der Safe Zone:** Andere Mitglieder und die Moderation des Bereichs sehen nur das Pseudonym. Die Verbindung zum Konto ist in der Datenbank gespeichert und für Betreiber mit Datenbankzugriff technisch einsehbar. Es bietet **keine vollständige Anonymität**.
 
 Weitere Module: Spielzüge gemeinsamer Spiele (7 Tage nach Spielende). Regionen in ONYVIQ Signal speichern wir nicht: Deine Auswahl bleibt auf deinem Gerät.
+
+**Vorregistrierung:** Bis dein Zugang freigegeben ist, sieht dich in der Community niemand. Du kannst dich jederzeit anmelden, deine Angaben ändern, deine Daten herunterladen oder das Konto löschen. Der Newsletter ist davon getrennt und freiwillig. Aufrufe der Startseite zählen wir nur als Tagessumme. Für die Planung sehen wir Summen zu Regionen und Interessen ab 5 Personen. Unbestätigte Vorregistrierungen löschen wir 【Frist festlegen; eine automatische Löschung gibt es noch nicht】.
 
 ## 4. Auf deinem Gerät
 

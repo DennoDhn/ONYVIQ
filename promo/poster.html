@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Pictures for posts and link previews: scripts/promo.mjs stills. The name after "?" chooses the format. -->
+<html lang="de">
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Inter; src: url(../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2); font-weight: 100 900; }
+@font-face { font-family: Instrument; src: url(../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2); font-style: italic; }
+* { margin: 0; box-sizing: border-box; }
+body { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #060606; color: #f3f1ec; font-family: Inter; }
+.metal { position: absolute; inset: 0; background: url(../src/design/eclipse/tex/brush.png) 0 0 / 100% 700px, linear-gradient(160deg, #3a342d, #14120f 70%); background-blend-mode: soft-light; }
+svg.l { position: absolute; inset: 0; width: 100%; height: 100%; }
+.glow { position: absolute; width: 1500px; height: 1000px; background: radial-gradient(closest-side, rgba(236, 164, 96, 0.34), rgba(200, 120, 60, 0.1) 50%, transparent); }
+.brand { position: absolute; display: flex; align-items: center; gap: 20px; }
+.brand img { width: 92px; } .brand span { font-weight: 300; font-size: 50px; letter-spacing: 0.36em; }
+h1 { position: absolute; font-weight: 330; letter-spacing: -0.024em; line-height: 1.04; }
+i { font-family: Instrument; color: #d8bf8e; position: absolute; }
+.phone { position: absolute; padding: 3px; background: linear-gradient(165deg, #f0d9ae, #57462e 26%, #29231c 70%, #caa56d); box-shadow: 0 50px 110px -20px #000; border-radius: 11.4% / 5.3%; }
+.phone img { display: block; width: 100%; border-radius: 11.2% / 5.2%; }
+.foot { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, transparent, rgba(6, 6, 6, 0.96) 34%); display: grid; justify-items: center; align-content: end; gap: 16px; }
+.go { padding: 27px 56px 30px; border-radius: 26px; font-size: 45px; font-weight: 600; color: #17120a; background: linear-gradient(115deg, #c79663, #fbe9cc 36%, #d9a878 62%, #f4d9b4); box-shadow: 0 0 90px -20px rgba(236, 164, 96, 0.8); }
+.url { font-size: 74px; font-weight: 420; letter-spacing: -0.015em; } .day { font-size: 36px; color: #dedbd3; } .age { font-size: 24px; color: #a5a29b; }
+</style>
+<body>
+<div class="metal"></div><div class="glow"></div>
+<svg class="l"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#5a3c20" stop-opacity="0.3"/><stop offset="0.4" stop-color="#c98a4c"/><stop offset="0.6" stop-color="#fff3dc"/><stop offset="0.78" stop-color="#c98a4c"/><stop offset="1" stop-color="#5a3c20" stop-opacity="0.3"/></linearGradient><filter id="bl" x="-20%" y="-300%" width="140%" height="700%"><feGaussianBlur stdDeviation="12"/></filter></defs><path id="under" fill="#060606"/><path class="e" fill="none" stroke="url(#lg)" stroke-width="15" filter="url(#bl)" opacity="0.75"/><path class="e" fill="none" stroke="url(#lg)" stroke-width="4.5"/></svg>
+<div class="brand"><img src="mark.svg" alt=""><span>ONYVIQ</span></div>
+<h1></h1><i>Connect Beyond.</i>
+<div class="phone"><img src="shots/global-saphir.webp"></div><div class="phone"><img src="shots/global-platin.webp"></div><div class="phone"><img src="shots/chat-17.webp"></div>
+<div class="foot"><span class="go">Jetzt vorregistrieren</span><span class="url">onyviq.de</span><span class="day">Geplanter Start am 28. Dezember 2026</span><span class="age">Textchat für Erwachsene. Ab 18 Jahren. Abbildung mit erfundenen Beispielkonten.</span></div>
+<script>
+const f = location.search.slice(1), W = innerWidth, H = innerHeight, $ = (q) => document.querySelector(q);
+const at = (e, o) => Object.assign(e.style, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? v + 'px' : v])));
+const wide = W > H, tall = H > 1500;
+const y = wide ? 418 : tall ? 700 : 536;
+const arc = `M-20 ${y + 26} Q${W * 0.58} ${y - 80} ${W + 20} ${y + 80}`;
+document.querySelectorAll('.e').forEach((p) => p.setAttribute('d', arc)); $('#under').setAttribute('d', `${arc}V${H}H-20Z`);
+at($('.glow'), { left: W * 0.58 - 750, top: y - 500 });
+const [a, b, c] = document.querySelectorAll('.phone');
+$('h1').innerHTML = wide ? 'Eine neue<br>Community<br>entsteht.' : 'Eine neue Community<br>entsteht.';
+if (wide) {
+  at($('.brand'), { left: 60, top: 40 }); at($('.brand img'), { width: 62 }); at($('.brand span'), { fontSize: 32 });
+  at($('h1'), { left: 64, top: 132, fontSize: 74 }); at($('i'), { left: 64, top: 372, fontSize: 40 });
+  at(a, { left: 610, top: 120, width: 220, transform: 'rotate(-5deg)' }); at(b, { left: 930, top: 120, width: 220, transform: 'rotate(5deg)' }); at(c, { left: 752, top: 62, width: 256 });
+  at($('.foot'), { left: 64, right: 'auto', bottom: 44, justifyItems: 'start', gap: 6, background: 'none' }); $('.go').remove(); $('.age').remove(); at($('.url'), { fontSize: 46 }); at($('.day'), { fontSize: 25 });
+} else {
+  at($('.brand'), { left: 78, top: tall ? 210 : 84 });
+  at($('h1'), { left: 84, top: tall ? 356 : 214, fontSize: 91 }); at($('i'), { left: 86, top: tall ? 566 : 418, fontSize: 60 });
+  const w = tall ? 500 : 440, top = tall ? 730 : 560;
+  at(c, { left: (W - w) / 2, top, width: w }); at(a, { left: (W - w) / 2 - w * 0.62, top: top + 90, width: w * 0.9, transform: 'rotate(-5deg)' }); at(b, { left: (W - w) / 2 + w * 0.72, top: top + 90, width: w * 0.9, transform: 'rotate(5deg)' });
+  at($('.foot'), { height: tall ? 780 : 560, paddingBottom: tall ? 190 : 54 }); if (!tall) { at($('.go'), { padding: '20px 46px 23px', fontSize: 38 }); at($('.url'), { fontSize: 60 }); at($('.day'), { fontSize: 32 }); at($('.age'), { fontSize: 21 }); }
+}
+window.ready = Promise.all([document.fonts.load('400 20px Inter'), document.fonts.load('italic 400 20px Instrument'), ...[...document.images].map((i) => i.decode())]).then(() => true);
+</script>
+</body>
+</html>

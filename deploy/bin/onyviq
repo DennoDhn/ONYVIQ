@@ -6,12 +6,12 @@ bin=$(dirname "$(readlink -f "$0")")
 cmd=${1:-help}
 [ $# -eq 0 ] || shift
 case $cmd in
-  status | deploy | rollback | update | backup | restore | https | swap) exec "$bin/$cmd.sh" "$@" ;;
+  status | deploy | rollback | update | backup | restore | https | swap | legal) exec "$bin/$cmd.sh" "$@" ;;
   logs)
     [ $# -gt 0 ] || set -- -n 100
     exec journalctl -u onyviq "$@"
     ;;
-  create-owner | invite | set-password | reset-2fa | check-config | vapid | reapply-erasures)
+  create-owner | invite | set-password | reset-2fa | check-config | vapid | reapply-erasures | hold-waiting)
     need_root
     app_cli "$(readlink -e "$APP_HOME/current")" "$APP_USER" "$cmd" "$@"
     ;;
@@ -26,6 +26,7 @@ sudo onyviq <Befehl>
   restore --check|--apply <Datei> [--key <Schlüssel>]
                                  nach Totalverlust zusätzlich --new-server
   https                          Zertifikat holen und Webserver einrichten
+  legal [<Ordner>]               Rechtstexte prüfen und veröffentlichen; ohne Ordner: Entwürfe kopieren
   logs [-f]                      Protokoll des Servers
   create-owner --email <a> --nick <n>
   invite [--uses n] [--days n] [--label text]

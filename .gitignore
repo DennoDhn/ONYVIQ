@@ -11,3 +11,4 @@ playwright-report
 .DS_Store
 .vite
 scripts/.tmp/
+promo/out

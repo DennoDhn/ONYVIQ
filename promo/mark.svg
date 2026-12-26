@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>ONYVIQ</title>
+  <defs>
+    <linearGradient id="urOut" x1="32" y1="10" x2="49" y2="30" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a06c43"/><stop offset="1" stop-color="#f3cfa4"/></linearGradient>
+    <linearGradient id="urIn" x1="30" y1="14" x2="44" y2="30" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4e321e"/><stop offset="1" stop-color="#8a5c37"/></linearGradient>
+    <linearGradient id="llOut" x1="15" y1="29" x2="31" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e8b987"/><stop offset="1" stop-color="#8d5f39"/></linearGradient>
+    <linearGradient id="llIn" x1="19" y1="29" x2="33" y2="45" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7d5532"/><stop offset="1" stop-color="#3b2614"/></linearGradient>
+    <linearGradient id="ulOut" x1="37" y1="2" x2="15" y2="29" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e0a873"/></linearGradient>
+    <linearGradient id="ulIn" x1="37" y1="2" x2="22" y2="29" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f4d6b0"/><stop offset="1" stop-color="#9a6337"/></linearGradient>
+    <linearGradient id="lrOut" x1="49" y1="30" x2="26" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe7c6"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    <linearGradient id="lrIn" x1="44" y1="30" x2="25" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8c5c35"/><stop offset="1" stop-color="#f1cfa6"/></linearGradient>
+  </defs>
+  
+  <path d="M32.69 10.24 L48.91 29.79 L44.48 29.79 L30.93 13.44 Z" fill="url(#urOut)"/>
+  <path d="M30.93 13.44 L44.48 29.79 L40.05 29.79 L29.16 16.65 Z" fill="url(#urIn)"/>
+  <path d="M15.09 29.38 L30.66 48.15 L32.10 45.32 L18.71 29.18 Z" fill="url(#llOut)"/>
+  <path d="M18.71 29.18 L32.10 45.32 L33.55 42.49 L22.34 28.98 Z" fill="url(#llIn)"/>
+  <path d="M37.23 2.00 L15.09 29.38 L18.71 29.18 Z" fill="url(#ulOut)"/>
+  <path d="M37.23 2.00 L18.71 29.18 L22.34 28.98 Z" fill="url(#ulIn)"/>
+  <path d="M48.91 29.79 L23.54 62.00 L44.48 29.79 Z" fill="url(#lrOut)"/>
+  <path d="M44.48 29.79 L23.54 62.00 L40.05 29.79 Z" fill="url(#lrIn)"/>
+  <path d="M37.23 2 L16.9 29.28 M30.93 13.44 L44.48 29.79 M16.9 29.28 L31.38 46.74 M44.48 29.79 L23.54 62" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".3"/>
+  <path d="M37.23 2.00 L15.09 29.38 M48.91 29.79 L23.54 62.00" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width=".6" stroke-linecap="round"/>
+</svg>

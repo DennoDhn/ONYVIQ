@@ -20,6 +20,7 @@ printf 'kupfer-regen-tasse\n' | onyviq create-owner --email owner@example.org --
 req anna PATCH /prefs '{"theme":"platin","notifyMentions":false}' >/dev/null
 # Settings of the person, roles of the team and the file of the operator: the same before and after.
 prefs() { req anna GET /bootstrap | jq -c '[.me.prefs.theme, .me.prefs.notifyMentions, .me.prefs.fontScale]'; }
+sql() { (cd / && runuser -u postgres -- psql -qtA onyviq -c "$1"); }
 roles() { (cd / && runuser -u postgres -- psql -qtA onyviq -c "select p.nick, g.role from role_grants g join profiles p on p.user_id = g.user_id where g.revoked_at is null order by 1, 2"); }
 equal "Einstellung vor dem Update" "$(prefs)" '["platin",false,1]'
 settings=$(sha256sum </etc/onyviq/onyviq.env)
@@ -46,21 +47,43 @@ equal "Anfrage an das Team" "$(tickets)" "Frage nach dem Update"
 systemctl start onyviq-health.service
 equal "Bericht für die Betriebsseite" "$(jq -r '.failedUnits | type' /run/onyviq-status/host.json)" array
 
+equal "Öffentliche Vorregistrierung bleibt zu, bis sie freigegeben ist" "$(sql "select count(*) from users where waiting_since is not null")" 0
+# Somebody who pre-registered and still waits. The way there needs real mail, so the test writes the state itself.
+register clara Clara >/dev/null
+sql "update users set waiting_since = now(), preregistered_at = now(), founding = 'campaign' where id = (select user_id from profiles where nick = 'Clara')"
+equal "Wartende sehen keine Nachrichten" "$(req clara GET /channels/global/messages | jq -r .code)" locked
+
 step "Zurück auf $V0"
 onyviq rollback
 equal "Vorherige Version" "$(version)" "$V0"
 equal "Auch neue Nachrichten bleiben" "$(texts anna)" "vor dem Update|nach dem Update"
 equal "Einstellungen und Rechte in der alten Version" "$(prefs) $(roles)" '["platin",false,1] Leuchtturm|owner'
+equal "Wartende kommen auch dort nicht hinein" "$(req clara GET /channels/global/messages | jq -r '.items | type')" null
 post anna "nach dem Rollback" >/dev/null
 
 step "Erneut auf $V1"
 onyviq deploy "$after"
 equal "Neue Version" "$(version)" "$V1"
 equal "Alle Daten" "$(texts bela)" "vor dem Update|nach dem Update|nach dem Rollback"
+equal "Wartende warten weiter und können sich anmelden" "$(req clara GET /channels/global/messages | jq -r .code) $(sql "select count(*) from sanctions where revoked_at is null")" "locked 0"
+sql "update users set waiting_since = null, released_at = now() where waiting_since is not null"
+equal "Nach der Freigabe offen" "$(texts clara)" "vor dem Update|nach dem Update|nach dem Rollback"
 systemctl is-active --quiet onyviq-backup.timer onyviq-health.timer && pass "Backup und Überwachung aktiv"
 
 equal "Anfragen überstehen den Rückweg" "$(tickets)" "Frage nach dem Update"
 equal "Mein ONYVIQ auch" "$(links)" '["/notices"]'
+
+step "Webserver und Rechtstexte"
+onyviq https >/dev/null 2>&1
+equal "Suchmaschinen dürfen die Startseite lesen" "$(curl -ksS "$O/robots.txt" | tr '\n' ' ')" "User-agent: * Disallow: /api/ Allow: / "
+equal "Bild für die Vorschau" "$(curl -ksS -o /dev/null -w '%{http_code} %{content_type}' "$O/vorschau.jpg")" "200 image/jpeg"
+rm -rf /root/onyviq-rechtstexte
+onyviq legal >/dev/null
+if onyviq legal /root/onyviq-rechtstexte >/dev/null 2>&1; then echo "  FAIL Entwurf veröffentlicht" >&2; exit 1; fi
+pass "Unfertige Rechtstexte werden abgelehnt"
+sed -i -E 's/【[^】]*】/Beispiel/g; /ENTWURF/d; /^## Offene Fragen/,$d' /root/onyviq-rechtstexte/*.md
+onyviq legal /root/onyviq-rechtstexte >/dev/null
+equal "Fertige Rechtstexte erreichbar" "$(curl -ksS -o /dev/null -w '%{http_code} %{content_type}' "$O/legal/impressum.html")" "200 text/html"
 
 step "Backup und Verlust des ganzen Servers"
 age-keygen -o "$W/key.txt" 2>/dev/null

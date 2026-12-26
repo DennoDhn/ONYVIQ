@@ -6,13 +6,13 @@ import { Site, nextRelease } from './release';
 /**
  * The way of a browser that already has an earlier version: stored files, a registered service worker, open pages.
  * Every other browser test starts empty and cannot see what such a browser shows (BUG-001 in 0.8.2).
- * Earlier versions: node scripts/old-web.mjs out/web 0.8.1=d6ee1e0 0.8.2=cfa1a6a 0.8.3=8d0810a 0.9.0=0bfc0ad
+ * Earlier versions: node scripts/old-web.mjs out/web 0.8.1=d6ee1e0 0.8.2=cfa1a6a 0.8.3=8d0810a 0.9.0=0bfc0ad 0.10.0=06c4225
  */
 test.use({ serviceWorkers: 'allow', viewport: { width: 414, height: 896 } });
 const NEW = 'dist-live';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 const old = (v: string) => `out/web/${v}`;
-if (process.env.CI) for (const v of ['0.8.1', '0.8.2', '0.8.3', '0.9.0']) if (!existsSync(old(v))) throw new Error(`${old(v)} fehlt`);
+if (process.env.CI) for (const v of ['0.8.1', '0.8.2', '0.8.3', '0.9.0', '0.10.0']) if (!existsSync(old(v))) throw new Error(`${old(v)} fehlt`);
 
 let site: Site;
 test.beforeEach(async () => {
@@ -56,7 +56,7 @@ const taken = (page: Page) =>
     )
     .toBe(true);
 
-for (const version of ['0.8.1', '0.8.2', '0.8.3', '0.9.0'])
+for (const version of ['0.8.1', '0.8.2', '0.8.3', '0.9.0', '0.10.0'])
   test(`from ${version}: opening the app again is enough, on the start page too`, async ({ page, context }) => {
     test.skip(!existsSync(old(version)), 'earlier version not built');
     await installOld(page, version);
@@ -108,7 +108,7 @@ test('from 0.8.1 with 0.8.2 still waiting behind it: the state phones were left 
   expect(await push(again)).toBe(0);
 });
 
-for (const version of ['0.8.2', '0.8.3', '0.9.0'])
+for (const version of ['0.8.2', '0.8.3', '0.9.0', '0.10.0'])
 test(`from ${version} with an open chat: draft and session stay`, async ({ page }) => {
   test.skip(!existsSync(old(version)), 'earlier version not built');
   await installOld(page, version);
