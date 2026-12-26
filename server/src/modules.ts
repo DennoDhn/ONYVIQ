@@ -1,4 +1,4 @@
-import type { ModuleId } from '../../src/domain/modules';
+import { MODULE_IDS, type ModuleId } from '../../src/domain/modules';
 import { tellMembers } from './areas';
 import { audit, requirePermission } from './audit';
 import type { Config } from './config';
@@ -15,7 +15,7 @@ export class Modules {
   private off = new Set<ModuleId>();
   private allowed: Record<ModuleId, boolean>;
   constructor(cfg: Config) {
-    this.allowed = { communities: cfg.FEATURE_COMMUNITIES, trust: cfg.FEATURE_TRUST, 'safe-zone': cfg.FEATURE_SAFE_ZONE, signal: cfg.FEATURE_SIGNAL, games: cfg.FEATURE_GAMES, 'private-images': cfg.FEATURE_PRIVATE_IMAGES };
+    this.allowed = { communities: cfg.FEATURE_COMMUNITIES, trust: cfg.FEATURE_TRUST, 'safe-zone': cfg.FEATURE_SAFE_ZONE, signal: cfg.FEATURE_SIGNAL, games: cfg.FEATURE_GAMES, 'private-images': cfg.FEATURE_PRIVATE_IMAGES, support: cfg.FEATURE_SUPPORT, wishes: cfg.FEATURE_WISHES, insights: cfg.FEATURE_INSIGHTS, newsletter: cfg.FEATURE_NEWSLETTER };
   }
   async load(q: Q) {
     this.off = new Set((await q.rows('select id from modules where not enabled')).map((r) => r.id as ModuleId));
@@ -27,8 +27,7 @@ export class Modules {
 export async function list(c: Ctx, me: Me) {
   await requirePermission(c.db, me, 'audit.read', { action: 'module.list', objectType: 'module', objectId: '*' });
   const rows = await c.db.rows('select * from modules');
-  const ids: ModuleId[] = ['communities', 'trust', 'safe-zone', 'signal', 'games', 'private-images'];
-  return ids.map((id) => {
+  return MODULE_IDS.map((id) => {
     const r = rows.find((x) => x.id === id);
     return { id, allowed: c.modules.mayRun(id), on: c.modules.on(id), reason: (r?.reason ?? '') as string, at: (r?.updated_at ?? undefined) as number | undefined };
   });

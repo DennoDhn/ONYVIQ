@@ -8,7 +8,7 @@ import type { Role } from '../../src/domain/types';
 import { buildApp, type App } from '../src/app';
 import { loadConfig, type Config } from '../src/config';
 import { createInvite } from '../src/council';
-import type { Mailer } from '../src/mail';
+import type { Transport } from '../src/mail';
 import { migrate } from '../src/migrate';
 
 export const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://onyviq_test:test@127.0.0.1:5432/postgres';
@@ -48,12 +48,14 @@ const quiet = { info: () => {}, warn: () => {}, error: (o: object) => console.er
 export async function setup(env: Record<string, string> = {}, opts: { push?: Parameters<typeof buildApp>[1] extends infer O ? (O extends { push?: infer P } ? P : never) : never } = {}) {
   const db = await createDatabase();
   await migrate(db.ownerUrl, MIGRATIONS, { appRole: APP_ROLE });
-  const mails: { to: string; subject: string; text: string }[] = [];
-  const mailer: Mailer = { enabled: env.SMTP_URL !== undefined, send: async (to, subject, text) => void mails.push({ to, subject, text }) };
-  const make = (port = 0): Config => loadConfig({ APP_ENV: 'test', APP_ORIGIN: 'http://localhost', DATABASE_URL: db.appUrl, APP_SECRET: 'x'.repeat(48), PORT: String(port), MEDIA_DIR: mkdtempSync(join(tmpdir(), 'onyviq-media-')), ERASURE_LOG: join(mkdtempSync(join(tmpdir(), 'onyviq-erase-')), 'log'), ...env });
+  const mails: { to: string; subject: string; text: string; html: string; kind: string; headers?: Record<string, string> }[] = [];
+  const fake: Transport = { name: 'smtp', deliver: async (m) => void mails.push({ to: m.to, subject: m.subject, text: m.text, html: m.html, kind: m.kind, headers: m.headers }) };
+  // With a key of Resend the real transport talks to the stand-in at RESEND_API_URL.
+  const transport = env.RESEND_API_KEY ? undefined : env.SMTP_URL !== undefined ? fake : null;
+  const make = (port = 0): Config => loadConfig({ APP_ENV: 'test', APP_ORIGIN: 'http://localhost', DATABASE_URL: db.appUrl, APP_SECRET: 'x'.repeat(48), PORT: String(port), MEDIA_DIR: mkdtempSync(join(tmpdir(), 'onyviq-media-')), ERASURE_LOG: join(mkdtempSync(join(tmpdir(), 'onyviq-erase-')), 'log'), EXPORT_DIR: mkdtempSync(join(tmpdir(), 'onyviq-export-')), MAIL_FROM: 'ONYVIQ <noreply@onyviq.test>', ...env });
   let cfg = make();
   const boot = async (port = 0) => {
-    const app = await buildApp(cfg, { log: quiet, mailer, push: opts.push });
+    const app = await buildApp(cfg, { log: quiet, transport, push: opts.push });
     await app.server.listen({ host: '127.0.0.1', port });
     return app;
   };
@@ -157,6 +159,8 @@ export class Client {
     }
     return { status: res.status, body: parsed, headers: res.headers };
   }
+  /** The answer itself, for files. */
+  raw = (p: string) => fetch(`http://127.0.0.1:${this.t.port}/api/${p}`, { headers: { cookie: this.cookie, 'x-forwarded-for': this.ip } });
   get = (p: string) => this.call('GET', p);
   post = (p: string, b: unknown = {}) => this.call('POST', p, b);
   put = (p: string, b: unknown = {}) => this.call('PUT', p, b);

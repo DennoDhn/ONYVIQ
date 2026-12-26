@@ -18,6 +18,9 @@ export const DEFAULT_PREFS: UserPreferences = {
   notifyPrivate: true,
   notifyRequests: true,
   quietHours: false,
+  mailTickets: false,
+  mailDigest: false,
+  statistics: true,
 };
 
 const CHOICES: Partial<Record<keyof UserPreferences, readonly string[]>> = {

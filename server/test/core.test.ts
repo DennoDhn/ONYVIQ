@@ -117,7 +117,7 @@ describe('migrations on PostgreSQL', () => {
       await c.query(`insert into room_proposals (user_id, name, description) values ($1, 'Alter Vorschlag', 'Aus der Zeit davor')`, [a]);
       before = (await c.query('select id, name, status, joined from rooms r join lateral (select count(*)::int as joined from room_members m where m.room_id = r.id) x on true order by id')).rows;
     }, old.ownerUrl);
-    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['003_communities.sql']);
+    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['003_communities.sql', '004_platform.sql']);
     await admin(async (c) => {
       expect((await c.query('select id, name, status, joined from rooms r join lateral (select count(*)::int as joined from room_members m where m.room_id = r.id) x on true order by id')).rows).toEqual(before);
       // Nothing becomes stricter or looser by the update alone, and the protected area stays shut.
@@ -132,6 +132,36 @@ describe('migrations on PostgreSQL', () => {
       expect(await count()).toEqual({ rooms: before.length - 1, grants: 1 });
       await c.query('set onyviq.spaces = 1');
       expect(await count()).toEqual({ rooms: before.length, grants: 2 });
+    }, old.appUrl);
+    await old.drop();
+  });
+  it('brings version 0.8.3 to 0.9, keeps its data and hides new roles and notices from it after a rollback', async () => {
+    const old = await createDatabase();
+    await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app', upTo: '003_zzz' });
+    const a = randomUUID();
+    await admin(async (c) => {
+      await c.query(`insert into users (id, email, email_key, password_hash, adult_confirmed_at) values ($1, 'x@example.org', 'x@example.org', 'x', now())`, [a]);
+      await c.query(`insert into profiles (user_id, nick, nick_key, prefs) values ($1, 'Bestand', 'bestand', '{"theme":"saphir"}')`, [a]);
+      await c.query(`insert into role_grants (user_id, role, scope_kind) values ($1, 'owner', 'global')`, [a]);
+      await c.query(`insert into notices (user_id, kind) values ($1, 'security')`, [a]);
+      await c.query(`insert into email_tokens (token_hash, user_id, purpose, expires_at) values ('\\x01', $1, 'reset', now() + interval '1 hour')`, [a]);
+    }, old.ownerUrl);
+    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['004_platform.sql']);
+    await admin(async (c) => {
+      expect((await c.query('select prefs from profiles')).rows).toEqual([{ prefs: { theme: 'saphir' } }]);
+      expect((await c.query('select purpose from email_tokens')).rows).toEqual([{ purpose: 'reset' }]);
+      expect((await c.query('select count(*)::int as n from mailboxes')).rows[0].n).toBe(9);
+      await c.query(`insert into role_grants (user_id, role, scope_kind) values ($1, 'analyst', 'global')`, [a]);
+      await c.query(`insert into notices (user_id, kind) values ($1, 'ticket')`, [a]);
+    }, old.ownerUrl);
+    await admin(async (c) => {
+      const seen = async () => (await c.query('select (select count(*)::int from role_grants) as roles, (select count(*)::int from notices) as notices')).rows[0];
+      expect(await seen()).toEqual({ roles: 1, notices: 1 });
+      // What 0.8.3 writes and clears still works.
+      await c.query(`insert into notices (user_id, kind) values ($1, 'mention')`, [a]);
+      await c.query('set onyviq.spaces = 1');
+      await c.query('set onyviq.platform = 1');
+      expect(await seen()).toEqual({ roles: 2, notices: 3 });
     }, old.appUrl);
     await old.drop();
   });

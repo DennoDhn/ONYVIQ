@@ -27,6 +27,7 @@
     "leak": "esbuild server/test/leak.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/leak.mjs --log-level=warning && node node_modules/.tmp/leak.mjs",
     "e2e": "playwright test",
     "e2e:live": "playwright test --config playwright.live.config.ts",
+    "tasks": "node scripts/tasks.mjs",
     "icons": "node scripts/render-icons.mjs",
     "textures": "node scripts/render-textures.mjs"
   },

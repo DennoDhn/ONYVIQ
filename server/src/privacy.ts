@@ -7,6 +7,8 @@ import { confirmPassword } from './account';
 import type { Ctx } from './ctx';
 import type { Q } from './db';
 import { conflict } from './errors';
+import { templates } from './mailTemplates';
+import { mailMac } from './outbox';
 import { listConversations } from './direct';
 import type { Me } from './session';
 
@@ -14,7 +16,7 @@ import type { Me } from './session';
 export async function exportData(c: Ctx, me: Me) {
   const q = c.db;
   const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
-  const [profile, sessions, messages, reactions, rooms, favorites, saved, blocks, mutes, reports, sanctions, grants, proposals, passkeys, notices, thanks, reminders, games, signal, follows, clearances, areas, proofs, requests, decisions] = await Promise.all([
+  const [profile, sessions, messages, reactions, rooms, favorites, saved, blocks, mutes, reports, sanctions, grants, proposals, passkeys, notices, thanks, reminders, games, signal, follows, clearances, areas, proofs, requests, decisions, region, tickets, wishes, votes, newsletter, consents, mails, correspondence, start] = await Promise.all([
     q.one('select * from profiles where user_id = $1', [me.id]),
     q.rows('select device, created_at, seen_at, expires_at from sessions where user_id = $1', [me.id]),
     q.rows('select channel_id, text, alias_id is not null as unter_pseudonym, created_at, edited_at, deleted from messages where author_id = $1 order by created_at', [me.id]),
@@ -40,6 +42,16 @@ export async function exportData(c: Ctx, me: Me) {
     q.rows('select kind, provider, reference, created_at, valid_until as valid_until_at, revoked_at from trust_proofs where user_id = $1 order by created_at', [me.id]),
     q.rows('select kind, target, note, status, created_at, decided_at from access_requests where user_id = $1 order by created_at', [me.id]),
     q.rows('select kind, target, outcome, reason, created_at, valid_until as valid_until_at, complaint, complaint_status, complaint_answer from access_decisions where user_id = $1 order by created_at', [me.id]),
+    q.one('select country, region, postcode, city, district, updated_at from user_regions where user_id = $1', [me.id]),
+    q.rows(`select t.number, t.category, t.status, t.subject, t.created_at, t.closed_at, (select json_agg(json_build_object('art', e.kind, 'text', e.body, 'am', e.created_at) order by e.id) from ticket_entries e where e.ticket_id = t.id and e.kind in ('question', 'answer')) as verlauf from tickets t where t.user_id = $1 order by t.number`, [me.id]),
+    q.rows('select kind, title, body, status, answer, created_at from wishes where user_id = $1 order by created_at', [me.id]),
+    q.rows('select w.title, v.created_at from wish_votes v join wishes w on w.id = v.wish_id where v.user_id = $1', [me.id]),
+    q.one('select email, topics, status, requested_at, confirmed_at, ended_at from newsletter_subscribers where user_id = $1', [me.id]),
+    q.rows('select event, topics, wording, source, at as eingegangen_at from newsletter_consents where mac = $1 order by id', [mailMac(c, me.row.email)]),
+    q.rows('select kind, status, created_at, sent_at from mail_outbox where user_id = $1 order by created_at', [me.id]),
+    // What was written from the confirmed address of this account. Answers of the team belong to it.
+    me.row.email_verified_at ? q.rows('select t.mailbox, m.direction, m.subject, m.body, m.created_at from mail_messages m join mail_threads t on t.id = m.thread_id where lower(t.contact) = $1 order by m.created_at', [me.row.email_key]) : Promise.resolve([]),
+    q.one('select step, started_at, finished_at, skipped_at from onboarding where user_id = $1', [me.id]),
   ]);
   const conversations = await listConversations(q, me.id);
   const nicks = await c.people.load(conversations.map((x) => x.peerId));
@@ -69,6 +81,13 @@ export async function exportData(c: Ctx, me: Me) {
     signalBeitraege: times(signal),
     gemerkteThemen: times(follows),
     zugaenge: { nachweise: times(proofs), raumfreigaben: times(clearances), geschuetzteBereiche: times(areas), antraege: times(requests), entscheidungen: times(decisions) },
+    region: region ? times([region])[0] : null,
+    anfragen: times(tickets),
+    wuensche: { eigene: times(wishes), stimmen: times(votes) },
+    newsletter: { anmeldung: newsletter ? times([newsletter])[0] : null, einwilligungen: times(consents) },
+    kontomails: times(mails),
+    schriftverkehr: times(correspondence),
+    ersteSchritte: start ? times([start])[0] : null,
   };
 }
 
@@ -82,12 +101,14 @@ export async function requestDeletion(c: Ctx, me: Me, password: string) {
     await q.run('delete from sessions where user_id = $1', [me.id]);
   });
   c.hub.closeWhere((x) => x.userId === me.id);
+  const day = Date.now() + c.cfg.DELETION_GRACE_DAYS * 86_400_000;
+  await c.mail.post({ key: `deletion:${me.id}:${Date.now()}`, kind: 'deletion-planned', to: me.row.email, userId: me.id, content: templates.deletionPlanned(day, c.cfg.APP_ORIGIN) });
 }
 
 export const cancelDeletion = (c: Ctx, me: Me) => c.db.run(`update users set status = 'active', deletion_at = null where id = $1 and status = 'deletion_pending'`, [me.id]);
 
 /** Removes a person for good. What stays: an empty shell for references and the moderation record. */
-export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'>, userId: Id): Promise<{ channels: Id[]; done: boolean }> {
+export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'> & { mail?: Ctx['mail'] }, userId: Id): Promise<{ channels: Id[]; done: boolean }> {
   const files: Id[] = [];
   const channels = await c.db.tx(async (q) => {
     const u = await q.one(`select * from users where id = $1 and status <> 'deleted' for update`, [userId]);
@@ -100,7 +121,7 @@ export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'>, userId: Id)
     const touched = (await q.rows('select distinct channel_id from messages where author_id = $1 order by channel_id', [userId])).map((r) => r.channel_id as Id);
     for (const ch of touched) await blankAll(q, ch, userId);
     await q.run('update messages set mentions = array_remove(mentions, $1) where mentions @> array[$1::uuid]', [userId]);
-    for (const t of ['reactions', 'saved_messages', 'room_favorites', 'room_members', 'sessions', 'email_tokens', 'push_subscriptions', 'mutes', 'blocks', 'room_proposals', 'passkeys', 'notices', 'reputation_events', 'event_reminders', 'topic_follows', 'room_access', 'area_members', 'trust_proofs', 'access_requests', 'access_decisions']) await q.run(`delete from ${t} where user_id = $1`, [userId]);
+    for (const t of ['reactions', 'saved_messages', 'room_favorites', 'room_members', 'sessions', 'email_tokens', 'push_subscriptions', 'mutes', 'blocks', 'room_proposals', 'passkeys', 'notices', 'reputation_events', 'event_reminders', 'topic_follows', 'room_access', 'area_members', 'trust_proofs', 'access_requests', 'access_decisions', 'user_regions', 'onboarding', 'newsletter_subscribers', 'wish_votes', 'tickets', 'mail_outbox']) await q.run(`delete from ${t} where user_id = $1`, [userId]);
     // The empty shell keeps answers to old posts readable without leading back to anybody.
     await q.run(`update area_aliases set user_id = null, name = 'Weg-' || left(id::text, 8), name_key = 'weg-' || id where user_id = $1`, [userId]);
     await q.run('delete from mutes where target_id = $1', [userId]);
@@ -114,6 +135,14 @@ export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'>, userId: Id)
     await q.run('update role_grants set revoked_at = now() where user_id = $1 and revoked_at is null', [userId]);
     await q.run('update rooms set host_id = null where host_id = $1', [userId]);
     await q.run('update media set removed_at = now() where owner_id = $1', [userId]);
+    // Wishes others voted for stay without a name; the rest goes.
+    await q.run(`delete from wishes w where user_id = $1 and (status in ('new', 'declined') or not exists (select 1 from wish_votes v where v.wish_id = w.id))`, [userId]);
+    await q.run('update wishes set user_id = null where user_id = $1', [userId]);
+    await q.run('delete from active_days where who = $1', [c.keys.pseudonym('active', userId)]);
+    await q.run('delete from mail_drafts where author_id = $1', [userId]);
+    await q.run('update export_tokens set revoked_at = coalesce(revoked_at, now()) where created_by = $1', [userId]);
+    // Last mail to this address. It leaves the queue encrypted and without a link to the account.
+    if (u.email) await c.mail?.add(q, { key: `deleted:${userId}`, kind: 'deletion-done', to: u.email, content: templates.deletionDone() });
     const anon = `Gelöscht-${userId.slice(0, 8)}`;
     await q.run(`update profiles set nick = $2, nick_key = $2, presence = 'invisible', interests = '{}', title = null, rank = 'member', titles = '{}', bio = '', prefs = '{}' where user_id = $1`, [userId, anon]);
     await q.run(
@@ -125,6 +154,7 @@ export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'>, userId: Id)
     return touched;
   });
   if (!channels) return { channels: [], done: false };
+  void c.mail?.kick();
   if (c.cfg.MEDIA_DIR) for (const f of files) await rm(join(c.cfg.MEDIA_DIR, f), { force: true });
   // Kept outside the database: after restoring an older backup these deletions are applied again.
   if (c.cfg.ERASURE_LOG) await appendFile(c.cfg.ERASURE_LOG, `${userId} ${new Date().toISOString()}\n`, { mode: 0o600 });

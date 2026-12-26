@@ -41,6 +41,19 @@ export type Permission =
   | 'article.publish'
   | 'location.update.own'
   | 'support.handle'
+  | 'mail.general'
+  | 'mail.privacy'
+  | 'mail.security'
+  | 'mail.moderation'
+  | 'mail.manage'
+  | 'newsletter.draft'
+  | 'newsletter.release'
+  | 'announce.publish'
+  | 'wish.manage'
+  | 'insights.read'
+  | 'insights.export'
+  | 'insights.grant'
+  | 'ops.manage'
   | 'role.assign'
   | 'audit.read'
   | 'flags.manage'
@@ -61,17 +74,24 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   factchecker: [...BASE, 'council.access', 'article.review'],
   editor: [...BASE, 'council.access', 'article.draft', 'article.review', 'article.publish'],
   locationmanager: [...BASE, 'council.access', 'location.update.own'],
-  communitymanager: [...BASE, 'council.access', 'room.propose', 'event.submit', 'event.approve'],
+  communitymanager: [...BASE, 'council.access', 'room.propose', 'event.submit', 'event.approve', 'wish.manage', 'newsletter.draft'],
   moderator: [...BASE, ...MOD],
-  'senior-moderator': [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'audit.read'],
+  'senior-moderator': [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'audit.read', 'mail.moderation'],
   // Decides who gets in, without any insight into rooms or cases. Complaints go to somebody else.
   trustreviewer: [...BASE, 'council.access', 'trust.review'],
-  administrator: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve', 'structure.manage', 'area.manage', 'trust.appeal'],
-  owner: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve', 'structure.manage', 'area.manage', 'trust.review', 'trust.appeal', 'flags.manage'],
+  // Post and statistics. Each of these roles sees its own part only, and none of them moderates.
+  mailagent: [...BASE, 'council.access', 'mail.general', 'support.handle'],
+  privacyofficer: [...BASE, 'council.access', 'mail.privacy'],
+  securityofficer: [...BASE, 'council.access', 'mail.security'],
+  newseditor: [...BASE, 'council.access', 'newsletter.draft'],
+  analyst: [...BASE, 'council.access', 'insights.read', 'insights.export'],
+  // Not the confidential mailboxes for privacy and security: these are assigned on their own.
+  administrator: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve', 'structure.manage', 'area.manage', 'trust.appeal', 'support.handle', 'mail.general', 'mail.moderation', 'mail.manage', 'newsletter.draft', 'newsletter.release', 'announce.publish', 'wish.manage', 'insights.read', 'insights.export', 'ops.manage'],
+  owner: [...BASE, ...MOD, 'report.handle.escalated', 'user.suspend', 'user.manage', 'invite.manage', 'audit.read', 'room.create', 'room.update', 'room.close', 'role.assign', 'event.approve', 'structure.manage', 'area.manage', 'trust.review', 'trust.appeal', 'flags.manage', 'support.handle', 'mail.general', 'mail.moderation', 'mail.manage', 'newsletter.draft', 'newsletter.release', 'announce.publish', 'wish.manage', 'insights.read', 'insights.export', 'ops.manage', 'mail.privacy', 'mail.security', 'insights.grant'],
 };
 
 /** Permissions withheld from a grant on probation. */
-const PROBATION_DENY: Permission[] = ['user.suspend', 'role.assign', 'room.close', 'article.publish', 'flags.manage', 'trust.review', 'trust.appeal', 'area.manage'];
+const PROBATION_DENY: Permission[] = ['user.suspend', 'role.assign', 'room.close', 'article.publish', 'flags.manage', 'trust.review', 'trust.appeal', 'area.manage', 'mail.privacy', 'mail.security', 'mail.manage', 'newsletter.release', 'insights.export', 'insights.grant', 'ops.manage'];
 
 /**
  * Roles beyond member. They require a separate role check (identity and suitability of

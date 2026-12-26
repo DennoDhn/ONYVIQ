@@ -56,6 +56,11 @@ export type Role =
   | 'editor'
   | 'locationmanager'
   | 'communitymanager'
+  | 'mailagent'
+  | 'privacyofficer'
+  | 'securityofficer'
+  | 'newseditor'
+  | 'analyst'
   | 'moderator'
   | 'senior-moderator'
   | 'trustreviewer'
@@ -394,6 +399,12 @@ export interface UserPreferences {
   notifyPrivate: boolean;
   notifyRequests: boolean;
   quietHours: boolean;
+  /** Mail when the team answers a request. */
+  mailTickets: boolean;
+  /** At most one mail a day when something is waiting. */
+  mailDigest: boolean;
+  /** Counted in the statistics, without a name. */
+  statistics: boolean;
 }
 
 export interface SavedMessage {
@@ -440,7 +451,7 @@ export interface GameMatch {
   updatedAt: Millis;
 }
 
-export type NoticeKind = 'mention' | 'reply' | 'report' | 'proposal' | 'appeal' | 'sanction' | 'security' | 'rank' | 'event' | 'game' | 'role' | 'room' | 'access';
+export type NoticeKind = 'mention' | 'reply' | 'report' | 'proposal' | 'appeal' | 'sanction' | 'security' | 'rank' | 'event' | 'game' | 'role' | 'room' | 'access' | 'ticket' | 'wish' | 'news';
 /** Something that concerns this person and waits until they look. */
 export interface Notice {
   id: number;

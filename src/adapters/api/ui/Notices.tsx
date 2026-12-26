@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AtSign, Award, Bell, CalendarDays, DoorOpen, Flag, Gamepad2, Gavel, KeyRound, Layers, Reply, Shield, type LucideIcon } from 'lucide-react';
+import { AtSign, Award, Bell, CalendarDays, DoorOpen, Flag, Gamepad2, Gavel, KeyRound, Layers, LifeBuoy, Lightbulb, Megaphone, Reply, Shield, type LucideIcon } from 'lucide-react';
 import type { Notice, NoticeKind, PublicProfile } from '../../../domain/types';
 import { upsertProfiles, useApp } from '../../../state/core';
 import { ui } from '../../../state/ui';
@@ -23,7 +23,12 @@ const KIND: Record<NoticeKind, [LucideIcon, string]> = {
   role: [Shield, 'Teamrolle'],
   room: [DoorOpen, 'Raum'],
   access: [KeyRound, 'Zugang'],
+  ticket: [LifeBuoy, 'Deine Anfrage'],
+  wish: [Lightbulb, 'Dein Vorschlag'],
+  news: [Megaphone, 'Ankündigung'],
 };
+/** A newer server may know kinds this version does not. */
+const kindOf = (k: NoticeKind): [LucideIcon, string] => KIND[k] ?? [Bell, 'Mitteilung'];
 
 /** Everything that waited for this person. Opening the list marks it as seen, the new entries stay highlighted. */
 export function NoticesScreen() {
@@ -74,7 +79,7 @@ export function NoticesScreen() {
           <>
             <ul className="case-list">
               {items.map((n) => {
-                const [Icon, label] = KIND[n.kind];
+                const [Icon, label] = kindOf(n.kind);
                 const actor = n.actorId ? profiles[n.actorId] : undefined;
                 return (
                   <li key={n.id}>

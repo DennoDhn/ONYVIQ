@@ -7,9 +7,11 @@ import { audit, refuse, requirePermission } from './audit';
 import { blank, publishIds } from './chat';
 import { codeHash, readableCode } from './crypto';
 import type { Ctx } from './ctx';
-import { mailToken } from './account';
+import { mailToken, tokenKey } from './account';
 import { isUniqueViolation, type Q, type Row } from './db';
-import { conflict, forbidden, invalid, notFound } from './errors';
+import { AppError, conflict, forbidden, invalid, notFound } from './errors';
+import { templates } from './mailTemplates';
+import { mailMac, validAddress } from './outbox';
 import { note, noteMeasure, ring } from './notices';
 import { loadGrants, may, type Me } from './session';
 import { roomChanged } from './rooms';
@@ -418,7 +420,7 @@ export async function passwordLink(c: Ctx, me: Me, userId: Id, reason: string): 
   ring(c, userId);
   const url = `${c.cfg.APP_ORIGIN}/#/reset/${token}`;
   if (!c.mail.enabled) return { url };
-  await c.mail.send(u.email, 'Neues Passwort festlegen', `Das Team hat dir einen Link für ein neues Passwort erstellt (1 Stunde gültig):\n${url}`);
+  await c.mail.post({ key: tokenKey(token), kind: 'reset', to: u.email, userId, hours: 1, content: templates.reset(url, true) });
   return { url: null };
 }
 
@@ -544,6 +546,15 @@ export async function createInvite(q: Q, by: Me | null, label: string, maxUses: 
   const r = (await q.one('insert into invites (code_hash, label, max_uses, expires_at, created_by) values ($1, $2, $3, now() + make_interval(days => $4), $5) returning id', [codeHash(code), label, maxUses, days, by?.id ?? null]))!;
   await audit(q, by, { permission: 'invite.manage', action: 'invite.create', objectType: 'invite', objectId: r.id, diff: [{ field: 'maxUses', after: String(maxUses) }] });
   return { id: r.id, code };
+}
+
+/** One personal invitation by mail. The address is used for this mail only and not kept. */
+export async function mailInvite(c: Ctx, me: Me, to: string, code: string, days: number) {
+  if (!c.mail.enabled) throw new AppError(503, 'mail_off', 'Der E-Mail-Versand ist noch nicht eingerichtet.');
+  if (!validAddress(to)) throw invalid('Bitte gib eine gültige E-Mail-Adresse an.', { fields: { email: 'Bitte gib eine gültige E-Mail-Adresse an.' } });
+  await throttle(c.db, `invite-mail:${me.id}`, 20, 86_400, 'Heute sind keine weiteren Einladungen per E-Mail möglich.');
+  await throttle(c.db, `invite-to:${mailMac(c, to).toString('base64url')}`, 2, 30 * 86_400, 'An diese Adresse ging schon eine Einladung.');
+  await c.mail.post({ key: tokenKey(code), kind: 'invite', to, hours: days * 24, content: templates.invite(code, `${c.cfg.APP_ORIGIN}/#/join/${code}`, days) });
 }
 
 export async function revokeInvite(c: Ctx, me: Me, id: Id) {

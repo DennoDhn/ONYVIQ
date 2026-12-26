@@ -7,6 +7,10 @@ import { ReasonSheet, useList } from './councilParts';
 
 const LABEL: Record<ModuleId, [string, string]> = {
   communities: ['Themenwelten', 'Themen, Interessen und Raumanträge. Bestehende Räume bleiben erreichbar.'],
+  support: ['Hilfe und Support', 'Anfragen an das Team in der App.'],
+  wishes: ['Wünsche', 'Vorschläge der Mitglieder mit Abstimmung.'],
+  newsletter: ['Newsletter', 'Versand an bestätigte Empfänger.'],
+  insights: ['Insights', 'Zählung ohne Personenbezug, Auswertung und Export.'],
   trust: ['Nachweise', 'Alters- und Identitätsprüfung über einen externen Dienst.'],
   'safe-zone': ['Safe Zone', 'Geschützte Bereiche. Aus heißt: für alle sofort geschlossen.'],
   signal: ['Signal', 'Nachrichtenbereich mit Redaktion.'],

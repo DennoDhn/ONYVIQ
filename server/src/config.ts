@@ -28,6 +28,14 @@ const schema = z.object({
   /** Proofs of age and identity. Needs a real provider, see PROOF_PROVIDER. */
   FEATURE_TRUST: bool(false),
   FEATURE_SAFE_ZONE: bool(false),
+  /** Requests to the team, also by mail. */
+  FEATURE_SUPPORT: bool(true),
+  /** Wishes with votes. */
+  FEATURE_WISHES: bool(true),
+  /** Counting without persons, see docs/INSIGHTS.md. */
+  FEATURE_INSIGHTS: bool(true),
+  /** Off until the wording of the consent has been checked by a lawyer. */
+  FEATURE_NEWSLETTER: bool(false),
   /** Written release note for areas with proofs or special protection (organisation, technology, law). */
   PROTECTED_AREAS_APPROVED: bool(false),
   /** Service that checks age or identity. `test` proves nothing and works in development and tests only. */
@@ -42,8 +50,34 @@ const schema = z.object({
   CASE_RETENTION_DAYS: int(180, 30, 3650),
   NOTICE_RETENTION_DAYS: int(60, 7, 365),
   DELETION_GRACE_DAYS: int(7, 0, 30),
+  /** Mail goes out through Resend. SMTP_URL remains as an alternative without delivery reports and without inbox. */
+  RESEND_API_KEY: z.string().regex(/^(re_[\w-]{8,})?$/, 'beginnt mit re_').default(''),
+  /** Signing secret of the webhook, `whsec_…`. */
+  RESEND_WEBHOOK_SECRET: z.string().regex(/^(whsec_[A-Za-z0-9+/=_-]{16,})?$/, 'beginnt mit whsec_').default(''),
+  RESEND_API_URL: z.url().default('https://api.resend.com'),
   SMTP_URL: z.string().default(''),
+  /** `live` writes to real people. `test` sends every mail to MAIL_TEST_TO instead. */
+  MAIL_MODE: z.enum(['live', 'test']).default('live'),
+  MAIL_TEST_TO: z.string().default(''),
+  /** Sender of account mails, e.g. `ONYVIQ <noreply@example.org>`. */
   MAIL_FROM: z.string().default(''),
+  /** Domain of the mailboxes. Empty: the one of MAIL_FROM. */
+  MAIL_DOMAIN: z.string().regex(/^([a-z0-9-]+(\.[a-z0-9-]+)+)?$/).default(''),
+  /** What the plan allows per day. The newsletter may use at most 60 percent of it. 0 = no limit. */
+  MAIL_DAILY_LIMIT: int(100, 0, 1_000_000),
+  MAIL_PER_SECOND: int(2, 1, 10),
+  /** Warnings about the operation go here. Empty: none. */
+  OPS_MAIL_TO: z.string().default(''),
+  MAIL_RETENTION_DAYS: int(365, 30, 3650),
+  TICKET_RETENTION_DAYS: int(365, 30, 3650),
+  METRICS_RETENTION_DAYS: int(730, 60, 3650),
+  /** Smaller groups are never shown on their own. */
+  INSIGHTS_MIN_GROUP: int(5, 5, 100),
+  /** Packages of the Intelligence Export. Empty: the export is off. */
+  EXPORT_DIR: z.string().default(''),
+  EXPORT_RETENTION_DAYS: int(14, 1, 90),
+  /** Written by the health check of the server (root), read by this service. */
+  HOST_STATUS_FILE: z.string().default(''),
   MEDIA_DIR: z.string().default(''),
   /** Optional: serve the built web app from here (development and tests; nginx does it in production). */
   WEB_ROOT: z.string().default(''),
@@ -74,7 +108,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (live && !c.APP_ORIGIN.startsWith('https://')) problems.push('APP_ORIGIN muss mit https:// beginnen');
   if (c.APP_ENV === 'alpha' && c.REGISTRATION === 'open') problems.push('Die geschlossene Alpha erlaubt keine offene Registrierung');
   if (live && c.REGISTRATION === 'open' && !c.PUBLIC_RELEASE_APPROVED) problems.push('Offene Registrierung erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
-  if (live && c.REGISTRATION === 'open' && !c.SMTP_URL) problems.push('Offene Registrierung braucht E-Mail-Bestätigung (SMTP_URL)');
+  if (live && c.REGISTRATION === 'open' && (!(c.RESEND_API_KEY || c.SMTP_URL) || c.MAIL_MODE !== 'live')) problems.push('Offene Registrierung braucht E-Mail-Bestätigung (RESEND_API_KEY)');
   if (live && c.FEATURE_PRIVATE_IMAGES && !c.PUBLIC_RELEASE_APPROVED) problems.push('Private Bilder erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
   if (live && c.FEATURE_SIGNAL && !c.PUBLIC_RELEASE_APPROVED) problems.push('ONYVIQ Signal erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
   if (live && c.PROOF_PROVIDER === 'test') problems.push('PROOF_PROVIDER=test ist ein Testverfahren ohne Beweiskraft und im Betrieb nicht zulässig');
@@ -83,10 +117,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (live && !c.REQUIRE_TEAM_MFA) problems.push('Teamrollen brauchen in Alpha und Produktion eine Zwei-Faktor-Anmeldung');
   if (c.APP_ENV === 'production' && (!c.IMPRINT_URL || !c.PRIVACY_URL || !c.TERMS_URL)) problems.push('IMPRINT_URL, PRIVACY_URL und TERMS_URL fehlen');
   if (c.FEATURE_PRIVATE_IMAGES && !c.MEDIA_DIR) problems.push('MEDIA_DIR fehlt');
-  if (c.SMTP_URL && !c.MAIL_FROM) problems.push('MAIL_FROM fehlt');
+  if (c.RESEND_API_KEY && c.SMTP_URL) problems.push('Entweder RESEND_API_KEY oder SMTP_URL, nicht beides');
+  if ((c.RESEND_API_KEY || c.SMTP_URL) && !/^([^<>\r\n]{1,60}<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/.test(c.MAIL_FROM)) problems.push('MAIL_FROM fehlt oder ist keine Adresse');
+  if (c.MAIL_MODE === 'test' && (c.RESEND_API_KEY || c.SMTP_URL) && !c.MAIL_TEST_TO) problems.push('MAIL_MODE=test braucht MAIL_TEST_TO');
+  if (live && c.RESEND_API_URL !== 'https://api.resend.com') problems.push('RESEND_API_URL ist nur für Tests');
   if (c.VAPID_PUBLIC_KEY && (!c.VAPID_PRIVATE_KEY || !c.VAPID_SUBJECT)) problems.push('VAPID_PRIVATE_KEY und VAPID_SUBJECT fehlen');
   if (problems.length) throw new Error(`Konfiguration abgelehnt: ${problems.join('; ')}`);
   return c;
 }
+
+/** Domain of all own mail addresses. */
+export const mailDomain = (c: Config) => c.MAIL_DOMAIN || (/@([^\s>]+)>?$/.exec(c.MAIL_FROM)?.[1] ?? '').toLowerCase();
 
 export const secureCookies = (c: Config) => c.APP_ORIGIN.startsWith('https://');

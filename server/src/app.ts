@@ -26,7 +26,8 @@ import * as events from './events';
 import * as games from './games';
 import { housekeeping } from './housekeeping';
 import { Hub, type Conn } from './hub';
-import { createMailer, type Mailer } from './mail';
+import { createTransport, type Transport } from './mail';
+import { Outbox } from './outbox';
 import * as media from './media';
 import * as modules from './modules';
 import * as monitor from './monitor';
@@ -40,6 +41,9 @@ import * as rooms from './rooms';
 import { authenticate, may, readCookie, requestToken, setCookie, cookieName, type Me } from './session';
 import * as reputation from './reputation';
 import * as signal from './signal';
+import { extraRoutes, platformJobs } from './routes';
+import { readHost } from './host';
+import { count, Stats } from './stats';
 import { Buckets } from './throttle';
 import * as trust from './trust';
 
@@ -65,7 +69,7 @@ const interests = z.array(z.enum(INTERESTS)).max(INTERESTS.length).transform((x)
 const password = z.string().max(400);
 const none = z.object({}).loose();
 
-export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; push?: ConstructorParameters<typeof Pusher>[4]; version?: string; proofs?: ProofProvider[] } = {}): Promise<App> {
+export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Transport | null; push?: ConstructorParameters<typeof Pusher>[4]; version?: string; proofs?: ProofProvider[] } = {}): Promise<App> {
   const server = fastify({
     logger: opts.log ? false : { level: cfg.LOG_LEVEL },
     logController: new LogController({ disableRequestLogging: true }),
@@ -75,7 +79,13 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     requestTimeout: 15_000,
     forceCloseConnections: true,
   });
-  const log: Log = opts.log ?? server.log;
+  const lines: Log = opts.log ?? server.log;
+  // Warnings are kept a while without personal data, for the export.
+  const keep = (level: 'warn' | 'error') => (o: object, m?: string) => {
+    monitor.remember(level, o, m);
+    lines[level](o, m);
+  };
+  const log: Log = { info: (o, m) => lines.info(o, m), warn: keep('warn'), error: keep('error') };
   const counters = { messages: 0, errors: 0, rejected: 0, dropped: 0 };
   const db = new Db(cfg.DATABASE_URL, cfg.DB_POOL, (e) => log.warn({ err: e.message }, 'idle database connection lost'));
   const hub = new Hub({
@@ -90,7 +100,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
         .catch((e: Error) => log.warn({ err: e.message }, 'presence update failed')),
   });
   const people = new People(db, hub.isOnline);
-  const ctx: Ctx = { cfg, db, hub, people, log, counters, modules: new modules.Modules(cfg), proofs: new Proofs(cfg, opts.proofs), areasOpen: false, challenges: new Map(), keys: new Keys(cfg.APP_SECRET), mail: opts.mailer ?? createMailer(cfg), push: new Pusher(cfg, db, hub, people, opts.push) };
+  const ctx: Ctx = { cfg, version: opts.version ?? 'dev', stats: new Stats(() => ctx.modules.on('insights')), db, hub, people, log, counters, modules: new modules.Modules(cfg), proofs: new Proofs(cfg, opts.proofs), areasOpen: false, challenges: new Map(), keys: new Keys(cfg.APP_SECRET), mail: new Outbox(() => ctx, opts.transport === undefined ? createTransport(cfg) : opts.transport), push: new Pusher(cfg, db, hub, people, opts.push) };
 
   await ctx.modules.load(db);
   await areas.loadAreas(ctx);
@@ -122,6 +132,13 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     if (closing && req.url !== '/healthz') return reply.code(503).header('connection', 'close').send({ error: 'unavailable', message: 'Der Server startet gerade neu.' });
     busy++;
     reply.raw.once('close', () => busy--);
+  });
+
+  server.addHook('onResponse', async (req, reply) => {
+    if (!req.url.startsWith('/api')) return;
+    ctx.stats.http(reply.statusCode, reply.elapsedTime);
+    if (reply.statusCode === 429) count(ctx, 'security.limited');
+    if (reply.statusCode === 401 && req.url === '/api/login') count(ctx, 'security.login-refused');
   });
 
   server.addHook('onSend', async (_req, reply) => {
@@ -226,7 +243,17 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     'POST',
     '/register',
     { body: z.object({ nick: z.string().max(60), birthDate: z.string().max(10), email: z.string().max(254), password, adultConfirmed: z.boolean(), termsAccepted: z.boolean(), invite: z.string().max(40).optional(), interests: interests.default([]) }) },
-    async ({ body, req, reply }) => start(reply, await account.register(ctx, body, req.ip, req.headers['user-agent'])),
+    async ({ body, req, reply }) => {
+      let token: string;
+      try {
+        token = await account.register(ctx, body, req.ip, req.headers['user-agent']);
+      } catch (e) {
+        if (e instanceof AppError) count(ctx, 'register.refused');
+        throw e;
+      }
+      count(ctx, 'register.done');
+      return start(reply, token);
+    },
   );
   open('POST', '/login', { body: z.object({ email: z.string().max(254), password, code: z.string().max(30).optional() }) }, async ({ body, req, reply }) => start(reply, await account.login(ctx, body, req.ip, req.headers['user-agent'])));
   open('POST', '/password/forgot', { body: z.object({ email: z.string().max(254) }) }, ({ body, req }) => account.requestReset(ctx, body.email, req.ip));
@@ -240,11 +267,17 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   open('POST', '/faults', { body: z.object({ message: z.string().max(500), place: z.string().max(200).default(''), version: z.string().max(40).default('') }) }, async ({ body, req }) => {
     if (faults.take(req.ip)) await monitor.recordFault(ctx, 'app', body);
   });
+  open('POST', '/email/confirm', { body: z.object({ token: z.string().max(100) }) }, ({ body }) => account.confirmEmailChange(ctx, body.token));
   open('POST', '/verify', { body: z.object({ token: z.string().max(100) }) }, ({ body }) => account.verifyEmail(ctx, body.token));
 
   /* ------------------------------------------------------------- account */
 
-  route('GET', '/bootstrap', { evenIfLocked: true }, (me) => account.bootstrap(ctx, me));
+  route('GET', '/bootstrap', { evenIfLocked: true }, async (me) => {
+    const b = await account.bootstrap(ctx, me);
+    await ctx.stats.active(ctx, { id: me.id, createdAt: me.row.created_at, counted: b.me.prefs.statistics });
+    return b;
+  });
+  route('POST', '/email', { body: z.object({ password, email: z.string().max(254) }) }, (me, { body }) => account.requestEmailChange(ctx, me, body));
   route('POST', '/logout', { evenIfLocked: true }, async (me, { reply }) => {
     await db.run('delete from sessions where id = $1', [me.sessionId]);
     hub.closeWhere((x) => x.sessionId === me.sessionId);
@@ -510,9 +543,13 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   route('POST', '/council/accounts/:user/roles', { body: z.object({ role: z.enum(Object.keys(ROLE_PERMISSIONS) as Role[]), roomId: channelId.optional(), areaId: key.optional(), reason }) }, (me, { p, body }) => council.grantRole(ctx, me, p.user!, body.role, body, body.reason));
   route('POST', '/council/roles/:grant/revoke', { body: z.object({ reason }) }, (me, { p, body }) => council.revokeRole(ctx, me, p.grant!, body.reason));
   route('GET', '/council/invites', {}, (me) => council.listInvites(ctx, me));
-  route('POST', '/council/invites', { body: z.object({ label: z.string().trim().max(60).default(''), maxUses: z.number().int().min(1).max(100).default(1), days: z.number().int().min(1).max(60).default(14) }) }, async (me, { body }) => {
+  route('POST', '/council/invites', { body: z.object({ label: z.string().trim().max(60).default(''), maxUses: z.number().int().min(1).max(100).default(1), days: z.number().int().min(1).max(60).default(14), email: z.string().trim().max(254).optional() }) }, async (me, { body }) => {
     await requirePermission(db, me, 'invite.manage', { action: 'invite.create', objectType: 'invite', objectId: '*' });
-    return db.tx((q) => council.createInvite(q, me, body.label, body.maxUses, body.days));
+    if (body.email && !ctx.mail.enabled) throw new AppError(503, 'mail_off', 'Der E-Mail-Versand ist noch nicht eingerichtet.');
+    // An invitation by mail is for one person.
+    const code = await db.tx((q) => council.createInvite(q, me, body.label, body.email ? 1 : body.maxUses, body.days));
+    if (body.email) await council.mailInvite(ctx, me, body.email, typeof code === 'string' ? code : (code as { code: string }).code, body.days);
+    return code;
   });
   route('DELETE', '/council/invites/:invite', {}, (me, { p }) => council.revokeInvite(ctx, me, p.invite!));
   route('GET', '/council/audit', { query: z.object({ before: cursor.optional(), q: z.string().trim().max(60).optional(), outcome: z.enum(['success', 'denied', 'error']).optional() }) }, (me, { query }) => council.listAudit(ctx, me, query));
@@ -522,6 +559,9 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     if (!may(me, 'user.suspend')) throw forbidden();
     return { ...(await metrics()), ...(await monitor.overview(ctx)), registration: cfg.REGISTRATION, figures: await trust.figures(ctx), modules: { signal: ctx.modules.on('signal'), games: ctx.modules.on('games'), privateImages: ctx.modules.on('private-images'), mail: ctx.mail.enabled, push: ctx.push.enabled } };
   });
+
+  extraRoutes({ server, ctx, open, route, module: (m) => (owner = m) });
+  owner = undefined;
 
   /* ----------------------------------------------------------- operation */
 
@@ -593,7 +633,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   });
 
   function connect(ws: WebSocket, me: Me) {
-    const conn = hub.add(ws, me.id, me.sessionId, canSomewhere(me.actor, 'report.read') || canSomewhere(me.actor, 'trust.review') || may(me, 'trust.appeal'));
+    const conn = hub.add(ws, me.id, me.sessionId, canSomewhere(me.actor, 'report.read') || canSomewhere(me.actor, 'trust.review') || may(me, 'trust.appeal') || may(me, 'council.access'));
     ws.on('pong', () => (conn.alive = true));
     ws.on('close', () => hub.remove(conn));
     ws.on('error', () => ws.terminate());
@@ -665,12 +705,15 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
   const sample = async () => {
     const m = await metrics();
     const now = { ...counters };
-    await monitor.saveSample(ctx, { ...m, messages: now.messages - last.messages, errors: now.errors - last.errors, dropped: now.dropped - last.dropped });
+    await monitor.saveSample(ctx, { ...m, messages: now.messages - last.messages, errors: now.errors - last.errors, dropped: now.dropped - last.dropped }, { ...(await readHost(cfg.EXPORT_DIR || '/')), ...ctx.stats.takeWindow(), dbConnections: db.pool.totalCount - db.pool.idleCount });
     last = now;
     loop.reset();
   };
   const observe = () => sample().catch((e: Error) => log.warn({ err: e.message }, 'sample failed'));
-  const timers = cfg.APP_ENV === 'test' ? [] : [setInterval(tidy, 3600_000), setTimeout(tidy, 30_000), setInterval(remind, 60_000), setInterval(observe, 300_000), setTimeout(observe, 20_000)];
+  // One clock for everything that is due each minute, and what the last run left behind.
+  const jobs = platformJobs(ctx);
+  count(ctx, 'server.start');
+  const timers = cfg.APP_ENV === 'test' ? [] : [setInterval(jobs, 60_000), setTimeout(jobs, 5_000), setInterval(tidy, 3600_000), setTimeout(tidy, 30_000), setInterval(remind, 60_000), setInterval(observe, 300_000), setTimeout(observe, 20_000)];
   timers.forEach((t) => t.unref());
 
   return {
@@ -684,6 +727,8 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
       hub.shutdown();
       // Less than the ten seconds after which main.ts gives up.
       for (const end = Date.now() + 6000; busy > 0 && Date.now() < end; ) await new Promise((r) => setTimeout(r, 10));
+      await ctx.mail.stop();
+      await ctx.stats.flush(ctx).catch(() => {});
       if (busy > 0) log.warn({ busy }, 'requests cut by the shutdown');
       await server.close();
       wss.close();

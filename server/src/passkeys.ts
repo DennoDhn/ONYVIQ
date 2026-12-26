@@ -1,6 +1,6 @@
 import { createPublicKey, randomBytes, verify as verifySignature, type KeyObject } from 'node:crypto';
 import type { Id } from '../../src/domain/types';
-import { confirmPassword } from './account';
+import { confirmPassword, securityMail } from './account';
 import { sha256 } from './crypto';
 import type { Ctx } from './ctx';
 import { isUniqueViolation } from './db';
@@ -134,6 +134,7 @@ export async function finishCreate(c: Ctx, me: Me, input: NewPasskey) {
   }
   ring(c, me.id);
   c.hub.closeWhere((x) => x.sessionId === me.sessionId, 4000, 'rights changed');
+  await securityMail(c, me.id, 'Ein neuer Passkey wurde hinzugefügt.');
 }
 
 /* ---------------------------------------------------------------- sign-in */
@@ -192,4 +193,5 @@ export async function remove(c: Ctx, me: Me, id: Id, password: string) {
   ring(c, me.id);
   c.hub.closeWhere((x) => ended.has(x.sessionId));
   c.hub.closeWhere((x) => x.sessionId === me.sessionId, 4000, 'rights changed');
+  await securityMail(c, me.id, 'Ein Passkey wurde entfernt.');
 }

@@ -2,10 +2,14 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Ctx } from './ctx';
 import { tidyGames } from './games';
+import { keepDaily } from './insights';
+import { tidyMail } from './mailroom';
 import { eraseUser } from './privacy';
 import { updateReputation } from './reputation';
 import { tidyRooms } from './rooms';
 import { tidySignal } from './signal';
+import { rollup } from './stats';
+import { tidyTickets } from './support';
 import { tidyTrust } from './trust';
 
 /** Deadlines and retention. Runs hourly in the service; every step is safe to repeat. */
@@ -54,6 +58,10 @@ export async function housekeeping(c: Ctx) {
   report.rooms = await tidyRooms(c);
   report.access = await tidyTrust(c);
   report.ranks = await updateReputation(c);
+  report.mail = await tidyMail(c);
+  report.tickets = await tidyTickets(c);
+  await keepDaily(c);
+  await rollup(c);
   report.games = await tidyGames(c);
   report.signal = await tidySignal(c);
 

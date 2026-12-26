@@ -2,12 +2,13 @@ import type { Config } from './config';
 import type { Keys } from './crypto';
 import type { Db } from './db';
 import type { Hub } from './hub';
-import type { Mailer } from './mail';
+import type { Outbox } from './outbox';
 import type { Modules } from './modules';
 import type { Proofs } from './proofs';
 import type { Challenges } from './passkeys';
 import type { People } from './people';
 import type { Pusher } from './push';
+import type { Stats } from './stats';
 
 export interface Log {
   info(o: object, m?: string): void;
@@ -18,9 +19,10 @@ export interface Log {
 /** Everything a service needs. One instance per process, no globals. */
 export interface Ctx {
   cfg: Config;
+  version: string;
   db: Db;
   keys: Keys;
-  mail: Mailer;
+  mail: Outbox;
   hub: Hub;
   people: People;
   push: Pusher;
@@ -30,6 +32,7 @@ export interface Ctx {
   proofs: Proofs;
   /** Open passkey questions, see `passkeys.ts`. */
   challenges: Challenges;
+  stats: Stats;
   log: Log;
   counters: { messages: number; errors: number; rejected: number; dropped: number };
 }

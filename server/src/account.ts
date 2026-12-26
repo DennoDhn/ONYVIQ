@@ -1,4 +1,4 @@
-import { isUnderAge, isWeakPassword, PASSWORD_MAX, PASSWORD_MIN, UNDER_AGE_MESSAGE, validateAccount, type AccountInput } from '../../src/domain/registration';
+import { isUnderAge, isWeakPassword, validateEmail, PASSWORD_MAX, PASSWORD_MIN, UNDER_AGE_MESSAGE, validateAccount, type AccountInput } from '../../src/domain/registration';
 import { sanitizePrefs } from '../../src/domain/prefs';
 import { nickKey, normalizeInput, validateNick } from '../../src/domain/text';
 import type { Id, Interest, PresenceState, TitleId, UserPreferences } from '../../src/domain/types';
@@ -13,6 +13,8 @@ import { isUniqueViolation, type Q, type Row } from './db';
 import { upcoming } from './events';
 import { listConversations, pushConversation } from './direct';
 import { AppError, conflict, forbidden, invalid, notFound } from './errors';
+import { templates } from './mailTemplates';
+import { mailMac } from './outbox';
 import { note, ring, unseen } from './notices';
 import { createSession, type Me } from './session';
 import { clearThrottle, throttle } from './throttle';
@@ -80,27 +82,26 @@ export async function nickAvailable(c: Ctx, nick: string, selfId?: Id): Promise<
 
 /* ------------------------------------------------------------ mail tokens */
 
-export async function mailToken(q: Q, userId: Id, purpose: 'verify' | 'reset', hours: number) {
+export async function mailToken(q: Q, userId: Id, purpose: 'verify' | 'reset' | 'email', hours: number, value?: string) {
   const token = newToken();
   await q.run('delete from email_tokens where user_id = $1 and purpose = $2', [userId, purpose]);
-  await q.run('insert into email_tokens (token_hash, user_id, purpose, expires_at) values ($1, $2, $3, now() + make_interval(hours => $4))', [sha256(token), userId, purpose, hours]);
+  await q.run('insert into email_tokens (token_hash, user_id, purpose, expires_at, value) values ($1, $2, $3, now() + make_interval(hours => $4), $5)', [sha256(token), userId, purpose, hours, value ?? null]);
   return token;
 }
-
-/** Mail problems are logged but never undo the action that triggered them. */
-async function mail(c: Ctx, to: string, subject: string, text: string) {
-  try {
-    await c.mail.send(to, subject, text);
-  } catch (e) {
-    c.log.error({ err: (e as Error).message }, 'mail failed');
-  }
-}
+/** One key per link: asking again gives a new link and so a new mail, repeating the same one does not. */
+export const tokenKey = (token: string) => `token:${sha256(token).toString('base64url').slice(0, 32)}`;
 
 export async function sendVerification(c: Ctx, userId: Id, email: string) {
   if (!c.mail.enabled) return;
   await throttle(c.db, `verify:${userId}`, 5, 86_400);
   const token = await mailToken(c.db, userId, 'verify', 48);
-  await mail(c, email, 'Bitte bestätige deine E-Mail-Adresse', `Willkommen bei ONYVIQ.\n\nBestätige deine Adresse mit diesem Link (48 Stunden gültig):\n${c.cfg.APP_ORIGIN}/#/verify/${token}\n\nDu hast dich nicht angemeldet? Dann ignoriere diese Nachricht.`);
+  await c.mail.post({ key: tokenKey(token), kind: 'verify', to: email, userId, hours: 48, content: templates.verify(`${c.cfg.APP_ORIGIN}/#/verify/${token}`) });
+}
+
+/** Tells the owner of an account by mail as well: whoever took over a session cannot remove that. */
+export async function securityMail(c: Ctx, userId: Id, what: string) {
+  const u = await c.db.one('select email from users where id = $1 and email is not null', [userId]);
+  if (u) await c.mail.post({ key: `security:${userId}:${Date.now()}`, kind: 'security', to: u.email, userId, content: templates.security(what, c.cfg.APP_ORIGIN) });
 }
 
 const takeToken = (q: Q, token: string, purpose: string) =>
@@ -122,7 +123,57 @@ export async function requestReset(c: Ctx, email: string, ip: string) {
   const u = await c.db.one(`select id, email from users where email_key = $1 and status <> 'deleted'`, [key]);
   if (!u) return;
   const token = await mailToken(c.db, u.id, 'reset', 1);
-  void mail(c, u.email, 'Neues Passwort festlegen', `Mit diesem Link legst du ein neues Passwort fest (1 Stunde gültig):\n${c.cfg.APP_ORIGIN}/#/reset/${token}\n\nDu hast das nicht angefordert? Dann musst du nichts tun.`);
+  // Not awaited: the time an answer takes must not tell whether the address is known.
+  void c.mail.post({ key: tokenKey(token), kind: 'reset', to: u.email, userId: u.id, hours: 1, content: templates.reset(`${c.cfg.APP_ORIGIN}/#/reset/${token}`) });
+}
+
+/* ------------------------------------------------------ change of address */
+
+/** The new address counts only after it was confirmed from its own inbox. The old one is told right away. */
+export async function requestEmailChange(c: Ctx, me: Me, input: { password: string; email: string }): Promise<{ sent: true }> {
+  if (!c.mail.enabled) throw new AppError(503, 'mail_off', 'Der E-Mail-Versand ist noch nicht eingerichtet. Bitte wende dich an das Team.');
+  await confirmPassword(c, me, input.password);
+  const email = input.email.trim();
+  const key = emailKey(email);
+  const bad = validateEmail(email);
+  if (bad) throw invalid(bad, { fields: { email: bad } });
+  if (key === me.row.email_key) throw invalid('Das ist schon deine Adresse.', { fields: { email: 'Das ist schon deine Adresse.' } });
+  await throttle(c.db, `email-change:${me.id}`, 3, 86_400, 'Heute sind keine weiteren Änderungen möglich.');
+  const token = newToken();
+  const taken = await c.db.one('select 1 from users where email_key = $1', [key]);
+  const barred = await c.db.one('select 1 from barred_identities where email_mac = $1 and expires_at > now()', [c.keys.pseudonym('email', key)]);
+  // Never tells whether somebody else uses the address: the answer is the same, only no mail arrives.
+  if (!taken && !barred) {
+    const link = await mailToken(c.db, me.id, 'email', 24, email);
+    await c.mail.post({ key: tokenKey(link), kind: 'email-confirm', to: email, userId: me.id, hours: 24, content: templates.emailConfirm(`${c.cfg.APP_ORIGIN}/#/email/${link}`) });
+  }
+  await c.mail.post({ key: `email-requested:${tokenKey(token)}`, kind: 'email-requested', to: me.row.email, userId: me.id, content: templates.emailRequested(c.cfg.APP_ORIGIN) });
+  return { sent: true };
+}
+
+export async function confirmEmailChange(c: Ctx, token: string) {
+  const gone = () => invalid('Dieser Link ist abgelaufen oder wurde schon benutzt.');
+  const done = await c.db
+    .tx(async (q) => {
+      const t = await q.one(`update email_tokens set used_at = now() where token_hash = $1 and purpose = 'email' and used_at is null and expires_at > now() returning user_id, value`, [sha256(token)]);
+      if (!t?.value) throw gone();
+      const old = (await q.one(`select email from users where id = $1 and status <> 'deleted' for update`, [t.user_id]))?.email as string | undefined;
+      if (!old) throw gone();
+      await q.run('update users set email = $2, email_key = $3, email_verified_at = now() where id = $1', [t.user_id, t.value, emailKey(t.value)]);
+      // Links sent to the old address end here.
+      await q.run('delete from email_tokens where user_id = $1', [t.user_id]);
+      await note(q, t.user_id, { kind: 'security', text: 'Deine E-Mail-Adresse wurde geändert. Das warst nicht du? Ändere sofort dein Passwort.', url: '/profile' });
+      // The newsletter was agreed to for the old address. It does not move along.
+      await q.run('delete from newsletter_subscribers where user_id = $1', [t.user_id]);
+      return { userId: t.user_id as Id, old };
+    })
+    .catch((e: unknown) => {
+      if (isUniqueViolation(e)) throw gone();
+      throw e;
+    });
+  ring(c, done.userId);
+  c.hub.toUser(done.userId, { t: 'me' });
+  await c.mail.post({ key: `email-changed:${tokenKey(token)}`, kind: 'email-changed', to: done.old, userId: done.userId, content: templates.emailChanged(c.cfg.APP_ORIGIN) });
 }
 
 function assertPassword(password: string, context: string[]) {
@@ -142,6 +193,7 @@ export async function setPassword(c: Ctx, userId: Id, password: string, keepSess
   });
   ring(c, userId);
   c.hub.closeWhere((x) => x.userId === userId && x.sessionId !== keepSession);
+  await c.mail.post({ key: `password:${userId}:${Date.now()}`, kind: 'password-changed', to: u!.email, userId, content: templates.passwordChanged(c.cfg.APP_ORIGIN) });
 }
 
 export async function resetPassword(c: Ctx, token: string, password: string) {
@@ -222,6 +274,7 @@ export async function enableTotp(c: Ctx, me: Me, code: string): Promise<{ recove
   ring(c, me.id);
   c.hub.closeWhere((x) => x.userId === me.id && x.sessionId !== me.sessionId);
   c.hub.closeWhere((x) => x.sessionId === me.sessionId, 4000, 'rights changed');
+  await securityMail(c, me.id, 'Der zweite Faktor wurde eingeschaltet.');
   return { recovery };
 }
 
@@ -235,6 +288,7 @@ export async function disableTotp(c: Ctx, me: Me, password: string) {
   });
   ring(c, me.id);
   c.hub.closeWhere((x) => x.userId === me.id, 4000, 'rights changed');
+  await securityMail(c, me.id, 'Der zweite Faktor wurde ausgeschaltet.');
 }
 
 /* ---------------------------------------------------------------- profile */
@@ -321,6 +375,8 @@ export async function bootstrap(c: Ctx, me: Me) {
       deletionAt: (me.row.status === 'deletion_pending' ? me.row.deletion_at : null) as number | null,
       sanctions: me.sanctions,
       prefs: sanitizePrefs(me.row.prefs),
+      /** Mails to this address come back. Without that hint a forgotten password would be a dead end. */
+      mailProblem: c.mail.enabled && !!(await c.db.one('select 1 from mail_suppressions where mac = $1', [mailMac(c, me.row.email)])),
     },
     profile: await ownProfile(c, me.id),
     serverTime: Date.now(),
@@ -370,6 +426,10 @@ export const features = (c: Ctx) => ({
   signal: c.modules.on('signal'),
   games: c.modules.on('games'),
   communities: c.modules.on('communities'),
+  support: c.modules.on('support'),
+  wishes: c.modules.on('wishes'),
+  newsletter: c.modules.on('newsletter') && c.mail.enabled,
+  statistics: c.modules.on('insights'),
   /** True only when there is a service that can really check something. */
   trust: c.modules.on('trust') && c.proofs.accepted().length > 0,
   safeZone: c.modules.on('safe-zone') && c.areasOpen,

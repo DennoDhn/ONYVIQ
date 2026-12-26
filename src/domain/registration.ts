@@ -25,6 +25,8 @@ export interface RegistrationInput {
 export type RegistrationField = keyof RegistrationInput;
 export type RegistrationErrors = Partial<Record<RegistrationField, string>>;
 
+export const validateEmail = (email: string): string | undefined => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && email.trim().length <= 254 ? undefined : 'Bitte gib eine gültige E-Mail-Adresse an.');
+
 /** Full years between a birth date and `now` (local calendar). Null for invalid or future dates. */
 export function ageOn(birthDate: string, now: Date = new Date()): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate);
@@ -55,7 +57,8 @@ export function validateRegistration(input: RegistrationInput, takenNicks: reado
   if (age === null) e.birthDate = 'Bitte gib ein gültiges Geburtsdatum an.';
   else if (age < MIN_AGE) e.birthDate = UNDER_AGE_MESSAGE;
   else if (age > 120) e.birthDate = 'Bitte prüfe das Geburtsdatum.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) e.email = 'Bitte gib eine gültige E-Mail-Adresse an.';
+  const email = validateEmail(input.email);
+  if (email) e.email = email;
   if (input.password.length < 10) e.password = 'Mindestens 10 Zeichen.';
   if (!input.adultConfirmed) e.adultConfirmed = `Bitte bestätige, dass du mindestens ${MIN_AGE} Jahre alt bist.`;
   if (!input.termsAccepted) e.termsAccepted = 'Bitte stimme den Nutzungsbedingungen zu.';

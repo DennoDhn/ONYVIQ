@@ -561,3 +561,15 @@ export async function tidyRooms(c: Ctx): Promise<number> {
   return over.length + quiet.length;
 }
 
+
+let busyRooms: { at: number; list: { id: Id; level: 1 | 2 | 3 }[] } | undefined;
+/** How lively open rooms were in the last day, in three steps. Protected rooms are not part of it. */
+export async function activity(c: Ctx) {
+  if (busyRooms && Date.now() - busyRooms.at < 60_000 && c.cfg.APP_ENV !== 'test') return busyRooms.list;
+  const rows = await c.db.rows(
+    `select m.channel_id as id, count(*) as n from messages m join rooms r on r.id = m.channel_id
+      where m.created_at > now() - interval '24 hours' and m.kind = 'user' and r.kind in ('open', 'moderated') and r.area_id is null and r.status = 'active' group by m.channel_id`,
+  );
+  busyRooms = { at: Date.now(), list: rows.map((r) => ({ id: r.id as Id, level: r.n >= 50 ? 3 : r.n >= 10 ? 2 : 1 })) };
+  return busyRooms.list;
+}

@@ -38,6 +38,16 @@ export async function recordFault(c: Pick<Ctx, 'db'>, source: 'app' | 'server', 
   );
 }
 
+/** Warnings of this process for the export. Scrubbed before they are kept, gone after a restart. */
+const kept: { at: string; level: 'warn' | 'error'; message: string; detail: string }[] = [];
+export function remember(level: 'warn' | 'error', o: object, message = '') {
+  const { err, code, route } = o as { err?: unknown; code?: unknown; route?: unknown };
+  // Known fields only: whatever else a line carries stays in the journal of the server.
+  kept.push({ at: new Date().toISOString().slice(0, 16) + 'Z', level, message: scrub(message), detail: scrub([route, code, typeof err === 'string' ? err : ''].filter(Boolean).join(' ')) });
+  if (kept.length > 300) kept.shift();
+}
+export const recentLogs = () => [...kept];
+
 export interface Sample {
   rssMb: number;
   heapMb: number;
@@ -49,8 +59,24 @@ export interface Sample {
   dbMb: number;
 }
 
-export const saveSample = (c: Ctx, s: Sample) =>
-  c.db.run('insert into ops_samples (rss_mb, heap_mb, connections, loop_p99_ms, messages, errors, dropped, db_mb) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict do nothing', [s.rssMb, s.heapMb, s.connections, s.loopP99Ms, s.messages, s.errors, s.dropped, s.dbMb]);
+export interface HostSample {
+  cpuPct?: number;
+  load1?: number;
+  memTotalMb?: number;
+  memFreeMb?: number;
+  swapUsedMb?: number;
+  diskTotalMb?: number;
+  diskFreeMb?: number;
+  p95: number;
+  requests: number;
+  dbConnections: number;
+}
+export const saveSample = (c: Ctx, s: Sample, h: HostSample) =>
+  c.db.run(
+    `insert into ops_samples (rss_mb, heap_mb, connections, loop_p99_ms, messages, errors, dropped, db_mb, cpu_pct, load1, mem_total_mb, mem_free_mb, swap_used_mb, disk_total_mb, disk_free_mb, p95_ms, requests, db_connections, queue)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, (select count(*) from mail_outbox where status in ('queued', 'sending'))) on conflict do nothing`,
+    [s.rssMb, s.heapMb, s.connections, s.loopP99Ms, s.messages, s.errors, s.dropped, s.dbMb, h.cpuPct ?? null, h.load1 ?? null, h.memTotalMb ?? null, h.memFreeMb ?? null, h.swapUsedMb ?? null, h.diskTotalMb ?? null, h.diskFreeMb ?? null, h.p95, h.requests, h.dbConnections],
+  );
 
 /** The course of one day in half hours, and the faults of two weeks. */
 export async function overview(c: Ctx) {
