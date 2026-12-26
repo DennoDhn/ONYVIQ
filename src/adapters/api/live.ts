@@ -168,7 +168,7 @@ sessionHooks.onLocked = () => {
 type ServerEvent =
   | { t: 'ready'; version: string }
   | { t: 'refused'; c: Id; message: string }
-  | { t: 'msgs'; c: Id; items: Message[]; people: PublicProfile[] }
+  | { t: 'msgs'; c: Id; items: Message[]; people: PublicProfile[]; revs?: number[] }
   | { t: 'typing'; c: Id; users: Id[] }
   | { t: 'count'; c: Id; online: number }
   | { t: 'people'; people: PublicProfile[] }
@@ -358,7 +358,7 @@ function handle(e: ServerEvent) {
       set((s) => ({ channelErrors: { ...s.channelErrors, [e.c]: e.message } }));
       break;
     case 'msgs':
-      receive(e.c, e.items, e.people);
+      receive(e.c, e.items, e.people, e.revs);
       stoppedTyping(e.c, e.items);
       break;
     case 'typing': {
@@ -464,8 +464,8 @@ function advance(st: Stream, revs: number[]) {
   while (st.ahead.delete(st.rev + 1)) st.rev++;
 }
 
-/** Closes a gap a moment later. While a request is under way, its end looks again. */
-function settle(c: Id, st: Stream, wait = 500) {
+/** Closes a gap a moment later, not everybody at the same time. While a request is under way, its end looks again. */
+function settle(c: Id, st: Stream, wait = 500 + Math.random() * 500) {
   clearTimeout(st.gap);
   if (st.seen > st.rev && !st.busy) st.gap = setTimeout(() => void catchUp(c), wait);
 }
@@ -498,13 +498,13 @@ export function asOwn(c: Id, items: Message[]): Message[] {
 }
 
 /** Applies changed messages, wherever they came from, and closes gaps a moment later. */
-export function receive(c: Id, raw: Message[], people: PublicProfile[] = []) {
+export function receive(c: Id, raw: Message[], people: PublicProfile[] = [], revs = raw.map((m) => m.rev ?? 0)) {
   const items = asOwn(c, raw);
   upsertProfiles(people.filter((p) => p.id !== get().me?.id));
   const st = streams.get(c);
   if (st?.early) st.early.push(...items);
   else if (st) {
-    advance(st, items.map((m) => m.rev ?? 0));
+    advance(st, revs);
     settle(c, st);
     mergeMessages(c, items);
   }

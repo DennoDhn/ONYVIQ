@@ -88,7 +88,7 @@ export function MessageList(p: Props) {
   const pendingCenter = useRef<Id | null>(null);
   const userUntil = useRef(0);
   const touchY = useRef<number | null>(null);
-  const barDrag = useRef(false);
+  const pressed = useRef<{ bar: boolean } | null>(null);
   const isTouch = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches, []);
 
   const indexOf = useCallback(
@@ -164,7 +164,7 @@ export function MessageList(p: Props) {
         return;
       }
     }
-    if (follow && !barDrag.current && performance.now() >= userUntil.current) {
+    if (follow && !pressed.current && performance.now() >= userUntil.current) {
       sc.scrollTop = sc.scrollHeight;
       return;
     }
@@ -174,7 +174,9 @@ export function MessageList(p: Props) {
     if (el) sc.scrollTop = el.offsetTop - a.offset;
   }, [follow, captureAnchor]);
 
+  const latestRestore = useRef(restore);
   useLayoutEffect(() => {
+    latestRestore.current = restore;
     restore();
   });
 
@@ -218,6 +220,8 @@ export function MessageList(p: Props) {
   const onScroll = () => {
     const sc = scroller.current;
     if (!sc) return;
+    // The list keeps its place under a finger: that is not the reader leaving the end.
+    if (pressed.current && !pressed.current.bar) return;
     captureAnchor();
     const dist = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
     if (follow && dist > LEAVE_EPS) {
@@ -285,11 +289,28 @@ export function MessageList(p: Props) {
     }
     if (e.key === 'PageUp' || e.key === 'ArrowUp' || e.key === 'Home') hold(500);
   };
+  // While a button or finger is down nothing moves under it, or a press in a busy chat would hit nothing.
   const onPointerDown = (e: React.PointerEvent) => {
     // A press on the scroller itself (not on a row) is the scrollbar.
-    if (e.pointerType !== 'mouse' || e.target !== e.currentTarget) return;
-    barDrag.current = true;
-    window.addEventListener('pointerup', () => ((barDrag.current = false), hold(300)), { once: true });
+    const bar = e.pointerType === 'mouse' && e.target === e.currentTarget;
+    const press = { bar };
+    captureAnchor();
+    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-id]');
+    if (row) anchor.current = { id: row.dataset.id!, offset: row.offsetTop - scroller.current!.scrollTop };
+    pressed.current = press;
+    const end = () => {
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (bar) hold(300);
+      // The click comes right after the release.
+      setTimeout(() => {
+        if (pressed.current !== press) return; // already the next press
+        pressed.current = null;
+        latestRestore.current();
+      });
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   };
 
   const toLatest = useCallback(() => {

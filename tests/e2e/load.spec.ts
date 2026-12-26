@@ -78,3 +78,47 @@ test('a reader can scroll up by touch or wheel while 50 messages per second arri
   const y2 = await page.locator(`[data-id="${first.id}"]`).evaluate((el) => el.getBoundingClientRect().top);
   expect(Math.abs(y2 - first.y)).toBeLessThan(4);
 });
+
+test('a press opens the message under the finger, even when others arrive before it is released', async ({ page, isMobile }) => {
+  await startAs(page, 'Amaro');
+  if (isMobile) await page.goto('./#/profile');
+  await page.getByRole('button', { name: /Demo Studio/ }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: /^10\/s$/ }).click();
+  await page.keyboard.press('Escape');
+  if (isMobile) await page.goto('./#/global');
+  await page.waitForTimeout(2000);
+  const box = (await page.locator('.mlist__scroller').boundingBox())!;
+  /** The message at a point; with `text` only well inside its words, not on a link in them. */
+  const under = ([x, y]: number[], text = false) =>
+    page.evaluate(
+      ([a, b, inside]) => {
+        const hits = (inside ? [-5, 0, 5] : [0]).map((d) => document.elementFromPoint(a as number, (b as number) + d));
+        const ids = hits.map((e) => (inside && (!e?.closest('.msg__text') || e.closest('button')) ? null : e?.closest<HTMLElement>('[data-id]')?.dataset.id));
+        return ids.every((v) => v === ids[0]) ? ids[0] : null;
+      },
+      [x, y, text] as const,
+    );
+  // Press on a text in the middle of the list, wherever it is just now.
+  let at = [0, 0];
+  let id: string | null | undefined;
+  for (let k = 0; !id && k < 40; k++) {
+    if (k) {
+      // Missed: let go elsewhere, so that nothing opens.
+      await page.mouse.move(box.x + 5, box.y - 5);
+      await page.mouse.up();
+    }
+    at = [box.x + 90, box.y + box.height / 2 + (k % 20) * 7];
+    await page.mouse.move(at[0]!, at[1]!);
+    await page.mouse.down();
+    id = await under(at, true);
+  }
+  expect(id).toBeTruthy();
+  await page.waitForTimeout(500);
+  expect(await under(at)).toBe(id);
+  await page.mouse.up();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  // Afterwards the list goes on at its end.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(() => page.locator('.mlist__scroller').evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight)).toBeLessThan(5);
+});

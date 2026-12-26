@@ -7,10 +7,11 @@ Bis v0.5.0 gab es nur die Demo ohne echte Konten und ohne echten Nachrichtenaust
 Stabilisierung vor der Installation. Keine neuen Module. Noch nicht in Betrieb.
 
 ### Verbessert
-- Start der App 115,6 statt 119,9 kB, seltene Funktionen laden bei Bedarf.
+- Start der App 115,8 statt 119,9 kB, seltene Funktionen laden bei Bedarf.
 - Vier ganze Nachrichten bei 200 % Zoom, einheitliche Council-Ansichten in allen drei Themes.
 - Der Server gibt den Speicher von Passwortprüfungen sofort zurück.
 - Das Release-Paket ist auf jedem Rechner Byte für Byte gleich.
+- Nach Abbrüchen und Störungen der Datenbank holt die App alles nach, auch in ruhigen Räumen.
 - `onyviq restore --new-server` baut nach Totalverlust einen neuen Server aus dem Backup auf. Rollback stellt auch die Dienstdateien zurück.
 - Kompakte [Anleitung für die Ersteinrichtung](docs/VPS_ERSTEINRICHTUNG.md).
 

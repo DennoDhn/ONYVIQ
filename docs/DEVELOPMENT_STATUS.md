@@ -52,7 +52,7 @@ Noch ist nichts „Abgenommen“, weil es noch keinen Zielserver gibt.
 | P1-06 | Echte Geräte und Browser | Extern blockiert | Safari- und Firefox-Engine in der CI; echte Geräte fehlen |
 | P1-07 | Barrierefreiheit | In Bearbeitung | axe und Tastaturweg ohne Befund; vier ganze Nachrichten bei 200 % Zoom (640 × 400); Rest: Screenreader |
 | P1-08 | Onboarding | Implementiert | Einladungslink, erste Schritte und feste Termine getestet; Test mit fünf Personen fehlt |
-| P1-09 | Ladegröße | Getestet | 115,6 kB gzip (vorher 119,9), Grenze 120 kB in jedem Build |
+| P1-09 | Ladegröße | Getestet | 115,8 kB gzip (vorher 119,9), Grenze 120 kB in jedem Build |
 | P1-10 | Betriebshandbuch | Implementiert | Probe durch eine zweite Person fehlt |
 | P2-01 | Private Bilder | Getestet | nur technische Grundlage, abgeschaltet |
 | P2-02 | CSS zusammenführen | In Bearbeitung | wirkungslose Regeln entfernt, 7 % kleiner statt der angestrebten 25 %; Bildvergleich ohne Abweichung |
@@ -83,6 +83,9 @@ Zusätzlich entstanden ist das Modul **Spiele** (kleine Runden im privaten Gespr
 - Die Registrierung beginnt oben. Die Demo-Kennzeichnung ist auch mobil sichtbar.
 - Lange offene Apps suchen regelmäßig nach neuen Versionen.
 - **Neu in v0.8.1:**
+  - Nach einer Unterbrechung konnte in einem ruhigen Raum die letzte Nachricht fehlen, bis die nächste kam. Das geschah, wenn das Nachholen fehlschlug oder die neueste Seite lud, während noch etwas eintraf.
+  - Antwortete die Datenbank beim Abonnieren eines Raums nicht, blieb die Verbindung offen, aber stumm. Jetzt verbindet sich die App neu.
+  - In einem belebten Chat rutschte der Verlauf unter dem Finger weg, und das Antippen einer Nachricht ging ins Leere.
   - In der Kontenverwaltung schloss sich das Fenster eines Kontos, wenn eine ältere Antwort der Liste verspätet eintraf oder das Konto durch die eigene Änderung aus dem Filter fiel.
   - Jede Anmeldung mit Passwort ließ Speicher beim Prozess, bis zu 115 MB. Es war kein Leck im Programm, sondern die Speicherverwaltung des Systems.
   - Bei 200 % Zoom und auf sehr kleinen Telefonen waren Teile der Navigation abgeschnitten.
@@ -115,7 +118,7 @@ Zusätzlich entstanden ist das Modul **Spiele** (kleine Runden im privaten Gespr
 - Kapazität auf dem VPS ist nicht gemessen ([Messwerte](TEST_REPORT.md#ressourcen)).
 - Das Alter ist eine Selbstauskunft. Für echte Nachweise fehlt der Anbieter.
 - Pseudonyme in der Safe Zone schützen vor anderen Mitgliedern, nicht vor Personen mit Zugang zur Datenbank.
-- Der Start der App nutzt 115,6 von 120 kB. Größere neue Funktionen gehören in nachgeladene Teile.
+- Der Start der App nutzt 115,8 von 120 kB. Größere neue Funktionen gehören in nachgeladene Teile.
 - Private Nachrichten sind nicht Ende-zu-Ende-verschlüsselt.
 - Ältere Nachrichten als die letzten 5.000 eines Raums findet die Suche nur nach ganzen Wörtern.
 - Bei sehr niedriger Ansicht (quer gehaltenes Telefon, 640 × 360) sind drei Nachrichten ganz und eine teilweise sichtbar.

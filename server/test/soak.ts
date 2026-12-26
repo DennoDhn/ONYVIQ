@@ -155,7 +155,7 @@ try {
       }
     };
     const upToDate = () => ws?.readyState === 1 && !busy && seen <= rev;
-    const settle = (wait = 500) => {
+    const settle = (wait = between(500, 1000)) => {
       clearTimeout(gap);
       if (seen > rev && !busy && ws && !left) gap = setTimeout(() => void page(), wait);
     };
@@ -177,7 +177,7 @@ try {
       rev = Math.max(rev, r.body.rev);
       for (const x of [...ahead]) if (x <= rev) ahead.delete(x);
       while (ahead.delete(rev + 1)) rev++;
-      settle(r.body.reset ? 0 : 500);
+      settle(r.body.reset ? 0 : undefined);
     };
     const connect = async () => {
       for (let k = 0; !left && !over; k++) {
@@ -197,7 +197,7 @@ try {
             else if (e.t === 'subscribed' && e.c === 'global') { ws = s; seen = Math.max(seen, e.rev, rev + 1); done(true); } // prettier-ignore
             else if (e.t === 'msgs' && e.c === 'global') {
               take(e.items, true);
-              for (const m of e.items) { seen = Math.max(seen, m.rev); if (m.rev > rev) ahead.add(m.rev); } // prettier-ignore
+              for (const x of (e.revs ?? e.items.map((m: { rev: number }) => m.rev)) as number[]) { seen = Math.max(seen, x); if (x > rev) ahead.add(x); } // prettier-ignore
               if (rev) while (ahead.delete(rev + 1)) rev++;
               settle();
             }

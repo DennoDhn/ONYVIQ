@@ -140,6 +140,19 @@ describe('history, search and resuming', () => {
     expect(await find('Zeile')).toHaveLength(50);
     await t.sql("delete from messages where channel_id = 'global' and seq = 900001");
   });
+  it('names every change it merged, so that nobody asks for a gap that is none', async () => {
+    const live = await bela.live('global');
+    const m = (await anna.say('global', 'Viele auf einmal')).body as Message;
+    await live.waitText('Viele auf einmal');
+    const crowd = await Promise.all(['Ra', 'Rb', 'Rc', 'Rd', 'Re', 'Rf'].map((n) => t.member(`${n}eagiert`)));
+    await Promise.all(crowd.map((p) => p.put(`messages/${m.id}/reactions`, { kind: 'like', on: true })));
+    await live.until(() => live.messages().some((x) => x.id === m.id && x.reactions.like?.length === 6));
+    const events = live.events.filter((e) => e.t === 'msgs');
+    const known = new Set(events.flatMap((e) => e.revs ?? e.items.map((x: Message) => x.rev)));
+    for (let k = 0; k <= 6; k++) expect(known).toContain(m.rev! + k);
+    expect(events.some((e) => e.revs?.length > e.items.length)).toBe(true);
+    live.close();
+  });
   it('gives up a line whose stream could not be opened, instead of leaving it silent', async () => {
     const live = await bela.live();
     const failing = vi.spyOn(t.ctx.db, 'one').mockRejectedValue(new Error('timeout exceeded when trying to connect'));

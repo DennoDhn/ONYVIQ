@@ -15,7 +15,8 @@ export interface Conn {
 }
 
 export type HubEvent =
-  | { t: 'msgs'; c: Id; items: Message[]; people: PublicProfile[] }
+  /** `revs`: every change these items contain, when several to one message were merged. */
+  | { t: 'msgs'; c: Id; items: Message[]; people: PublicProfile[]; revs?: number[] }
   | { t: 'typing'; c: Id; users: Id[] }
   | { t: 'count'; c: Id; online: number }
   | { t: 'people'; people: PublicProfile[] }
@@ -38,7 +39,7 @@ export class Hub {
   private conns = new Set<Conn>();
   private byUser = new Map<Id, Set<Conn>>();
   private channels = new Map<Id, Set<Conn>>();
-  private pending = new Map<Id, { items: Map<Id, Message>; people: Map<Id, PublicProfile>; users?: Id[] }>();
+  private pending = new Map<Id, { items: Map<Id, Message>; revs: Set<number>; people: Map<Id, PublicProfile>; users?: Id[] }>();
   private flushTimer: NodeJS.Timeout | undefined;
   private typing = new Map<Id, Map<Id, number>>();
   private presenceDirty = new Set<Id>();
@@ -185,8 +186,9 @@ export class Hub {
 
   /** Changed messages of a stream. Bursts are merged into one frame. `users` = direct conversation. */
   messages(channelId: Id, items: Message[], people: PublicProfile[], users?: Id[]) {
-    const p = this.pending.get(channelId) ?? { items: new Map(), people: new Map(), users };
+    const p = this.pending.get(channelId) ?? { items: new Map(), revs: new Set<number>(), people: new Map(), users };
     for (const m of items) {
+      if (m.rev) p.revs.add(m.rev);
       const held = p.items.get(m.id);
       if (!held || (m.rev ?? 0) >= (held.rev ?? 0)) p.items.set(m.id, m);
     }
@@ -198,7 +200,7 @@ export class Hub {
   private flush() {
     this.flushTimer = undefined;
     for (const [c, p] of this.pending) {
-      const e = { t: 'msgs', c, items: [...p.items.values()].sort((a, b) => (a.rev ?? 0) - (b.rev ?? 0)), people: [...p.people.values()] } as HubEvent;
+      const e = { t: 'msgs', c, items: [...p.items.values()].sort((a, b) => (a.rev ?? 0) - (b.rev ?? 0)), people: [...p.people.values()], ...(p.revs.size > p.items.size ? { revs: [...p.revs] } : {}) } as HubEvent;
       if (p.users) for (const u of p.users) this.toUser(u, e);
       else this.toChannel(c, e);
       for (const m of p.items.values()) this.typing.get(c)?.delete(m.authorId);

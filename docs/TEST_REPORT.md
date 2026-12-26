@@ -8,10 +8,10 @@ Stand: 26.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine
 |---|---|---|
 | Lint, TypeScript strict | ohne Befund | lokal, CI |
 | Unit-Tests | 96 von 96 | lokal, CI |
-| Server, API und Datenbank | 144 von 144 | lokal, CI |
-| Demo im Browser (mobil und Desktop) | 93 bestanden, 3 übersprungen | lokal, CI |
-| Live-App im Browser, Chrome-Engine | 19 von 19 | lokal, CI |
-| Live-App, Engines von Safari und Firefox | je 3 von 3 | CI |
+| Server, API und Datenbank | 146 von 146 | lokal, CI |
+| Demo im Browser (mobil und Desktop) | 95 bestanden, 3 übersprungen | lokal, CI |
+| Live-App im Browser, Chrome-Engine | 21 von 21 | lokal, CI |
+| Live-App, Engines von Safari und Firefox | je 5 von 5 | CI |
 | Installation auf Ubuntu 24.04 mit systemd | alle Prüfungen bestanden | CI |
 | Update vom echten Release 0.8.0, Rollback, neuer Server aus einem Backup | alle 16 Prüfungen bestanden | CI |
 | Zweiter Build desselben Commits auf einer anderen Maschine | dieselbe Prüfsumme | CI, lokal |
@@ -21,13 +21,13 @@ Die übersprungenen Tests gelten nur für eine Bildschirmgröße (mobil oder Des
 
 **Ausfall aus v0.8.0 geklärt:** In der Kontenverwaltung schloss sich gelegentlich das Fenster eines Kontos. Zwei Ursachen: Eine ältere Antwort der Liste traf nach einer neueren ein, oder das Konto fiel durch die eigene Änderung aus dem Filter. Beides ist behoben und durch einen Test abgesichert.
 
-**Eine Wiederholung in der CI:** Ein Lauf der Installation brach ab, weil auf der Maschine von GitHub ein Dienst (`outbound-proxy`) Port 443 belegte. Die Einrichtung erkennt das und bricht mit einem Hinweis ab. Auf der nächsten Maschine lief sie ohne Änderung durch.
+**Wiederholungen in der CI:** Auf manchen Maschinen von GitHub belegt ein dortiger Dienst (`outbound-proxy`) Port 443. Die Einrichtung erkennt das und bricht mit einem Hinweis ab; der Job muss dann auf einer anderen Maschine wiederholt werden. Das kam bei der Installation einmal und beim Update-Test zweimal vor.
 
 ## Was geprüft ist
 
 **Zwei unabhängige Personen** in getrennten Browsern: schreiben, antworten, reagieren, bearbeiten, löschen, suchen, Kontaktanfrage, privates Gespräch, Blockieren.
 
-**Verbindung und Haltbarkeit:** offline geschriebene Nachrichten werden genau einmal zugestellt, Verpasstes kommt nach, Neustart des Servers und der Datenbank ohne Verlust, viele gleichzeitige Schreiber ohne Lücke in der Reihenfolge.
+**Verbindung und Haltbarkeit:** abgelehntes oder langsames Nachholen ohne Lücke (neu), offline geschriebene Nachrichten werden genau einmal zugestellt, Verpasstes kommt nach, Neustart des Servers und der Datenbank ohne Verlust, viele gleichzeitige Schreiber ohne Lücke in der Reihenfolge.
 
 **Rechte und Moderation:** fremde Inhalte, fremde Räume, private Gespräche, Eigenzuweisung von Rollen, Befangenheit, doppelte Entscheidungen. Im Browser: Meldung, Maßnahme durch eine Moderatorin ohne Sperrrecht, Mitteilung, Widerspruch und Aufhebung durch eine zweite Person.
 
@@ -103,7 +103,7 @@ Die Auswertung läuft: Im ersten Lauf über drei Stunden fehlte beim Abgleich ei
 | Suche, 1 Mio. Nachrichten, seltenes Wort | p95 65 ms (vorher 3.378 ms, ohne HTTP gemessen) |
 | Datenbank mit 1 Mio. Nachrichten | 383 MB |
 | Server nach der Installation (CI, systemd) | 71 MB |
-| Start-JavaScript der Live-App | 115,6 kB gzip (v0.8.0: 119,9) |
+| Start-JavaScript der Live-App | 115,8 kB gzip (v0.8.0: 119,9) |
 
 **Grenzen auf dem VPS:** Server höchstens 450 MB, PostgreSQL 128 MB gemeinsamer Speicher und 20 Verbindungen, 400 offene Chats, 2 GB Swap als Reserve. Die 400 sind ein vorsichtiger Startwert.
 
