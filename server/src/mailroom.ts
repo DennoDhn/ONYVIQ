@@ -224,7 +224,7 @@ export async function threads(c: Ctx, me: Me, f: ThreadQuery) {
 export async function thread(c: Ctx, me: Me, id: Id) {
   const t = await openThread(c.db, me, id);
   const [messages, files, notes, ticket, team, member] = await Promise.all([
-    c.db.rows('select m.*, o.status as delivery, o.error as delivery_error from mail_messages m left join mail_outbox o on o.id = m.outbox_id where m.thread_id = $1 order by m.created_at limit 200', [id]),
+    c.db.rows('select * from (select m.*, o.status as delivery, o.error as delivery_error from mail_messages m left join mail_outbox o on o.id = m.outbox_id where m.thread_id = $1 order by m.created_at desc limit 200) x order by created_at', [id]),
     c.db.rows('select a.* from mail_attachments a join mail_messages m on m.id = a.message_id where m.thread_id = $1', [id]),
     c.db.rows('select * from mail_notes where thread_id = $1 order by created_at', [id]),
     c.db.one('select id, number, status from tickets where thread_id = $1', [id]),

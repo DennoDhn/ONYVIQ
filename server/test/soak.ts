@@ -10,6 +10,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
 import pg from 'pg';
 import { WebSocket } from 'ws';
+import { EXPORT_AREA_IDS } from '../../src/domain/exportAreas';
 import { hashPassword } from '../src/crypto';
 import { HOST, PORT, address, openBox, q, sleep } from './box';
 
@@ -45,6 +46,7 @@ try {
   for (let i = 0; i < accounts; i++) if (i < 3 || i % 4 === 0) await db.query('insert into passkeys (credential_id, user_id, public_key, algorithm, label) values ($1, $2, $3, -7, $4)', [cred(i), ids[i], spki, 'Dauerlauf']);
   await db.query(`insert into messages (channel_id, seq, rev, author_id, text, created_at) select 'global', i, i, $1, 'Verlauf ' || i || ' ' || md5(i::text) || ' ' || md5((i * 7)::text), now() - (200001 - i) * interval '20 seconds' from generate_series(1, 200000) i`, [ids[0]]);
   await db.query(`update channels set last_seq = 200000, last_rev = 200000 where id = 'global'`);
+  await db.query(`insert into wishes (user_id, kind, title, body, status) select user_id, 'feature', 'Wunsch ' || nick, 'Dauerlauf', 'open' from profiles limit 40`);
   await db.query('vacuum analyze');
   await box.open();
   const rooms = (await db.query(`select id from rooms where kind = 'open' and id <> 'global' and status = 'active' limit 8`)).rows.map((r) => r.id as string);
@@ -128,6 +130,7 @@ try {
   /** One visit: from opening the app until leaving it. */
   async function visit(me: Person, stay: number, peer?: string) {
     await me.call('open', 'GET', '/');
+    await me.call('count', 'POST', '/api/count', { event: 'start', screen: 'xs', touch: true, version: '0.9.0' });
     if (chance(0.15)) for (const a of assets) await me.call('assets', 'GET', a);
     if (!(await me.signIn())) return;
     const boot = await me.call('bootstrap', 'GET', '/api/bootstrap');
@@ -247,6 +250,9 @@ try {
       } else if (what < 0.75) { if (lastSeen) await me.call('react', 'PUT', `/api/messages/${lastSeen}/reactions`, { kind: 'like', on: chance(0.8) }); } // prettier-ignore
       else if (what < 0.84) await me.call('notices', 'GET', '/api/notices');
       else if (what < 0.89) await me.call('search', 'GET', `/api/channels/global/search?q=${pick(['Verlauf', 'Hallo', randomBytes(2).toString('hex')])}`);
+      else if (what < 0.895) { const w = pick(((await me.call('wishes', 'GET', '/api/wishes')).body.items as { id: string }[] | undefined) ?? []); if (w && (await me.call('vote', 'PUT', `/api/wishes/${w.id}/vote`, { on: chance(0.8) })).status === 200) inc(total, 'Stimmen'); } // prettier-ignore
+      else if (what < 0.898) { if ((await me.call('ticket', 'POST', '/api/tickets', { category: 'technical', subject: 'Frage im Dauerlauf', body: `T ${randomUUID()}` })).status === 200) inc(total, 'Anfragen'); } // prettier-ignore
+      else if (what < 0.902) await me.call('region', 'PUT', '/api/region', { country: 'DE', region: pick(['DE-HH', 'DE-NI', 'DE-BY']), city: pick(['Hamburg', 'Verden', 'Passau']) });
       else if (what < 0.92) await me.call('prefs', 'PATCH', '/api/prefs', { fx: pick(['calm', 'vivid']) });
       else if (what < 0.924 && lastSeen) { if ((await me.call('report', 'POST', '/api/reports', { category: 'spam', subjectId: pick(ids.filter((_, i) => i > 2 && i !== me.i)), note: 'Dauerlauf' })).status === 200) inc(total, 'Meldungen'); } // prettier-ignore
       else if (what < 0.97) { ws?.terminate(); inc(total, 'Leitung abgerissen'); me.agent.destroy(); me.agent = me.line(); } // prettier-ignore
@@ -313,6 +319,17 @@ try {
       if (chance(0.1)) await me.signOut();
     }
   });
+  /** The evaluation of 0.9 beside everything else: figures every minute, a full export every five. */
+  const evaluation = (async () => {
+    const boss = people[0]!;
+    const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(Date.now());
+    for (let n = 1; !over; n++) {
+      await sleep(60_000);
+      if (over || !(await boss.signIn())) continue;
+      for (const what of ['insights', 'operation', 'advice', 'tickets/figures']) await boss.call(what, 'GET', `/api/council/${what}`);
+      if (n % 5 === 0 && ((await boss.call('export', 'POST', '/api/council/exports', { areas: EXPORT_AREA_IDS, from: today(), to: today() })).body as { status?: string }).status === 'ready') inc(total, 'Exporte');
+    }
+  })();
   /** New people arrive through invitations; some of them ask to be deleted again. */
   const arrivals = (async () => {
     const boss = people[0]!;
@@ -412,7 +429,7 @@ try {
   console.log(JSON.stringify({ ...result, held: undefined, course: undefined }, null, 1));
   if (missed || twice || absent.length || result.killedForMemory || Object.keys(statuses).some((k) => k.includes('AUSSERHALB') || k.startsWith('Prüf'))) code = 1;
   over = true;
-  await Promise.race([Promise.allSettled([...lives, ...team, arrivals]), sleep(5000)]);
+  await Promise.race([Promise.allSettled([...lives, ...team, arrivals, evaluation]), sleep(5000)]);
   await db.end();
 } finally {
   await box.close();

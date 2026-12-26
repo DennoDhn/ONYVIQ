@@ -558,6 +558,11 @@ describe('Plattform 0.9', () => {
     expect(parseAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148')).toEqual({ os: 'iOS 18', browser: 'Safari (App)' });
     expect(parseAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0')).toEqual({ os: 'Windows', browser: 'Edge 140' });
     expect(htmlToText('a'.repeat(10) + '<'.repeat(50_000))).toBe('a'.repeat(10));
+    // A letter made to keep the server busy: two million characters, each block searched only once.
+    const started = performance.now();
+    expect(htmlToText('<style>a</style>x'.repeat(115_000))).toBe('x'.repeat(115_000));
+    expect(htmlToText('ab<SCRIPT>1 < 2</Script >c<style>open')).toBe('abc');
+    expect(performance.now() - started).toBeLessThan(3000);
     const migration = readFileSync(join(import.meta.dirname, '../migrations/004_platform.sql'), 'utf8');
     expect(migration).toContain('knows_platform');
   });

@@ -27,9 +27,9 @@ Das Update ist von 0.8.3 geprüft. Läuft eine ältere Version, zuerst melden.
 ## 2. Einspielen
 
 ```bash
-sha256sum -c onyviq-0.9.0.tar.gz.sha256  # OK, und gleich dem Wert im Abschlussbericht
-sudo onyviq deploy onyviq-0.9.0.tar.gz
-sudo onyviq https                        # übernimmt die neue Nginx-Datei, Zertifikat bleibt
+sha256sum -c onyviq-0.9.0-*.tar.gz.sha256   # OK, und gleich dem Wert im Abschlussbericht
+sudo onyviq deploy onyviq-0.9.0-*.tar.gz
+sudo onyviq https                           # übernimmt die neue Nginx-Datei, Zertifikat bleibt
 sudo onyviq status
 ```
 

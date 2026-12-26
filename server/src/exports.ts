@@ -120,7 +120,7 @@ async function build(c: Ctx, areas: ExportArea[], from: string, to: string): Pro
     mail: () => ({ json: f.mail, summary: Object.entries(f.mail.byStatus).map(([s, x]) => `${s}: ${n(x)}`) }),
     support: async () => {
       const rows = await c.db.rows(`select category, status, priority, count(*) as n, percentile_cont(0.5) within group (order by extract(epoch from first_answer_at - created_at) / 3600) as first_hours from tickets where ${span} group by category, status, priority`, [from, to]);
-      const table = rows.map((r) => ({ category: r.category, status: r.status, priority: r.priority, n: r.n, firstAnswerHours: r.first_hours === null ? null : Math.round(r.first_hours * 10) / 10 }));
+      const table = rows.map((r) => ({ category: r.category, status: r.status, priority: r.priority, n: few(r.n, k), firstAnswerHours: r.first_hours === null || few(r.n, k) === null ? null : Math.round(r.first_hours * 10) / 10 }));
       return { json: table, tables: { anfragen: table } };
     },
     pwa: () => ({ json: { mode: f.devices.mode, versions: f.devices.version, events: f.app } }),

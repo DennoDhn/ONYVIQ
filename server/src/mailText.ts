@@ -45,9 +45,11 @@ export function htmlToText(html: string): string {
     const name = /^\/?([a-z][a-z0-9]*)/i.exec(tag)?.[1]?.toLowerCase() ?? '';
     i = close + 1;
     if (SILENT.has(name) && tag[0] !== '/') {
-      const end = html.toLowerCase().indexOf(`</${name}`, i);
-      if (end < 0) break;
-      i = html.indexOf('>', end) + 1 || html.length;
+      // Searches from here to the next end only: thousands of such blocks must not each read the whole letter.
+      const closing = new RegExp(`</${name}[^>]*>?`, 'gi');
+      closing.lastIndex = i;
+      if (!closing.test(html)) break;
+      i = closing.lastIndex;
       continue;
     }
     if (name === 'a') {
