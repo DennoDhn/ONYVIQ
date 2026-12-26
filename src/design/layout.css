@@ -519,3 +519,21 @@
 .update-bar .btn {
   flex: none;
 }
+/* Before signing in it stands at the foot, where it covers neither "Zurück" nor a field. */
+.welcome ~ .update-bar {
+  top: auto;
+  bottom: calc(12px + var(--safe-bottom));
+}
+.welcome:has(~ .update-bar) .welcome__inner {
+  padding-bottom: calc(96px + var(--safe-bottom));
+}
+
+/* Which version runs on this device: for support, never in the way. */
+.app-version {
+  margin: 0;
+  font-size: var(--fs-2xs);
+  color: var(--text-3);
+}
+.welcome .app-version {
+  text-align: center;
+}

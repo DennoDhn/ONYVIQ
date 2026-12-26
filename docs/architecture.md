@@ -58,4 +58,4 @@ Ein Node.js-Prozess (Fastify, ws, pg) neben PostgreSQL 16, davor Nginx. Gebünde
 - Pro Kanal höchstens 5.000 Nachrichten im Speicher; die Liste zeigt ein begrenztes Fenster und lädt nach.
 - Beim Start lädt nur der Global Chat. Die übrigen Ansichten folgen direkt danach, der Council nur für das Team.
 - Hash-Routing (`#/global`, `#/rooms/:id`, `#/private/:id`, `#/profile`, `#/council/:tab`). Sheets legen einen Verlaufseintrag an, damit „Zurück“ sie schließt.
-- Der Service Worker speichert nur App-Dateien, nie Nachrichten. Eine neue Version wird angeboten und nicht von selbst aktiviert.
+- Der Service Worker speichert nur App-Dateien, nie Nachrichten. Die Seite selbst kommt mit Verbindung immer vom Server. Eine neue Version übernimmt sofort, lädt aber keine offene Seite neu, sondern wird dort angeboten ([Update-Weg](QUALITY_0.8.3.md#update-weg)).

@@ -1,9 +1,10 @@
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { nextRelease } from '../live/release';
 
 /** The installed app: starts without a network, and offers a new version instead of switching by itself. */
 test.use({ serviceWorkers: 'allow' });
@@ -46,8 +47,11 @@ test('starts offline and offers a new version without losing the draft', async (
   await page.context().setOffline(false);
 
   await page.locator('.composer__input').first().fill('angefangener Satz');
-  appendFileSync(join(dir, 'sw.js'), '\n// next version\n');
-  await page.evaluate(() => window.dispatchEvent(new Event('onyviq:check-update')));
+  const next = nextRelease(dir);
+  rmSync(dir, { recursive: true });
+  cpSync(next.dir, dir, { recursive: true });
+  next.remove();
+  await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration())!.update());
   const bar = page.locator('.update-bar');
   await expect(bar).toBeVisible();
   // Whole on the smallest phone too.

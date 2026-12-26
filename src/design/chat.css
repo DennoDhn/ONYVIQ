@@ -1203,7 +1203,7 @@
 }
 .react-row {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: 10px;
 }
@@ -1212,7 +1212,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 10px 2px 8px;
+  padding: 10px 0 8px;
   border-radius: var(--r-control);
   background: var(--mat-satin);
   border: 1px solid var(--line-1);
@@ -1240,6 +1240,10 @@
   transition: transform var(--dur-short) var(--ease-spring);
 }
 .react-row__label {
+  max-width: 100%;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  letter-spacing: -0.01em;
   font-size: 10.5px;
   color: var(--text-3);
   text-align: center;
@@ -1262,6 +1266,9 @@
 .search-field:focus-within {
   border-color: var(--accent-line);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.search-field input:focus-visible {
+  outline: none; /* the whole field shows it */
 }
 .search-field input {
   flex: 1;

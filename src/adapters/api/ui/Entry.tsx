@@ -9,6 +9,7 @@ import { EclipseArc } from '../../../design/eclipse/Eclipse';
 import { Button, Chip } from '../../../design/components/primitives';
 import { Highlights } from '../../../modules/start/Highlights';
 import { INTEREST_LABEL } from '../../../modules/identity/labels';
+import { AppVersion } from '../../../app/AppVersion';
 import { api } from '../client';
 import { boot, refresh } from '../live';
 import { checkNick } from '../later';
@@ -50,6 +51,7 @@ export function Entry() {
       <main className="welcome__inner">
         {body}
         <LegalLinks />
+        <AppVersion />
       </main>
     </div>
   );

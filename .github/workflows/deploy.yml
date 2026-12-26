@@ -52,7 +52,7 @@ jobs:
     # The real server against a real PostgreSQL, and the live app in two independent browsers.
     name: Server · Live app · Release
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -65,6 +65,8 @@ jobs:
       TEST_DATABASE_URL: postgres://onyviq_test:test@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -76,6 +78,8 @@ jobs:
       - run: npm run build:server
       - name: Install the three browser engines
         run: npx playwright install --with-deps chromium webkit firefox
+      # Browsers in use hold an earlier version: the update test starts from the real ones.
+      - run: node scripts/old-web.mjs out/web 0.8.1=d6ee1e0 0.8.2=cfa1a6a
       - run: npm run e2e:live
         env:
           ALL_ENGINES: 'yes'
@@ -110,8 +114,8 @@ jobs:
       - run: npm ci
       - run: npm run release
       - run: mkdir -p out/second out/previous && mv release/*.sha256 out/second/
-      # v0.8.0
-      - run: git worktree add /tmp/elsewhere 0110e8b
+      # v0.8.2, the version in use
+      - run: git worktree add /tmp/elsewhere cfa1a6a
       - run: npm ci && npm run release && mv release/*.tar.gz* "$GITHUB_WORKSPACE/out/previous/"
         working-directory: /tmp/elsewhere
       - uses: actions/upload-artifact@v6

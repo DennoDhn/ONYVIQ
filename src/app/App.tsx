@@ -113,6 +113,7 @@ export function App() {
         <Suspense fallback={null}>
           <Entry />
         </Suspense>
+        <UpdatePrompt />
         <Toasts />
       </>
     );
@@ -276,13 +277,13 @@ function InstallHelp() {
 }
 
 function UpdatePrompt() {
-  const { updateReady, update } = useInstall();
+  const { updateReady, updating, update } = useInstall();
   if (!updateReady) return null;
   return (
     <div className="update-bar" role="status">
       <span>Eine neue Version von ONYVIQ ist bereit.</span>
-      <Button size="sm" variant="primary" onClick={update}>
-        Aktualisieren
+      <Button size="sm" variant="primary" onClick={update} disabled={updating}>
+        {updating ? 'Wird geladen …' : 'Aktualisieren'}
       </Button>
     </div>
   );

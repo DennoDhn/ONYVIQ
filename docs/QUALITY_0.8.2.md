@@ -4,7 +4,7 @@ Grundlage ist 0.8.1 (d6ee1e0b). Der Befundstatus bezeichnet den Code vor der Liv
 
 | BUG | Status | Änderung oder Grenze |
 |---|---|---|
-| 001 | Behoben | Nur das SVG darf über den Lichtbogen hinausragen. Die Textur bleibt beschnitten. |
+| 001 | Wieder geöffnet | Auf dem iPhone 11 weiterhin sichtbar. Ursache und Korrektur: [0.8.3](QUALITY_0.8.3.md). |
 | 002 | Offen | Die drei Verlinkungen verwenden vorrangig konfigurierte URLs. Sonst sind gekennzeichnete Voransichten verfügbar. Betreiberangaben und fachliche Prüfung fehlen. |
 | 003 | Extern blockiert | Inhaber muss selbst den zweiten Faktor bestätigen und Codes sicher verwahren. |
 | 004 | Behoben | Council erklärt die Sperre und öffnet die Einrichtung direkt. |

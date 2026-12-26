@@ -4,7 +4,6 @@ import { BellRing, Download, Fingerprint, KeyRound, LogOut, MonitorSmartphone, S
 import { PASSWORD_MIN } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';
 import { navigate, useRoute } from '../../../app/router';
-import { BUILD } from '../../../app/build';
 import { Button, Section } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
 import { attempt } from '../actions';
@@ -85,9 +84,6 @@ export function AccountSection() {
         </Button>
       </div>
       <LegalLinks />
-      <p className="hint num">
-        Version {BUILD.version} · {BUILD.commit}
-      </p>
       {panel === 'password' && <PasswordSheet onClose={close} />}
       {panel === 'passkeys' && <PasskeySheet onClose={close} />}
       {panel === 'mfa' && <MfaSheet onClose={close} enabled={a.mfa} />}

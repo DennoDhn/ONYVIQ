@@ -129,10 +129,16 @@ function retryLater() {
   if (get().phase === 'unreachable') retryTimer = setTimeout(() => void boot(), 4000);
 }
 
+/** App and server belong together: a difference is offered as an update (app/pwa.ts). */
+function announceVersion(version?: string) {
+  if (version && version !== 'dev') window.dispatchEvent(new CustomEvent('onyviq:server-version', { detail: version }));
+}
+
 export async function boot() {
   try {
     const c = await api<ServerFeatures>('GET', '/config');
     useAccount.setState({ env: c.env, serverVersion: c.version ?? null });
+    announceVersion(c.version);
     set({ features: c });
   } catch {
     /* the session request below reports the problem */
@@ -336,8 +342,7 @@ function handle(e: ServerEvent) {
     case 'ready': {
       attempt = 0;
       set({ link: 'online', linkNote: null });
-      const known = useAccount.getState().serverVersion;
-      if (known && known !== e.version) window.dispatchEvent(new Event('onyviq:check-update'));
+      announceVersion(e.version);
       useAccount.setState({ serverVersion: e.version });
       for (const c of open.keys()) emit({ t: 'sub', c });
       if (document.hidden) emit({ t: 'visible', on: false });

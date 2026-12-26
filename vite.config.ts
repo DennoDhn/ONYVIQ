@@ -67,6 +67,7 @@ export default defineConfig({
     },
     VitePWA({
       registerType: 'prompt',
+      // Registered in src/app/pwa.ts.
       injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/*.png', ...(live ? [] : ['demo/*.svg'])],
       manifest: {
@@ -89,24 +90,16 @@ export default defineConfig({
           { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: {
-        cacheId: 'onyviq-shell',
-        // Small chat portraits (96 px, ~2.4 KB each) are precached so avatars survive an offline
-        // reload; larger portrait sizes are cached on first view only (no preloading of big files).
+      // src/sw.js: what is stored, for how long, and how a new version takes over.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.js',
+      injectManifest: {
+        rollupFormat: 'iife',
+        // Small chat portraits (96 px, ~2.4 KB each) are stored at once so avatars survive an offline
+        // reload; larger portrait sizes are kept on first view only (no preloading of big files).
         globIgnores: live ? ['demo/**', 'push.js'] : ['push.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}', ...(live ? [] : ['assets/p[0-9][0-9]-96-*.webp'])],
-        cleanupOutdatedCaches: true,
-        navigateFallback: 'index.html',
-        // The server is never answered from a cache: no private data in it, and no stale replies.
-        navigateFallbackDenylist: [/^\/(api|healthz|readyz|legal)/],
-        importScripts: live ? ['push.js'] : undefined,
-        runtimeCaching: live ? [] : [
-          {
-            urlPattern: /\/assets\/p\d\d-(192|300)-[\w-]+\.webp$/,
-            handler: 'CacheFirst',
-            options: { cacheName: 'onyviq-portraits', expiration: { maxEntries: 40 } },
-          },
-        ],
       },
     }),
   ],

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { registerSW } from 'virtual:pwa-register';
+import { BUILD } from './build';
 
 /**
  * PWA lifecycle: install prompt (where the platform offers one), installed detection,
@@ -14,7 +14,7 @@ interface PwaState {
   canPrompt: boolean;
   installed: boolean;
   updateReady: boolean;
-  offlineReady: boolean;
+  updating: boolean;
 }
 
 let deferred: BeforeInstallPromptEvent | null = null;
@@ -22,7 +22,7 @@ let state: PwaState = {
   canPrompt: false,
   installed: typeof matchMedia !== 'undefined' && (matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true),
   updateReady: false,
-  offlineReady: false,
+  updating: false,
 };
 const listeners = new Set<() => void>();
 function patch(p: Partial<PwaState>) {
@@ -40,26 +40,80 @@ window.addEventListener('appinstalled', () => {
   patch({ canPrompt: false, installed: true });
 });
 
-let updateSW: ((reload?: boolean) => Promise<void>) | null = null;
+/** The start file of this page. Its name carries a hash, so it stands for exactly one version. */
+const ENTRY = new URL(document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src ?? location.href).pathname;
+/** Remembers which difference to the server a reload has already been tried for. */
+const TRIED = 'onyviq.update';
+let registration: ServiceWorkerRegistration | undefined;
+let serverVersion: string | undefined;
+const difference = () => `${BUILD.version}>${serverVersion}`;
+
+/** Asks the active service worker whether this page is older than the files it holds. */
+function askWorker() {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = (e: MessageEvent<{ outdated: boolean }>) => {
+    if (e.data.outdated) patch({ updateReady: true });
+    port1.close();
+  };
+  navigator.serviceWorker.controller?.postMessage({ type: 'onyviq:page', entry: ENTRY }, [port2]);
+}
+
+/**
+ * Updates: a new version is noticed and offered, never forced. Nothing here reloads a page by itself,
+ * so no draft, form or call in progress is lost and no reload can repeat itself.
+ */
 export function initPwa() {
-  if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
-  updateSW = registerSW({
-    onRegisteredSW: (_url, registration) => {
-      if (!registration) return;
-      // Installed apps are rarely restarted: look for a new version regularly and on return.
-      let last = Date.now();
-      const check = (minGap: number) => {
-        if (Date.now() - last < minGap || !navigator.onLine) return;
-        last = Date.now();
-        registration.update().catch(() => {});
-      };
-      setInterval(() => check(0), 60 * 60_000);
-      document.addEventListener('visibilitychange', () => !document.hidden && check(15 * 60_000));
-      window.addEventListener('onyviq:check-update', () => check(0));
-    },
-    onNeedRefresh: () => patch({ updateReady: true }),
-    onOfflineReady: () => patch({ offlineReady: true }),
+  if (import.meta.env.DEV) return;
+  let last = Date.now();
+  const check = (minGap: number) => {
+    if (Date.now() - last < minGap || !navigator.onLine) return;
+    last = Date.now();
+    registration?.update().catch(() => {});
+  };
+  // The server says which version it runs: also covers browsers without a service worker.
+  window.addEventListener('onyviq:server-version', (e) => {
+    serverVersion = (e as CustomEvent<string>).detail;
+    if (serverVersion === BUILD.version) return;
+    check(0);
+    let tried: string | null = null;
+    try {
+      tried = sessionStorage.getItem(TRIED);
+    } catch {
+      /* ignore */
+    }
+    if (tried !== difference()) patch({ updateReady: true });
   });
+  // A part of this version is no longer on the server.
+  window.addEventListener('vite:preloadError', () => patch({ updateReady: true }));
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('controllerchange', askWorker);
+  navigator.serviceWorker
+    .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL, updateViaCache: 'none' })
+    .then((r) => {
+      registration = r;
+      // Not during the start, when it would compete with the chat.
+      setTimeout(askWorker, 5000);
+      // Installed apps are rarely restarted: look for a new version regularly and on return.
+      setInterval(() => check(0), 60 * 60_000);
+      document.addEventListener('visibilitychange', () => !document.hidden && check(5 * 60_000));
+    })
+    .catch(() => {
+      /* private window or blocked: the app works without it */
+    });
+}
+
+/** Only ever called by a tap. Drafts and unsent messages are kept in the session storage. */
+async function update() {
+  if (state.updating) return;
+  patch({ updating: true });
+  try {
+    sessionStorage.setItem(TRIED, difference());
+  } catch {
+    /* ignore */
+  }
+  // The stored files should be the new ones too, but nobody waits long for that.
+  await Promise.race([registration?.update().catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
+  location.reload();
 }
 
 export function useInstall() {
@@ -79,7 +133,7 @@ export function useInstall() {
       deferred = null;
       patch({ canPrompt: false, installed: state.installed });
     },
-    update: () => updateSW?.(true),
+    update,
   };
 }
 

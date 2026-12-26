@@ -9,6 +9,7 @@ import { hasCouncil, toast, useApp, useMe } from '../../state/store';
 import { checkNick, loadProfile, setMe, setPrefs, toggleBlock } from '#adapter/later';
 import { ui } from '../../state/ui';
 import { useInstall } from '../../app/pwa';
+import { AppVersion } from '../../app/AppVersion';
 import { navigate } from '../../app/router';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, Chip, PRESENCE_LABEL, RankMark, RankInsignia, Section, Segmented, TeamBadge, TitleTag, Toggle } from '../../design/components/primitives';
@@ -367,10 +368,11 @@ function AppSection() {
         </>
       )}
       {install.updateReady && (
-        <Button variant="secondary" icon={<RotateCcw size={16} />} onClick={install.update}>
+        <Button variant="secondary" icon={<RotateCcw size={16} />} onClick={install.update} disabled={install.updating}>
           Neue Version laden
         </Button>
       )}
+      <AppVersion />
     </Section>
   );
 }

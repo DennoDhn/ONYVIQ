@@ -2,6 +2,26 @@
 
 Bis v0.5.0 gab es nur die Demo ohne echte Konten und ohne echten Nachrichtenaustausch.
 
+## 0.8.3 – 26.12.2026
+
+Mobile Fehlerbehebung und Update-Weg. Einzelheiten: [docs/QUALITY_0.8.3.md](docs/QUALITY_0.8.3.md).
+
+### Behoben
+- Browser mit einer älteren gespeicherten Version blieben auf der Startseite dauerhaft bei ihr und zeigten dort keinen Hinweis (Ursache von BUG-001 nach 0.8.2).
+- Der Lichtbogen der Startseite zählt nicht mehr zur Größe der Seite.
+- Eingaben mit mindestens 16 px auch auf großen Handys im Querformat und auf Tablets, damit iOS nicht hineinzoomt.
+- Audit auf dem Handy ohne seitliches Schieben, Auswahlfelder in jedem Browser gleich, „Sympathisch“ in einer Zeile, nur noch ein Rahmen im Suchfeld.
+
+### Verbessert
+- Beim Öffnen kommt die Seite vom Server. Ohne oder mit langsamem Netz startet die gespeicherte.
+- Offene Seiten bieten eine neue Version an, auch vor der Anmeldung. Nichts lädt von selbst neu.
+- Die geladene Version steht unter Profil → App und auf der Startseite.
+- Tests vom echten Bestand 0.8.1 und 0.8.2 aus, in Chromium, WebKit und Firefox.
+
+## 0.8.2 – 26.12.2026
+
+Korrekturen aus der Qualitätsprüfung: [docs/QUALITY_0.8.2.md](docs/QUALITY_0.8.2.md).
+
 ## 0.8.1 – 26.12.2026 (Release Candidate)
 
 Stabilisierung vor der Installation. Keine neuen Module. Noch nicht in Betrieb.

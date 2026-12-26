@@ -1400,6 +1400,45 @@
 .table tr:last-child td {
   border-bottom: 0;
 }
+/* On phones and tablets every entry stands on its own instead of a table that has to be pushed sideways. */
+@media (max-width: 1099px) {
+  .table--stack {
+    min-width: 0;
+  }
+  .table--stack,
+  .table--stack tbody {
+    display: block;
+  }
+  .table--stack thead {
+    display: none;
+  }
+  .table--stack tr {
+    display: block;
+    padding: 8px 12px;
+    background: var(--surface-1);
+    border-bottom: 1px solid var(--line-1);
+  }
+  .table--stack tr:last-child {
+    border-bottom: 0;
+  }
+  .table--stack td {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    justify-items: start;
+    gap: 0 10px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    overflow-wrap: anywhere;
+  }
+  .table--stack td::before {
+    content: attr(data-label);
+    grid-row: span 3;
+    font-size: var(--fs-2xs);
+    color: var(--text-3);
+    hyphens: auto;
+  }
+}
 .table--matrix th:not(:first-child),
 .matrix-cell {
   text-align: center;

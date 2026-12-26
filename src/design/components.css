@@ -1417,12 +1417,30 @@ a.btn {
   min-height: 44px;
   padding: 8px 12px;
   border-radius: var(--r-control);
-  background: var(--surface-1);
+  border: 1px solid var(--line-2);
+  background-color: var(--surface-1);
   color: var(--text-1);
+}
+/* Drawn here: every engine paints its own menu button otherwise, WebKit a light grey one. */
+select.input, .council-picker {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 38px;
+  text-overflow: ellipsis;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-3) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--text-3) 50%);
+  background-position: right 19px center, right 14px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
 @media (max-width: 899px) {
   .council-picker { display: block; }
   .council-tabs { margin-top: 8px; }
+}
+/* iOS zooms into smaller fields, and a zoomed page can be pushed in every direction. Large phones held
+   sideways and tablets are wider than 899 px. */
+@media (max-width: 899px), (pointer: coarse) {
   .app :is(input, textarea, select), .overlay :is(input, textarea, select), .welcome :is(input, textarea, select) {
     font-size: max(16px, var(--fs-md, 1rem));
   }

@@ -28,8 +28,8 @@ export async function newPerson(browser: Browser, size?: { width: number; height
 export const newInvite = () => cli(['invite', '--uses', '1', '--label', 'E2E']);
 
 /** Signs up through an invitation link and closes the first steps. */
-export async function register(page: Page, nick: string, { welcome = false } = {}) {
-  await page.goto(`./#/join/${newInvite()}`);
+export async function register(page: Page, nick: string, { welcome = false } = {}, base = './') {
+  await page.goto(`${base}#/join/${newInvite()}`);
   await expect(page.getByText('Der Code ist gültig.')).toBeVisible();
   await page.getByLabel('Nickname').fill(nick);
   await page.getByLabel('E-Mail-Adresse').fill(`${nick.toLowerCase()}@example.org`);

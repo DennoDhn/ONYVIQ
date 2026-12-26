@@ -332,7 +332,7 @@ function Audit() {
       </div>
       <p className="hint">{TEXT.auditNote}</p>
       <TableWrap label="Audit-Protokoll">
-        <table className="table">
+        <table className="table table--stack">
           <thead>
             <tr>
               <th>Ortszeit</th>
@@ -346,22 +346,22 @@ function Audit() {
           <tbody>
             {list.map((e) => (
               <tr key={e.id}>
-                <td className="num">{new Date(e.at).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</td>
-                <td>
+                <td className="num" data-label="Ortszeit">{new Date(e.at).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                <td data-label="Person">
                   {profiles[e.actorId]?.nick ?? e.actorId}
                   <div className="muted small">{e.actorRoles.filter((r) => r !== 'member').join(', ') || 'member'}</div>
                 </td>
-                <td>
+                <td data-label="Aktion">
                   <code>{e.action}</code>
                   <div className="muted small">{e.permission}</div>
                 </td>
-                <td>
+                <td data-label="Objekt">
                   {e.objectType} <span className="muted small" title={e.objectId}>{shortId(e.objectId)}</span>
                 </td>
-                <td>
+                <td data-label="Ergebnis">
                   <span className={`outcome outcome--${e.outcome}`}>{e.outcome === 'success' ? 'Erfolg' : e.outcome === 'denied' ? 'Verweigert' : 'Fehler'}</span>
                 </td>
-                <td className="small">
+                <td className="small" data-label="Begründung / Änderung">
                   {e.reason}
                   {e.diff?.map((d) => (
                     <div key={d.field} className="muted">

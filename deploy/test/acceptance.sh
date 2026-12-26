@@ -30,6 +30,10 @@ H=$(curl -ksSI "$O/")
 for h in strict-transport-security content-security-policy x-content-type-options x-frame-options referrer-policy; do grep -qi "^$h:" <<<"$H" || { echo "  FAIL Header $h fehlt" >&2; exit 1; }; done
 pass "Sicherheits-Header"
 grep -qi 'cache-control: no-cache' <<<"$H" && pass "Startseite wird nicht dauerhaft gespeichert"
+for f in sw.js push.js manifest.webmanifest index.html; do curl -ksSI "$O/$f" | tr -d '\r' | grep -qix 'cache-control: no-cache' || { echo "  FAIL $f könnte veraltet bleiben" >&2; exit 1; }; done
+etag=$(curl -ksSI "$O/sw.js" | tr -d '\r' | sed -n 's/^etag: //Ip')
+equal "Service Worker wird jedes Mal nachgefragt" "$(curl -ksS -o /dev/null -w '%{http_code}' -H "If-None-Match: $etag" "$O/sw.js")" 304
+equal "Fehlende Dateien antworten nicht mit der Startseite" "$(curl -ksS -o /dev/null -w '%{http_code}' "$O/assets/fehlt-12345678.js")" 404
 js=$(curl -ksS "$O/" | grep -o 'assets/index-[^"]*\.js' | head -1)
 curl -ksSI -H 'Accept-Encoding: gzip' "$O/$js" >"$W/js"
 grep -qi 'content-encoding: gzip' "$W/js" && grep -qi immutable "$W/js" && pass "App-Dateien vorkomprimiert und lange gültig"
