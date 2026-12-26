@@ -1,6 +1,6 @@
-# Testbericht v0.8.0
+# Testbericht v0.8.1 (Release Candidate)
 
-Stand: 25.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine simulierte Datenbank.
+Stand: 26.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine simulierte Datenbank.
 
 ## Ergebnisse
 
@@ -13,10 +13,15 @@ Stand: 25.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine
 | Live-App im Browser, Chrome-Engine | 19 von 19 | lokal, CI |
 | Live-App, Engines von Safari und Firefox | je 3 von 3 | CI |
 | Installation auf Ubuntu 24.04 mit systemd | alle Prüfungen bestanden | CI |
+| Update vom echten Release 0.8.0, Rollback, neuer Server aus einem Backup | alle 16 Prüfungen bestanden | CI |
+| Zweiter Build desselben Commits auf einer anderen Maschine | dieselbe Prüfsumme | CI, lokal |
+| Dauerlauf | in Auswertung ([Einzelheiten](#dauerlauf)) | lokal |
 
 Die übersprungenen Tests gelten nur für eine Bildschirmgröße (mobil oder Desktop).
 
-**Ein ungeklärter Ausfall:** In einem von acht vollständigen Läufen der Live-App schloss sich in der Kontenverwaltung das Fenster eines Kontos, bevor der Test weiterklicken konnte. Rund 260 schnelle Wiederholungen des Ablaufs, auch mit ständigem Neuladen im Hintergrund, lösten ihn nicht erneut aus. Daten waren nicht betroffen. Dabei fiel ein anderer Fehler auf und ist behoben (Escape schloss zwei Fenster).
+**Ausfall aus v0.8.0 geklärt:** In der Kontenverwaltung schloss sich gelegentlich das Fenster eines Kontos. Zwei Ursachen: Eine ältere Antwort der Liste traf nach einer neueren ein, oder das Konto fiel durch die eigene Änderung aus dem Filter. Beides ist behoben und durch einen Test abgesichert.
+
+**Eine Wiederholung in der CI:** Ein Lauf der Installation brach ab, weil auf der Maschine von GitHub ein Dienst (`outbound-proxy`) Port 443 belegte. Die Einrichtung erkennt das und bricht mit einem Hinweis ab. Auf der nächsten Maschine lief sie ohne Änderung durch.
 
 ## Was geprüft ist
 
@@ -46,6 +51,10 @@ Die übersprungenen Tests gelten nur für eine Bildschirmgröße (mobil oder Des
 
 **Barrierefreiheit:** axe ohne schwere oder kritische Befunde in den Live-Ansichten, den Council-Reitern und den drei Themes der Demo; Nachrichtenliste mit Tastatur bedienbar.
 
+**Neuer Server nach Totalverlust (neu):** Release 0.8.0 installiert, auf 0.8.1 aktualisiert, zurück und wieder vor, dann alles gelöscht und mit `restore --new-server` aus dem verschlüsselten Backup aufgebaut. Konten, Nachrichten und Anmeldungen stimmen danach.
+
+**Sichtprüfung (neu):** Alle Bereiche an Bildschirmfotos aus Sicht von Neuen, Mitgliedern, Moderation und Betrieb, auf dem Telefon und am Desktop, in OBSIDIAN, SAPHIR und PLATIN, dazu 200 % Zoom und niedrige Höhen. Die gefundenen Mängel stehen im [Entwicklungsstand](DEVELOPMENT_STATUS.md#behobene-fehler) und sind behoben. Echte Geräte ersetzt das nicht.
+
 **Einmal von Hand geprüft:** Live-App hinter der ausgelieferten Nginx-Konfiguration mit HTTPS. Keine Verstöße gegen die Content-Security-Policy, Cookie mit `Secure` und `HttpOnly`, Service Worker aktiv, weder Nachrichtentext noch E-Mail-Adresse oder Sitzung im Protokoll.
 
 ## Ressourcen
@@ -69,47 +78,32 @@ PostgreSQL, Nginx mit TLS und der Server teilen sich **eine CPU** und **800 MB**
 
 | Verbindungen | Nachrichten/s | Speicher | Zugestellt | p50 | p95 | App öffnen p95 | Anmelden p95 | CPU | Speicherspitze ohne Cache | 95 % wieder verbunden nach Neustart |
 |---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 200 | 5 | 800 MB | 40.000 von 40.000 | 45 ms | 50 ms | 46 ms | 57 ms | 12 % | 350 MB | 2,2 s |
-| 400 | 10 | 800 MB | 160.000 von 160.000 | 48 ms | 53 ms | 35 ms | 51 ms | 25 % | 365 MB | 2,6 s |
-| 800 | 20 | 800 MB | 640.000 von 640.000 | 59 ms | 73 ms | 54 ms | 105 ms | 59 % | 389 MB | 3,0 s |
-| 200 | 5 | 450 MB | 40.000 von 40.000 | 45 ms | 49 ms | 32 ms | 78 ms | 12 % | 343 MB | 2,4 s |
+| 200 | 5 | 800 MB | 40.000 von 40.000 | 46 ms | 50 ms | 27 ms | 77 ms | 13 % | 290 MB | 2,6 s |
+| 400 | 10 | 800 MB | 160.000 von 160.000 | 48 ms | 54 ms | 37 ms | 61 ms | 26 % | 307 MB | 2,3 s |
+| 800 | 20 | 800 MB | 640.000 von 640.000 | 61 ms | 75 ms | 52 ms | 96 ms | 61 % | 316 MB | 3,8 s |
+| 200 | 5 | 450 MB | 40.000 von 40.000 | 46 ms | 51 ms | 34 ms | 80 ms | 13 % | 282 MB | 2,4 s |
 
-Gemessen mit v0.8.0, je ein Lauf. „App öffnen“ und „Anmelden“ beruhen auf nur 39 und 19 Vorgängen und schwanken deshalb stark.
+Gemessen mit v0.8.1, je ein Lauf. „App öffnen“ und „Anmelden“ beruhen auf nur 39 und 19 Vorgängen und schwanken deshalb stark. Gegenüber v0.8.0 (343 bis 389 MB) liegt die Speicherspitze 58 bis 73 MB niedriger; CPU und Zustellung sind praktisch gleich.
 
-**Vergleich mit v0.7.0**, abwechselnd bei 800 Verbindungen, 20 Nachrichten je Sekunde, je zwei Läufe über 25 Sekunden: Die erste Fassung von v0.8.0 brauchte zum Öffnen der App p95 80 bis 99 ms statt 40 bis 41 ms, weil die Zugangsprüfung viermal lief. Nach der Korrektur sind es 48 bis 51 ms gegenüber 38 bis 48 ms, die CPU liegt bei 55 bis 60 % gegenüber 56 bis 57 %. Der Unterschied liegt damit im Rahmen der Schwankung.
+**v0.8.0 im Vergleich mit v0.7.0**, abwechselnd bei 800 Verbindungen, 20 Nachrichten je Sekunde, je zwei Läufe über 25 Sekunden: Die erste Fassung von v0.8.0 brauchte zum Öffnen der App p95 80 bis 99 ms statt 40 bis 41 ms, weil die Zugangsprüfung viermal lief. Nach der Korrektur sind es 48 bis 51 ms gegenüber 38 bis 48 ms, die CPU liegt bei 55 bis 60 % gegenüber 56 bis 57 %. Der Unterschied liegt damit im Rahmen der Schwankung.
 
 Kein Prozess wurde wegen Speichermangels beendet. Wiederholen: `npm run load:system -- 400 10 40 800`.
 
-### Dauerlauf über eine Stunde (v0.7.0)
+### Dauerlauf
 
-Gleicher Aufbau, 150 Verbindungen, 2 Nachrichten je Sekunde, 800 MB.
-
-| Wert | Ergebnis |
-|---|---|
-| Zugestellt | 1.080.000 von 1.080.000 |
-| Zustellung p50, p95, p99 | 41, 48, 55 ms |
-| App öffnen p95 (3.598 Aufrufe) | 28 ms |
-| Anmelden p95 (1.799 Anmeldungen) | 60 ms |
-| CPU | 6 % |
-| Speicherspitze ohne Cache | 386 MB |
-| Wegen Speichermangels beendet | nichts |
-| Neustart am Ende, 95 % wieder verbunden | 2,4 s |
-
-**Offen:** Der Speicher des Servers stieg in der Stunde von 225 auf 260 MB, in Stufen statt gleichmäßig. Das kann verzögertes Aufräumen sein oder ein langsames Leck; eine Stunde entscheidet das nicht. Die Grenze liegt bei 450 MB. Darum gehört ein Lauf über Tage vor die Alpha.
-
-**Nachgeprüft mit v0.8:** 85 Sekunden mit 150 Verbindungen und 60 Nachrichten je Sekunde, danach erzwungenes Aufräumen. Der belegte JavaScript-Speicher lag vorher bei 22,3 und nachher bei 20,9 MB. Nachrichten und App-Aufrufe hinterlassen also nichts. Anmeldungen waren in diesem Lauf nicht enthalten.
+Die Auswertung läuft: Im ersten Lauf über drei Stunden fehlte beim Abgleich eine von 59.893 bestätigten Nachrichten. Vermutet wird die Messung selbst, bewiesen ist das noch nicht. Ein zweiter Lauf mit genauerem Abgleich prüft es.
 
 ### Einzelwerte
 
 | Weitere Messung | Wert |
 |---|---|
 | Anmeldung (Argon2id) | 40–46 ms, sechs gleichzeitig höchstens 227 ms |
-| Höchster Speicherbedarf dabei | 231 MB |
+| Höchster Speicherbedarf dabei (v0.6.0) | 231 MB |
 | Suche, 1 Mio. Nachrichten, häufiges Wort | p95 36 ms |
 | Suche, 1 Mio. Nachrichten, seltenes Wort | p95 65 ms (vorher 3.378 ms, ohne HTTP gemessen) |
 | Datenbank mit 1 Mio. Nachrichten | 383 MB |
 | Server nach der Installation (CI, systemd) | 71 MB |
-| Start-JavaScript der Live-App | 119,9 kB gzip |
+| Start-JavaScript der Live-App | 115,6 kB gzip (v0.8.0: 119,9) |
 
 **Grenzen auf dem VPS:** Server höchstens 450 MB, PostgreSQL 128 MB gemeinsamer Speicher und 20 Verbindungen, 400 offene Chats, 2 GB Swap als Reserve. Die 400 sind ein vorsichtiger Startwert.
 

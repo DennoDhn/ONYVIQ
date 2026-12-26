@@ -1,8 +1,8 @@
 /**
  * A long, mixed day in the life of ONYVIQ inside the limits of the small server (see box.ts): people sign in with
  * password or passkey, write, change rooms, react, search, report, lose their connection, sign out and come back;
- * the team decides, new accounts arrive, some leave for good, the service restarts and is once killed.
- *   npm run soak -- [minutes] [accounts] [memory MB] [out.json]
+ * the team decides, new accounts arrive, some leave for good, the service restarts and is killed in turn.
+ *   npm run soak -- [minutes] [accounts] [memory MB] [out.json] [interruptions]
  * It checks that nobody misses a message and nothing confirmed gets lost, and records how everything develops.
  */
 import { createHash, createSign, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
@@ -15,6 +15,7 @@ import { HOST, PORT, address, openBox, q, sleep } from './box';
 
 const [minutes = 60, accounts = 400, memoryMb = 800] = process.argv.slice(2, 5).map(Number);
 const out = process.argv[5];
+const interruptions = Number(process.argv[6] ?? 4);
 const PASSWORD = 'kupfer-regen-tasse';
 const ORIGIN = `https://${HOST}:${PORT}`;
 const between = (a: number, b: number) => a + Math.random() * (b - a);
@@ -66,7 +67,7 @@ try {
       return new Promise((done) => {
         const t = performance.now();
         const end = (status: number, text = '') => {
-          if (status === 200) (times[kind] ??= []).push(performance.now() - t);
+          if (status === 200) (times[serverDown ? `${kind} (Neustart)` : kind] ??= []).push(performance.now() - t);
           else inc(statuses, `${kind} ${status}${serverDown || status === 0 || status >= 500 ? (serverDown ? ' (Neustart)' : ' AUSSERHALB') : ''}`);
           let parsed = {};
           try { parsed = JSON.parse(text); } catch { /* page or empty */ } // prettier-ignore
@@ -218,7 +219,7 @@ try {
       else if (what < 0.84) await me.call('notices', 'GET', '/api/notices');
       else if (what < 0.89) await me.call('search', 'GET', `/api/channels/global/search?q=${pick(['Verlauf', 'Hallo', randomBytes(2).toString('hex')])}`);
       else if (what < 0.92) await me.call('prefs', 'PATCH', '/api/prefs', { fx: pick(['calm', 'vivid']) });
-      else if (what < 0.924 && lastSeen) { if ((await me.call('report', 'POST', '/api/reports', { category: 'spam', subjectId: ids[3 + Math.floor(Math.random() * (accounts - 3))], note: 'Dauerlauf' })).status === 200) inc(total, 'Meldungen'); } // prettier-ignore
+      else if (what < 0.924 && lastSeen) { if ((await me.call('report', 'POST', '/api/reports', { category: 'spam', subjectId: pick(ids.filter((_, i) => i > 2 && i !== me.i)), note: 'Dauerlauf' })).status === 200) inc(total, 'Meldungen'); } // prettier-ignore
       else if (what < 0.97) { ws?.terminate(); inc(total, 'Leitung abgerissen'); me.agent.destroy(); me.agent = me.line(); } // prettier-ignore
       else { if (ws) ws.close(); await sleep(between(1000, 20_000)); } // the phone sleeps for a moment
     }
@@ -246,7 +247,7 @@ try {
     await sleep(between(0, 240_000));
     // On average about a third of the accounts is there at the same time. Nobody signs in more often than the limits allow.
     while (!over) {
-      await visit(me, between(40_000, 260_000), ids[(me.i ^ 1) < 3 || (me.i ^ 1) >= accounts ? 3 : me.i ^ 1]).catch((e: Error) => inc(statuses, `Prüfprogramm: ${e.message}`));
+      await visit(me, between(40_000, 260_000), ids[(me.i ^ 1) < 3 || (me.i ^ 1) >= accounts ? 4 : me.i ^ 1]).catch((e: Error) => inc(statuses, `Prüfprogramm: ${e.message}`));
       await sleep(between(60_000, 480_000));
     }
   });
@@ -301,8 +302,8 @@ try {
   const held = () => { try { return readFileSync(`${box.dir}/held`, 'utf8').trim().split('\n').map((l) => l.split(' ').map(Number)); } catch { return []; } }; // prettier-ignore
   const every = Math.max(20_000, (minutes * 60_000) / 90);
   const stopAt = begin + minutes * 60_000;
-  // Ordinary restarts spread over the run, and one kill without warning.
-  const plan = [0.2, 0.4, 0.6, 0.8].map((x, k) => ({ at: begin + x * minutes * 60_000, kill: k === 1 }));
+  // Spread over the run, in turn: an ordinary restart and a kill without warning.
+  const plan = Array.from({ length: interruptions }, (_, k) => ({ at: begin + ((k + 1) / (interruptions + 1)) * minutes * 60_000, kill: k % 2 === 1 }));
   while (Date.now() < stopAt) {
     await sleep(Math.min(every, Math.max(100, stopAt - Date.now())));
     const m = await box.metrics().catch(() => ({}) as Record<string, number>);
@@ -333,16 +334,21 @@ try {
     }
   }
   const end = { size: await size(), logs: box.logs() };
-  const doubled = await db.query('select text, count(*) as n from messages where text = any($1) group by text', [stored]);
+  // People go on writing while the database answers, so only what was confirmed before the question counts.
+  const asked = [...stored];
+  const doubled = await db.query('select text, count(*) as n from messages where text = any($1) group by text', [asked]);
+  const there = new Set(doubled.rows.map((r) => r.text as string));
+  const absent = asked.filter((t) => !there.has(t));
+  const confirmedMeanwhile = stored.length - asked.length;
   twice = doubled.rows.filter((r) => Number(r.n) > 1).length;
   const lines = readFileSync(`${box.dir}/server.log`, 'utf8').trim().split('\n');
   const loud: Record<string, number> = {};
   for (const l of lines) { let e: { level?: number; msg?: string; err?: string } = {}; try { e = JSON.parse(l); } catch { inc(loud, l.slice(0, 200)); continue; } if ((e.level ?? 0) >= 40) inc(loud, `${e.level} ${e.msg} ${e.err ?? ''}`.slice(0, 200)); } // prettier-ignore
-  const added = stored.length;
+  const added = asked.length;
   const result = {
     minutes, accounts, memoryMb, total,
     delivery: { checked, missed, delayMs: { p50: q(delays, 50), p95: q(delays, 95), p99: q(delays, 99) } },
-    stored: { confirmed: stored.length, found: doubled.rows.length, twice },
+    stored: { confirmed: asked.length, found: there.size, absent, twice, confirmedMeanwhile },
     responseMs: Object.fromEntries(Object.entries(times).map(([k, v]) => [k, { n: v.length, p50: q(v, 50), p95: q(v, 95), p99: q(v, 99) }])),
     refusedOrFailed: statuses, restarts, serverLog: loud,
     growth: { hours: minutes / 60, messages: added, dbMb: (Number(end.size.db) - Number(first.size.db)) / 1048576, dbBytesPerMessage: Math.round((Number(end.size.db) - Number(first.size.db)) / added), walMb: Number(end.size.wal) / 1048576, logs: Object.fromEntries(Object.entries(end.logs).map(([k, v]) => [k, v - (first.logs[k] ?? 0)])) },
@@ -350,7 +356,7 @@ try {
   }; // prettier-ignore
   if (out) writeFileSync(out, JSON.stringify(result, null, 1));
   console.log(JSON.stringify({ ...result, held: undefined, course: undefined }, null, 1));
-  if (missed || twice || doubled.rows.length !== new Set(stored).size || result.killedForMemory || Object.keys(statuses).some((k) => k.includes('AUSSERHALB') || k.startsWith('Prüf'))) code = 1;
+  if (missed || twice || absent.length || result.killedForMemory || Object.keys(statuses).some((k) => k.includes('AUSSERHALB') || k.startsWith('Prüf'))) code = 1;
   over = true;
   await Promise.race([Promise.allSettled([...lives, ...team, arrivals]), sleep(5000)]);
   await db.end();
