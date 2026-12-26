@@ -40,12 +40,15 @@ test('entry, login and signup fit in every size and theme, at every moment', asy
 });
 
 test('nothing decorative counts towards the size of the start page', async ({ page }) => {
+  const seen = await watchSideways(page);
   await page.goto('./');
   await expect(page.locator('.welcome__arc .ec-mat i')).toHaveCount(1);
-  // The mistake of 0.8.1, put back on purpose: this measurement has to see it.
+  expect(await seen()).toEqual([]);
+  // The mistake of 0.8.1, put back on purpose: both measurements have to see it.
   await page.addStyleTag({ content: '.welcome__arc, .welcome__arc > .ec-mat { overflow: visible !important }' });
   expect(await pushStart(page)).toBeGreaterThan(100);
   expect((await sideways(page)).join()).toContain('div.welcome');
+  await expect.poll(async () => (await seen()).join()).toContain('welcome');
 });
 
 test('steps of the entry have addresses, the drafts of the legal texts open', async ({ page }) => {

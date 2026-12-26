@@ -37,6 +37,8 @@ export async function watchSideways(page: Page) {
     (window as unknown as { __sideways: Set<string> }).__sideways = seen;
     // A single frame may still show the measures from before a change of size. Three in a row are no such moment.
     let before = new Map<string, number>();
+    let scrollers: Element[] = [];
+    let frame = 0;
     const look = () => {
       const now = new Map<string, number>();
       const found = (what: string) => {
@@ -46,11 +48,10 @@ export async function watchSideways(page: Page) {
       };
       const root = document.scrollingElement;
       if (root && root.scrollWidth > innerWidth + 1) found(`page ${innerWidth} → ${root.scrollWidth}`);
-      for (const e of document.querySelectorAll('.welcome, .app *, .overlay *')) {
-        if (e.scrollWidth <= e.clientWidth + 1 || !e.clientWidth || e.closest(rows)) continue;
-        const x = getComputedStyle(e).overflowX;
-        if (x === 'auto' || x === 'scroll') found(`${e.getAttribute('class')} ${e.clientWidth} → ${e.scrollWidth}`);
-      }
+      // Looking for everything that scrolls is expensive, measuring it is not.
+      if (frame++ % 10 === 0)
+        scrollers = [...document.querySelectorAll('.welcome, .app *, .overlay *')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowX) && !e.closest(rows));
+      for (const e of scrollers) if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) found(`${e.getAttribute('class')} ${e.clientWidth} → ${e.scrollWidth}`);
       before = now;
       requestAnimationFrame(look);
     };
