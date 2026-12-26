@@ -121,9 +121,10 @@ async function mentionIds(q: Q, text: string, ch: Channel): Promise<Id[]> {
 const nextRev = async (q: Q, channelId: Id, withSeq = false) =>
   (await q.one(`update channels set last_rev = last_rev + 1${withSeq ? ', last_seq = last_seq + 1' : ''} where id = $1 returning last_rev, last_seq`, [channelId]))!;
 
-async function publish(c: Ctx, ch: Channel, ids: Id[]): Promise<Message[]> {
+/** `rev`: the change that led here. The message may have been changed again before it is read, then nothing else would name it. */
+async function publish(c: Ctx, ch: Channel, ids: Id[], rev?: number): Promise<Message[]> {
   const items = await loadMessages(c.db, ids);
-  c.hub.messages(ch.id, items, await c.people.views(peopleOf(items)), ch.users);
+  c.hub.messages(ch.id, items, await c.people.views(peopleOf(items)), ch.users, rev);
   return items;
 }
 
@@ -156,8 +157,9 @@ export async function send(c: Ctx, me: Me, input: SendInput): Promise<Message> {
   if (input.mediaId && ch.room) throw invalid('Bilder sind nur in privaten Gesprächen möglich.');
   const undo = checkFlood(me, text, !!input.mediaId);
   let id: Id;
+  let rev: number;
   try {
-    id = await c.db.tx(async (q) => {
+    ({ id, rev } = await c.db.tx(async (q) => {
       const cur = await openChannel(q, me, input.channelId, true);
       await assertWritable(q, me, cur);
       // Written under a pseudonym, sent later: it must never appear under the account name instead.
@@ -178,15 +180,15 @@ export async function send(c: Ctx, me: Me, input: SendInput): Promise<Message> {
         await q.run('update conversations set last_activity = now() where id = $1', [cur.conv.id]);
         await q.run('update conversation_members set archived = false, read_seq = case when user_id = $2 then $3 else read_seq end where conversation_id = $1', [cur.conv.id, me.id, last_seq]);
       }
-      return row!.id as Id;
-    });
+      return { id: row!.id as Id, rev: last_rev as number };
+    }));
   } catch (e) {
     undo();
     if (isUniqueViolation(e, 'messages_client_idx')) return send(c, me, input);
     throw e;
   }
   c.counters.messages++;
-  const [msg] = await publish(c, ch, [id]);
+  const [msg] = await publish(c, ch, [id], rev);
   void onMessage(c, msg!, ch, me.id).catch((e: Error) => c.log.warn({ err: e.message }, 'notice failed'));
   if (ch.conv) void c.push.onPrivate(msg!, ch).catch((e: Error) => c.log.warn({ err: e.message }, 'push failed'));
   return msg!;
@@ -223,24 +225,27 @@ export async function edit(c: Ctx, me: Me, id: Id, raw: string): Promise<Message
   const issue = validateMessage(text, { maxLength: ch.room ? ch.room.max_length : LIMITS.directMaxLength });
   if (issue) throw invalid(validationMessage(issue));
   if (ch.room && isNewcomerRow(me.row) && tokenize(text).some((t) => t.type === 'link')) throw forbidden('Links kannst du ab dem zweiten Tag teilen.', 'newcomer_link');
+  let rev: number | undefined;
   if (text !== m.text) {
-    await c.db.tx(async (q) => {
+    rev = await c.db.tx(async (q) => {
       const { last_rev } = await nextRev(q, ch.id);
       const n = await q.run('update messages set text = $2, edited_at = now(), rev = $3, mentions = $4 where id = $1 and deleted is null', [id, text, last_rev, await mentionIds(q, text, ch)]);
       if (!n) throw conflict('Diese Nachricht wurde gelöscht.');
+      return last_rev as number;
     });
   }
-  return (await publish(c, ch, [id]))[0]!;
+  return (await publish(c, ch, [id], rev))[0]!;
 }
 
 /** Empties a message for good. Copies in quotes and bookmarks are derived, so they vanish too. */
-export async function blank(q: Q, messageId: Id, channelId: Id, by: 'author' | 'moderation') {
+export async function blank(q: Q, messageId: Id, channelId: Id, by: 'author' | 'moderation'): Promise<number> {
   const { last_rev } = await nextRev(q, channelId);
   const row = await q.one('select media_id from messages where id = $1', [messageId]);
   await q.run(`update messages set text = '', media_id = null, mentions = '{}', deleted = $2, rev = $3 where id = $1`, [messageId, by, last_rev]);
   await q.run('delete from reactions where message_id = $1', [messageId]);
   await q.run('delete from saved_messages where message_id = $1', [messageId]);
   if (row?.media_id) await q.run('update media set removed_at = now() where id = $1', [row.media_id]);
+  return last_rev;
 }
 
 export async function remove(c: Ctx, me: Me, id: Id) {
@@ -248,8 +253,8 @@ export async function remove(c: Ctx, me: Me, id: Id) {
   // Withdrawing own words stays possible during a writing pause or restriction.
   if (m.author_id !== me.id) throw forbidden('Nur eigene Nachrichten lassen sich löschen.');
   if (m.deleted) return;
-  await c.db.tx((q) => blank(q, id, ch.id, 'author'));
-  await publish(c, ch, [id]);
+  const rev = await c.db.tx((q) => blank(q, id, ch.id, 'author'));
+  await publish(c, ch, [id], rev);
 }
 
 /** Team removal in rooms, outside of a case. Private messages are only reachable through a report. */
@@ -260,13 +265,14 @@ export async function removeByTeam(c: Ctx, me: Me, id: Id, reason: string) {
   await requirePermission(c.db, me, 'message.remove', { scope, action: 'message.remove', objectType: 'message', objectId: id });
   if (!m || m.channel_id.startsWith('dm:')) throw notFound('Diese Nachricht gibt es nicht.');
   if (m.deleted) return;
-  await c.db.tx(async (q) => {
-    await blank(q, id, m.channel_id, 'moderation');
+  const rev = await c.db.tx(async (q) => {
+    const used = await blank(q, id, m.channel_id, 'moderation');
     if (m.author_id) await q.run(`insert into sanctions (user_id, kind, reason, created_by, sealed_room) values ($1, 'removal', $2, $3, $4)`, [m.author_id, reason, me.id, isSealed(room!) ? room!.id : null]);
     if (m.author_id) await noteMeasure(q, m.author_id, 'removal', reason);
     await audit(q, me, { permission: 'message.remove', scope, action: 'message.remove', objectType: 'message', objectId: id, reason });
+    return used;
   });
-  await publish(c, { id: m.channel_id }, [id]);
+  await publish(c, { id: m.channel_id }, [id], rev);
   if (m.author_id) {
     c.hub.toUser(m.author_id, { t: 'me' });
     ring(c, m.author_id);
@@ -282,14 +288,15 @@ export async function react(c: Ctx, me: Me, id: Id, kind: ReactionKind, on: bool
   const { m, ch } = await ownMessage(c.db, me, id);
   await assertWritable(c.db, me, ch);
   if (m.deleted) throw conflict('Diese Nachricht wurde gelöscht.');
-  await c.db.tx(async (q) => {
+  const rev = await c.db.tx(async (q) => {
     const { last_rev } = await nextRev(q, ch.id);
     if (on) await q.run('insert into reactions (message_id, user_id, kind, alias_id) values ($1, $2, $3, $4) on conflict do nothing', [id, me.id, kind, ch.room?.my_alias?.on ? ch.room.my_alias.id.slice(2) : null]);
     else await q.run('delete from reactions where message_id = $1 and user_id = $2 and kind = $3', [id, me.id, kind]);
     // The revision is used up either way, keeping the counter gapless.
     await q.run('update messages set rev = $2 where id = $1', [id, last_rev]);
+    return last_rev as number;
   });
-  return (await publish(c, ch, [id]))[0]!;
+  return (await publish(c, ch, [id], rev))[0]!;
 }
 
 /* ---------------------------------------------------------------- reading */

@@ -185,8 +185,9 @@ export class Hub {
   }
 
   /** Changed messages of a stream. Bursts are merged into one frame. `users` = direct conversation. */
-  messages(channelId: Id, items: Message[], people: PublicProfile[], users?: Id[]) {
+  messages(channelId: Id, items: Message[], people: PublicProfile[], users?: Id[], rev?: number) {
     const p = this.pending.get(channelId) ?? { items: new Map(), revs: new Set<number>(), people: new Map(), users };
+    if (rev) p.revs.add(rev);
     for (const m of items) {
       if (m.rev) p.revs.add(m.rev);
       const held = p.items.get(m.id);

@@ -31,6 +31,7 @@ Nachgestellt mit den unveränderten Builds, 414 × 896, Server auf 0.8.2:
 - Eingaben unter 16 px auf großen Handys im Querformat und Tablets: iOS zoomte hinein, danach ließ sich die Seite verschieben.
 - Audit im Council auf Handy und Tablet: Einträge untereinander statt einer 640 px breiten Tabelle.
 - Auswahlfelder in WebKit hellgrau, „Sympathisch“ umgebrochen, doppelter Rahmen im Suchfeld.
+- Änderten zwei Personen fast gleichzeitig dieselbe Nachricht, meldete der Server eine Änderungsnummer nie. Nichts ging verloren, aber jede offene App fragte unnötig nach.
 - Der Service Worker lädt höchstens vier Dateien gleichzeitig, passend zur Verbindungsgrenze in Nginx.
 
 ## Tests

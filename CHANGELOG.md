@@ -11,6 +11,7 @@ Mobile Fehlerbehebung und Update-Weg. Einzelheiten: [docs/QUALITY_0.8.3.md](docs
 - Der Lichtbogen der Startseite zählt nicht mehr zur Größe der Seite.
 - Eingaben mit mindestens 16 px auch auf großen Handys im Querformat und auf Tablets, damit iOS nicht hineinzoomt.
 - Audit auf dem Handy ohne seitliches Schieben, Auswahlfelder in jedem Browser gleich, „Sympathisch“ in einer Zeile, nur noch ein Rahmen im Suchfeld.
+- Fast gleichzeitige Reaktionen auf dieselbe Nachricht lösen keine unnötigen Nachfragen mehr aus.
 
 ### Verbessert
 - Beim Öffnen kommt die Seite vom Server. Ohne oder mit langsamem Netz startet die gespeicherte.

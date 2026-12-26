@@ -146,11 +146,29 @@ describe('history, search and resuming', () => {
     await live.waitText('Viele auf einmal');
     const crowd = await Promise.all(['Ra', 'Rb', 'Rc', 'Rd', 'Re', 'Rf'].map((n) => t.member(`${n}eagiert`)));
     await Promise.all(crowd.map((p) => p.put(`messages/${m.id}/reactions`, { kind: 'like', on: true })));
-    await live.until(() => live.messages().some((x) => x.id === m.id && x.reactions.like?.length === 6));
-    const events = live.events.filter((e) => e.t === 'msgs');
-    const known = new Set(events.flatMap((e) => e.revs ?? e.items.map((x: Message) => x.rev)));
-    for (let k = 0; k <= 6; k++) expect(known).toContain(m.rev! + k);
-    expect(events.some((e) => e.revs?.length > e.items.length)).toBe(true);
+    const events = () => live.events.filter((e) => e.t === 'msgs');
+    const missing = () => {
+      const known = new Set(events().flatMap((e) => e.revs ?? e.items.map((x: Message) => x.rev)));
+      return [0, 1, 2, 3, 4, 5, 6].map((k) => m.rev! + k).filter((rev) => !known.has(rev));
+    };
+    await live.until(() => !missing().length);
+    expect(live.messages().some((x) => x.id === m.id && x.reactions.like?.length === 6)).toBe(true);
+    expect(events().some((e) => e.revs?.length > e.items.length)).toBe(true);
+    live.close();
+  });
+  it('names a change even if a later one to the same message was stored before it was read', async () => {
+    const live = await bela.live('global');
+    const m = (await anna.say('global', 'Gleich zweimal')).body as Message;
+    const crowd = await Promise.all(['Sa', 'Sb', 'Sc'].map((n) => t.member(`${n}chnell`)));
+    // Reading waits until all of them are stored: each reader finds the newest state only.
+    const rows = t.ctx.db.rows.bind(t.ctx.db);
+    const slow = vi.spyOn(t.ctx.db, 'rows').mockImplementation(async (...a: Parameters<typeof rows>) => {
+      await pause(200);
+      return rows(...a);
+    });
+    await Promise.all(crowd.map((p) => p.put(`messages/${m.id}/reactions`, { kind: 'like', on: true }))).finally(() => slow.mockRestore());
+    const named = () => live.events.filter((e) => e.t === 'msgs').flatMap((e) => e.revs ?? e.items.map((x: Message) => x.rev));
+    await live.until(() => [1, 2, 3].every((k) => named().includes(m.rev! + k)));
     live.close();
   });
   it('gives up a line whose stream could not be opened, instead of leaving it silent', async () => {
