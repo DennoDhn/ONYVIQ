@@ -2,6 +2,7 @@ import type { Id } from '../../src/domain/types';
 import { COUNTRIES, REGIONS } from '../../src/domain/regions';
 import { similarity } from '../../src/domain/support';
 import { audit, requirePermission } from './audit';
+import { companionFigures } from './companionFigures';
 import type { Ctx } from './ctx';
 import { limits, limitsShape, problems, readHost, readReport, trend, type Limits } from './host';
 import { mailFigures } from './outbox';
@@ -68,6 +69,7 @@ export async function collect(c: Ctx, range: { from: string; to: string }) {
   const states = regionRows.filter((r) => r.region !== null).map((r) => ({ name: REGIONS[r.region]?.name ?? r.region, n: r.n as number }));
   const cities = regionRows.filter((r) => r.city !== null).map((r) => ({ name: r.label as string, n: r.n as number }));
 
+  const companion = await companionFigures(c, from, to, sums as unknown as { metric: string; dim: string; n: number }[]);
   const http = of('http.ms');
   const hist = [...HTTP_STEPS.map(String), 'more'].map((s) => http.find((x) => x.name === s)?.n ?? 0);
   return {
@@ -96,6 +98,7 @@ export async function collect(c: Ctx, range: { from: string; to: string }) {
     regions: { countries: groups(countries, k), states: groups(states, k), cities: groups(cities, Math.max(k, 10)) },
     wishes: wishes.map((w) => ({ number: w.number as number, kind: w.kind as string, title: w.title as string, status: w.status as string, priority: w.priority as number, votes: w.votes as number, createdAt: w.created_at as number })),
     technical: { requests: hist.reduce((a, b) => a + b, 0), p50: quantile(hist, 0.5), p95: quantile(hist, 0.95), status: of('http.status'), faults: faults.map((f) => ({ source: f.source as string, message: f.message as string, place: f.place as string, version: f.version as string, count: f.count as number, lastDay: f.last_day as string })), restarts: total('server.start'), system: restarts },
+    ...companion,
     mail: { ...(await mailFigures(c)), received: of('mail.in'), lost: total('mail.lost') },
   };
 }

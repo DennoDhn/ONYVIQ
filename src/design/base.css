@@ -119,11 +119,11 @@ ol {
   font-weight: 400;
 }
 
+/* Name of a group. Written as spoken: capitals are kept for the brand and for official roles. */
 .caps {
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
+  color: var(--text-1);
 }
 
 .muted {

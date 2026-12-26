@@ -1,0 +1,119 @@
+import { mkdirSync } from 'node:fs';
+import pg from 'pg';
+import { test, type Browser, type Page } from '@playwright/test';
+import { liveEnv, team } from '../live/helpers';
+
+/**
+ *   OUT=out/after npx playwright test --config playwright.gallery.config.ts
+ * Everybody and everything in the pictures is invented. No picture shows the set-up of a second factor.
+ */
+const OUT = process.env.OUT ?? 'out/gallery';
+const ONLY = process.env.ONLY?.split(',');
+const PEOPLE = ['Mira', 'Jonas', 'Aylin', 'Tomke', 'Ruben', 'Elif', 'Kjell', 'Nadja'];
+const LINES: [number, string][] = [
+  [0, 'Moin zusammen! Wer ist heute noch am Hafen unterwegs?'],
+  [1, 'Ich! Der Wind hat nachgelassen, das Licht ist großartig.'],
+  [2, 'Hat jemand einen Tipp für ein ruhiges Café in Rostock? Gern mit WLAN.'],
+  [3, 'In der Östlichen Altstadt gibt es ein kleines mit Hinterhof. Nachmittags ist es dort meist leer.'],
+  [2, 'Klingt perfekt, danke dir!'],
+  [4, 'Am Mittwoch spielen wir online eine Runde Kniffel. Ihr seid eingeladen, auch wer neu ist.'],
+  [5, 'Da bin ich dabei. Um wie viel Uhr geht es los?'],
+  [4, 'Um 20 Uhr im Stammtisch. Erinnerung lässt sich im Termin einschalten.'],
+  [6, 'Heute zum ersten Mal hier. Angenehm ruhig, gefällt mir.'],
+  [7, 'Willkommen! Schau dich in Ruhe um, und frag einfach, wenn etwas unklar ist.'],
+];
+
+async function seed(ownerNick: string) {
+  const db = new pg.Client(liveEnv().ownerUrl);
+  await db.connect();
+  const ids: string[] = [];
+  const ranks = ['ambassador', 'regular', 'member', 'insider', 'elite', 'regular', 'member', 'legacy'];
+  for (const [i, nick] of PEOPLE.entries()) {
+    const { rows } = await db.query(`insert into users (email, email_key, password_hash, adult_confirmed_at, terms_version, created_at) values ($1, $1, 'x', now(), 'alpha-1', now() - interval '200 days') returning id`, [`${nick.toLowerCase()}@example.org`]);
+    ids.push(rows[0].id);
+    await db.query('insert into profiles (user_id, nick, nick_key, rank, hue, bio, title) values ($1, $2, lower($2), $3, $4, $5, $6)', [rows[0].id, nick, ranks[i], (i * 47) % 360, i === 0 ? 'Fotografiert am liebsten morgens am Wasser.' : '', i === 0 ? 'top-helper' : i === 3 ? 'veteran' : null]);
+  }
+  const say = async (room: string, list: [number, string][]) => {
+    const { rows } = await db.query('select last_seq, last_rev from channels where id = $1', [room]);
+    let [seq, rev] = [Number(rows[0].last_seq), Number(rows[0].last_rev)];
+    for (const [n, [who, text]] of list.entries())
+      await db.query(`insert into messages (channel_id, seq, rev, author_id, client_id, text, created_at) values ($1, $2, $3, $4, $5, $6, now() - make_interval(mins => $7))`, [room, ++seq, ++rev, ids[who], `seed-${room}-${n}-xxxx`, text, (list.length - n) * 3]);
+    await db.query('update channels set last_seq = $2, last_rev = $3 where id = $1', [room, seq, rev]);
+  };
+  await say('global', LINES);
+  await say('r-stammtisch', LINES.slice(4));
+  const { rows: me } = await db.query('select user_id from profiles where nick = $1', [ownerNick]);
+  for (const id of [...ids, me[0].user_id]) await db.query(`insert into room_members (room_id, user_id) values ('r-stammtisch', $1), ('r-tech', $1) on conflict do nothing`, [id]);
+  await db.query(`insert into community_events (title, description, room_id, host_id, starts_at, ends_at, status, created_by) values ('Kniffel am Mittwoch', 'Offene Runde, auch für Neue.', 'r-stammtisch', $1, now() + interval '26 hours', now() + interval '28 hours', 'approved', $1)`, [ids[4]]);
+  for (const [i, [kind, title]] of ([['feature', 'Räume nach Entfernung sortieren'], ['world', 'Themenwelt für Gartenfreunde'], ['improvement', 'Größere Schrift im Profil']] as const).entries())
+    await db.query(`insert into wishes (user_id, kind, title, body, status) values ($1, $2, $3, 'Das würde mir im Alltag helfen.', $4)`, [ids[i], kind, title, i === 1 ? 'planned' : 'open']);
+  await db.query(`insert into cases (category, priority, status, reporter_id, subject_id, channel_id, excerpt) values ('harassment', 'high', 'open', $1, $2, 'global', 'Synthetischer Beispieltext'), ('spam', 'normal', 'open', $2, $3, 'global', 'Noch ein Beispieltext')`, [ids[0], ids[6], ids[1]]);
+  await db.end();
+  return ids;
+}
+
+const later = process.env.LATER === 'yes';
+type View = [name: string, hash: string, act?: (p: Page) => Promise<unknown>];
+const VIEWS: View[] = [
+  ['global', '/global'],
+  ['raeume', '/rooms'],
+  ['raum', '/rooms/r-stammtisch'],
+  ['privat', '/private'],
+  ['profil', '/profile'],
+  ['aktionen', '/global', async (p) => (await p.locator('[data-id] [data-focus]').nth(2).press('Enter'), p.getByRole('dialog').waitFor())],
+  ['profilkarte', '/global', async (p) => (await p.locator('[data-id] [data-focus]').nth(2).press('Enter'), p.getByRole('button', { name: 'Profil ansehen' }).click())],
+  ['mitteilungen', '/notices'],
+  ['hilfe', '/support'],
+  ['wuensche', '/wishes'],
+  ['council', '/council'],
+  ['council-insights', '/council/insights'],
+  ['council-ops', '/council/ops'],
+];
+const LATER: View[] = [
+  ['modbot', '/global', async (p) => p.getByRole('button', { name: /^ModBOT/ }).first().click()],
+  ['mein', '/mein'],
+  ['fortschritt', '/fortschritt'],
+  ['verkehr', '/verkehr'],
+  ['termine', '/termine'],
+  ['markt', '/markt'],
+  ['council-modbot', '/council/modbot'],
+  ['council-identity', '/council/identity'],
+];
+
+async function shoot(browser: Browser, state: Awaited<ReturnType<ReturnType<Page['context']>['storageState']>>, theme: string, size: 'phone' | 'desktop') {
+  const phone = size === 'phone';
+  const ctx = await browser.newContext({ storageState: state, viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce', locale: 'de-DE' });
+  const p = await ctx.newPage();
+  await p.goto('./#/global');
+  await p.locator('.composer__input').first().waitFor();
+  await p.evaluate((t) => fetch('/api/prefs', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme: t }) }), theme);
+  await p.reload();
+  await p.locator(`html[data-theme=${theme}]`).waitFor({ state: 'attached' });
+  const views = [...VIEWS, ...(later ? LATER : [])].filter(([n]) => !ONLY || ONLY.includes(n));
+  for (const [name, hash, act] of views) {
+    if (theme !== 'obsidian' && ['mitteilungen', 'hilfe', 'council-ops', 'council-insights', 'raum'].includes(name)) continue;
+    await p.goto(`./#${hash}`);
+    await p.waitForTimeout(500);
+    try {
+      if (act) await act(p);
+      await p.waitForTimeout(350);
+    } catch (e) {
+      console.log(`${name}: ${(e as Error).message.split('\n')[0]}`);
+    }
+    await p.screenshot({ path: `${OUT}/${size}-${theme}-${name}.png` });
+    await p.keyboard.press('Escape');
+    await p.reload();
+    await p.locator('main').waitFor();
+  }
+  await ctx.close();
+}
+
+test('pictures', async ({ browser }) => {
+  mkdirSync(OUT, { recursive: true });
+  const { page } = await team(browser, 'Leuchtturm', 'owner');
+  await seed('Leuchtturm');
+  const state = await page.context().storageState();
+  await page.context().close();
+  // Settings belong to the account, so one theme after the other; both sizes of one theme together.
+  for (const theme of (process.env.THEMES ?? 'obsidian,saphir,platin').split(',')) await Promise.all([shoot(browser, state, theme, 'phone'), shoot(browser, state, theme, 'desktop')]);
+});

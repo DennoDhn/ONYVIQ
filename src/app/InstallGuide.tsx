@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, Download, Link2, MoreHorizontal, MoreVertical, Share, SquarePlus } from 'lucide-react';
+import { Check, Download, Link, More, MoreVertical, ShareOut, SquarePlus } from '../design/icons';
 import { Button } from '../design/components/primitives';
 import { deviceOf, type Way } from './installEnv';
 import { counted, useInstall } from './pwa';
@@ -11,7 +11,7 @@ const Sign = ({ icon, children }: { icon?: ReactNode; children?: ReactNode }) =>
     {children}
   </span>
 );
-const share = <Sign icon={<Share size={18} />}>Teilen</Sign>;
+const share = <Sign icon={<ShareOut size={18} />}>Teilen</Sign>;
 const add = <Sign icon={<SquarePlus size={18} />}>Zum Home-Bildschirm</Sign>;
 
 type Step = [text: ReactNode, sign?: ReactNode];
@@ -53,7 +53,7 @@ const STEPS: Partial<Record<Way, Step[]>> = {
   ],
   'desktop-edge': [
     ['Klicke rechts in der Adressleiste auf das Zeichen zum Installieren.', <Sign key="s" icon={<Download size={18} />} />],
-    ['Fehlt es, öffne das Menü, dann „Weitere Tools“, „Apps“ und „Diese Website als App installieren“.', <Sign key="s" icon={<MoreHorizontal size={18} />} />],
+    ['Fehlt es, öffne das Menü, dann „Weitere Tools“, „Apps“ und „Diese Website als App installieren“.', <Sign key="s" icon={<More size={18} />} />],
     ['Bestätige mit „Installieren“.'],
   ],
 };
@@ -103,7 +103,7 @@ export function InstallGuide() {
       )}
       {device.way === 'in-app' && (
         <Button
-          icon={<Link2 size={16} />}
+          icon={<Link size={16} />}
           onClick={() =>
             void navigator.clipboard?.writeText(location.origin).then(
               () => setCopied(true),

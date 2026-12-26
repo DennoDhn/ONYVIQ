@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, EyeOff, HeartHandshake } from 'lucide-react';
+import { ChevronLeft, EyeOff, SafeZoneIcon } from '../../../design/icons';
 import type { AreaView, HelpOffer } from '../../../domain/areas';
 import { REQUIREMENT_LABEL } from '../../../domain/trust';
 import { useApp } from '../../../state/core';
@@ -171,7 +171,7 @@ function Settings({ area }: { area: AreaView }) {
     <Section title={s.confirmed ? 'Deine Einstellungen' : 'Bevor es losgeht'} id="sec-area-settings">
       {!s.confirmed && (
         <p className="banner banner--accent">
-          <HeartHandshake size={16} aria-hidden="true" /> <span>Schön, dass du da bist. Lege fest, wie du hier auftrittst. Danach öffnen sich die Räume.</span>
+          <SafeZoneIcon size={16} aria-hidden="true" /> <span>Schön, dass du da bist. Lege fest, wie du hier auftrittst. Danach öffnen sich die Räume.</span>
         </p>
       )}
       <Toggle id="area-alias" checked={useAlias} onChange={setUse} label="Unter einem Pseudonym schreiben" description={useAlias ? 'Andere sehen nur diesen Namen, nicht dein Profil.' : `Andere sehen deinen Nickname „${nick}“ und dein Profil.`} />

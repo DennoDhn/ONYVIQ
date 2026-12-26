@@ -1,9 +1,9 @@
-import { Gamepad2, Globe2, HeartHandshake, Layers, MessageCircle, Radio, ArrowRight, type LucideIcon } from 'lucide-react';
+import { ArrowRight, GamesIcon, GlobalChat, PrivateChat, RoomsIcon, SafeZoneIcon, SignalIcon, type Icon } from '../../design/icons';
 import { useApp } from '../../state/core';
 import './start.css';
 
 interface Item {
-  icon: LucideIcon;
+  icon: Icon;
   name: string;
   text: string;
   path: string;
@@ -16,18 +16,18 @@ interface Item {
 export function Highlights({ onOpen, note }: { onOpen: (path: string) => void; note?: string }) {
   const f = useApp((s) => s.features);
   const items: Item[] = [
-    { icon: Globe2, name: 'Global Chat', text: 'Ein gemeinsamer Raum für alle. Reinkommen und mitreden.', path: '/global' },
+    { icon: GlobalChat, name: 'Global Chat', text: 'Ein gemeinsamer Raum für alle. Reinkommen und mitreden.', path: '/global' },
     {
-      icon: Layers,
+      icon: RoomsIcon,
       name: 'Räume',
       text: f.communities ? 'Themenwelten von Technik bis Familie. Jeder Raum hat eigene Regeln und Menschen, die sich darum kümmern.' : 'Räume mit eigenem Thema und eigenen Regeln.',
       path: '/rooms',
     },
-    { icon: MessageCircle, name: 'Privat', text: 'Gespräche zu zweit. Sie beginnen erst, wenn beide es wollen.', path: '/private' },
+    { icon: PrivateChat, name: 'Privat', text: 'Gespräche zu zweit. Sie beginnen erst, wenn beide es wollen.', path: '/private' },
   ];
-  if (f.signal) items.push({ icon: Radio, name: 'Signal', text: 'Nachrichten aus der Community, von einer Redaktion geprüft.', path: '/signal' });
-  if (f.games) items.push({ icon: Gamepad2, name: 'Minispiele', text: 'Eine kurze Runde im privaten Gespräch.', path: '/private' });
-  if (f.safeZone) items.push({ icon: HeartHandshake, name: 'Safe Zone für Frauen', text: 'Ein eigener, moderierter Bereich. Der Zutritt wird persönlich geprüft.', path: '/safe-zone' });
+  if (f.signal) items.push({ icon: SignalIcon, name: 'Signal', text: 'Nachrichten aus der Community, von einer Redaktion geprüft.', path: '/signal' });
+  if (f.games) items.push({ icon: GamesIcon, name: 'Minispiele', text: 'Eine kurze Runde im privaten Gespräch.', path: '/private' });
+  if (f.safeZone) items.push({ icon: SafeZoneIcon, name: 'Safe Zone für Frauen', text: 'Ein eigener, moderierter Bereich. Der Zutritt wird persönlich geprüft.', path: '/safe-zone' });
   const later = [!f.signal && 'Signal', !f.games && 'Minispiele', !f.safeZone && 'Safe Zone für Frauen'].filter(Boolean);
   return (
     <section className="highlights" aria-labelledby="highlights-h">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Megaphone, Newspaper } from 'lucide-react';
+import { AdsIcon, NewsIcon } from '../../../design/icons';
 import type { Letter, LetterRow } from '../../../domain/desk';
 import { NEWSLETTER_TOPICS, type NewsletterTopic } from '../../../domain/newsletter';
 import { toast, useApp } from '../../../state/core';
@@ -42,7 +42,7 @@ export function NewsDesk() {
         <Card label="Abbestellt" value={num(s.left)} note="In 30 Tagen" />
         <Card label="Unzustellbar" value={num(s.undeliverable)} />
       </div>
-      <Button variant="primary" icon={<Newspaper size={16} />} onClick={() => setEdit('new')}>
+      <Button variant="primary" icon={<NewsIcon size={16} />} onClick={() => setEdit('new')}>
         Neue Ausgabe
       </Button>
       {!data.items.length && <EmptyState title="Noch keine Ausgabe">Entwerfen, prüfen lassen, freigeben: Eine zweite Person gibt jede Ausgabe frei.</EmptyState>}
@@ -238,7 +238,7 @@ export function AnnounceDesk() {
           <span className="field-label">Empfänger</span>
           <Pick label="Empfänger" value={audience} options={[['team', 'Nur das Team'], ['all', 'Alle Mitglieder']]} onChange={setAudience} />
         </label>
-        <Button variant="primary" type="submit" icon={<Megaphone size={16} />} disabled={title.trim().length < 3 || body.trim().length < 10}>
+        <Button variant="primary" type="submit" icon={<AdsIcon size={16} />} disabled={title.trim().length < 3 || body.trim().length < 10}>
           Veröffentlichen
         </Button>
       </form>

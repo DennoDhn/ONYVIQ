@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, LifeBuoy } from 'lucide-react';
+import { ChevronLeft, SupportIcon } from '../../../design/icons';
 import { SUPPORT_CATEGORIES, TICKET_STATUS, type SupportCategory } from '../../../domain/support';
 import { toast, useApp } from '../../../state/core';
 import { navigate } from '../../../app/router';
@@ -54,7 +54,7 @@ export function Overview({ onOpen, embedded }: { onOpen: (id: string) => void; e
               ))}
             </ul>
           ) : (
-            <EmptyState icon={<LifeBuoy size={22} />} title="Noch keine Anfrage">
+            <EmptyState icon={<SupportIcon size={22} />} title="Noch keine Anfrage">
               Antworten des Teams erscheinen hier und in deinen Mitteilungen.
             </EmptyState>
           ))}

@@ -123,7 +123,7 @@ describe('migrations on PostgreSQL', () => {
       await c.query(`insert into room_proposals (user_id, name, description) values ($1, 'Alter Vorschlag', 'Aus der Zeit davor')`, [a]);
       before = (await c.query('select id, name, status, joined from rooms r join lateral (select count(*)::int as joined from room_members m where m.room_id = r.id) x on true order by id')).rows;
     }, old.ownerUrl);
-    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['003_communities.sql', '004_platform.sql']);
+    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['003_communities.sql', '004_platform.sql', '005_companion.sql']);
     await admin(async (c) => {
       expect((await c.query('select id, name, status, joined from rooms r join lateral (select count(*)::int as joined from room_members m where m.room_id = r.id) x on true order by id')).rows).toEqual(before);
       // Nothing becomes stricter or looser by the update alone, and the protected area stays shut.
@@ -152,7 +152,7 @@ describe('migrations on PostgreSQL', () => {
       await c.query(`insert into notices (user_id, kind) values ($1, 'security')`, [a]);
       await c.query(`insert into email_tokens (token_hash, user_id, purpose, expires_at) values ('\\x01', $1, 'reset', now() + interval '1 hour')`, [a]);
     }, old.ownerUrl);
-    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['004_platform.sql']);
+    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['004_platform.sql', '005_companion.sql']);
     await admin(async (c) => {
       expect((await c.query('select prefs from profiles')).rows).toEqual([{ prefs: { theme: 'saphir' } }]);
       expect((await c.query('select purpose from email_tokens')).rows).toEqual([{ purpose: 'reset' }]);
@@ -168,6 +168,38 @@ describe('migrations on PostgreSQL', () => {
       await c.query('set onyviq.spaces = 1');
       await c.query('set onyviq.platform = 1');
       expect(await seen()).toEqual({ roles: 2, notices: 3 });
+    }, old.appUrl);
+    await old.drop();
+  });
+  it('brings version 0.9.0 to 0.10, keeps titles, days and events, and hides what 0.9.0 does not know after a rollback', async () => {
+    const old = await createDatabase();
+    await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app', upTo: '004_zzz' });
+    const a = randomUUID();
+    await admin(async (c) => {
+      await c.query(`insert into users (id, email, email_key, password_hash, adult_confirmed_at) values ($1, 'x@example.org', 'x@example.org', 'x', now())`, [a]);
+      await c.query(`insert into profiles (user_id, nick, nick_key, titles, title) values ($1, 'Bestand', 'bestand', '{pioneer,veteran}', 'pioneer')`, [a]);
+      await c.query(`insert into messages (channel_id, seq, rev, author_id, text, created_at) select 'global', g, g, $1, 'Hallo', now() - interval '1 day' * (g / 2) from generate_series(2, 9) g`, [a]);
+      await c.query(`insert into community_events (title, description, room_id, host_id, starts_at, ends_at, status, created_by) values ('Alt', '', 'global', $1, now() + interval '1 day', now() + interval '26 hours', 'approved', $1)`, [a]);
+      await c.query(`insert into cases (category, reporter_id, subject_id) values ('spam', $1, $1)`, [a]).catch(() => {});
+    }, old.ownerUrl);
+    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['005_companion.sql']);
+    await admin(async (c) => {
+      expect((await c.query('select look, level, quiet, titles from profiles')).rows).toEqual([{ look: { title: 'pioneer' }, level: 1, quiet: null, titles: ['pioneer', 'veteran'] }]);
+      expect((await c.query('select award_id from user_awards order by 1')).rows.map((r) => r.award_id)).toEqual(['pioneer', 'veteran']);
+      expect((await c.query('select days from user_progress')).rows).toEqual([{ days: 4 }]);
+      expect((await c.query('select audience, room_id from community_events')).rows).toEqual([{ audience: 'room', room_id: 'global' }]);
+      await c.query(`insert into community_events (title, description, audience, place, starts_at, ends_at, status) values ('Neu', '', 'community', 'Kiel', now() + interval '1 day', now() + interval '26 hours', 'approved')`);
+      await c.query(`insert into notices (user_id, kind) values ($1, 'traffic'), ($1, 'news')`, [a]);
+    }, old.ownerUrl);
+    await admin(async (c) => {
+      // The way 0.9.0 speaks to the database.
+      await c.query('set onyviq.spaces = 1');
+      await c.query('set onyviq.platform = 1');
+      const seen = async () => (await c.query('select (select count(*)::int from community_events) as events, (select count(*)::int from notices) as notices')).rows[0];
+      expect(await seen()).toEqual({ events: 1, notices: 1 });
+      await c.query(`insert into community_events (title, description, room_id, host_id, starts_at, ends_at, status, created_by) values ('Aus 0.9', '', 'global', $1, now() + interval '1 day', now() + interval '26 hours', 'approved', $1)`, [a]);
+      await c.query('set onyviq.companion = 1');
+      expect(await seen()).toEqual({ events: 3, notices: 2 });
     }, old.appUrl);
     await old.drop();
   });

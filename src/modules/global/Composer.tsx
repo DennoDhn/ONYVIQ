@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CornerUpLeft, ImagePlus, Pencil, Smile, Timer, X } from 'lucide-react';
+import { Check, ImagePlus, Pencil, Reply, Smile, Timer, X } from '../../design/icons';
 import type { Id, Message, MessageImage, PublicProfile } from '../../domain/types';
 import { graphemeLength, validateMessage, validationMessage } from '../../domain/text';
 import { ImagePicker, TEXT } from '#adapter/ui';
@@ -279,7 +279,7 @@ export function Composer(p: Props) {
 
       {(p.replyTo || p.editing || image) && (
         <div className="composer-context">
-          {p.editing ? <Pencil size={14} aria-hidden="true" /> : p.replyTo ? <CornerUpLeft size={14} aria-hidden="true" /> : <ImagePlus size={14} aria-hidden="true" />}
+          {p.editing ? <Pencil size={14} aria-hidden="true" /> : p.replyTo ? <Reply size={14} aria-hidden="true" /> : <ImagePlus size={14} aria-hidden="true" />}
           <div className="composer-context__text">
             <span className="composer-context__label">{p.editing ? 'Nachricht bearbeiten' : p.replyTo ? `Antwort an ${p.replyNick ?? ''}` : TEXT.imageAttached}</span>
             <span className="composer-context__excerpt truncate">{p.editing ? p.editing.text : p.replyTo ? p.replyTo.text : image?.alt}</span>

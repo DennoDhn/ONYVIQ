@@ -109,6 +109,13 @@ export interface PublicProfile {
   interestsVisible: boolean;
   rank?: Rank;
   title?: TitleId;
+  /** Chosen title in words. New titles have no id that older apps would know. */
+  line?: string;
+  /** Up to three badges somebody chose to show. */
+  badges?: { id: string; name: string; glyph: string }[];
+  /** Only when the person wants it to be seen. */
+  level?: number;
+  look?: { frame?: string; tint?: string; sheet?: string };
   /** Public team badge: derived server-side from role grants after the separate role check, never user-chosen. */
   teamBadge?: 'moderator' | 'host' | 'editor' | 'press' | 'support' | 'team';
   bio?: string;
@@ -337,6 +344,8 @@ export interface ModerationCase {
   channelId?: Id;
   /** Minimal context: the reported message only, never the full private history. */
   excerpt?: string;
+  /** Something other than a message: an event, a listing or a traffic report. */
+  object?: { type: 'event' | 'listing' | 'traffic'; id: Id };
   note?: string;
   assigneeId?: Id;
   action?: ModerationActionKind;
@@ -400,6 +409,14 @@ export interface UserPreferences {
   notifyPrivate: boolean;
   notifyRequests: boolean;
   quietHours: boolean;
+  /** Reminders and changes of events. */
+  notifyEvents: boolean;
+  /** Confirmed traffic reports of the own region. Off by default. */
+  notifyTraffic: boolean;
+  /** Level, rank and awards. */
+  notifyProgress: boolean;
+  /** Which screen the app opens with. */
+  startAtMine: boolean;
   /** Mail when the team answers a request. */
   mailTickets: boolean;
   /** At most one mail a day when something is waiting. */
@@ -452,7 +469,7 @@ export interface GameMatch {
   updatedAt: Millis;
 }
 
-export type NoticeKind = 'mention' | 'reply' | 'report' | 'proposal' | 'appeal' | 'sanction' | 'security' | 'rank' | 'event' | 'game' | 'role' | 'room' | 'access' | 'ticket' | 'wish' | 'news';
+export type NoticeKind = 'mention' | 'reply' | 'report' | 'proposal' | 'appeal' | 'sanction' | 'security' | 'rank' | 'event' | 'game' | 'role' | 'room' | 'access' | 'ticket' | 'wish' | 'news' | 'traffic' | 'market';
 /** Something that concerns this person and waits until they look. */
 export interface Notice {
   id: number;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellPlus, ChevronRight, Lightbulb, Lock, Search, Star, X } from 'lucide-react';
+import { BellPlus, ChevronRight, IdeaIcon, Lock, Search, Star, X } from '../../design/icons';
 import type { Room, Topic } from '../../domain/types';
 import { kindOf, matches, recommend, relevance, ROOM_KIND } from '../../domain/rooms';
 import { useApp, useRoom } from '../../state/store';
@@ -127,7 +127,7 @@ function RoomList({ activeId }: { activeId?: string }) {
           <>
             <h1 className="page-head__title ec-page__title">Räume</h1>
             {NoticeBell && <NoticeBell />}
-            <IconButton label="Eigenen Raum beantragen" icon={<Lightbulb size={21} strokeWidth={1.6} />} onClick={() => setApplying(true)} />
+            <IconButton label="Eigenen Raum beantragen" icon={<IdeaIcon size={21} strokeWidth={1.6} />} onClick={() => setApplying(true)} />
           </>
         }
       />

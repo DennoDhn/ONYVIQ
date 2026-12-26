@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { BellRing, Compass, Download, Fingerprint, Mail, KeyRound, LifeBuoy, Lightbulb, LogOut, MonitorSmartphone, Newspaper, ShieldCheck, Trash2 } from 'lucide-react';
+import { BellRing, CompassIcon, Devices, Download, Fingerprint, IdeaIcon, Key, LogOut, Mail, NewsIcon, ShieldCheck, SupportIcon, Trash } from '../../../design/icons';
 import { PASSWORD_MIN } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';
 import { navigate, useRoute } from '../../../app/router';
@@ -69,7 +69,7 @@ export function AccountSection() {
             E-Mail-Adresse ändern
           </Button>
         )}
-        <Button icon={<KeyRound size={16} />} onClick={() => setPanel('password')}>
+        <Button icon={<Key size={16} />} onClick={() => setPanel('password')}>
           Passwort ändern
         </Button>
         <Button icon={<Fingerprint size={16} />} onClick={() => setPanel('passkeys')}>
@@ -78,7 +78,7 @@ export function AccountSection() {
         <Button icon={<ShieldCheck size={16} />} onClick={() => setPanel('mfa')}>
           Zweiter Faktor: {a.mfa ? 'an' : 'aus'}
         </Button>
-        <Button icon={<MonitorSmartphone size={16} />} onClick={() => setPanel('sessions')}>
+        <Button icon={<Devices size={16} />} onClick={() => setPanel('sessions')}>
           Angemeldete Geräte
         </Button>
       </div>
@@ -92,7 +92,7 @@ export function AccountSection() {
         <Button variant="ghost" icon={<LogOut size={16} />} onClick={() => void signOut()}>
           Abmelden
         </Button>
-        <Button variant="ghost" className="btn--danger-text" icon={<Trash2 size={16} />} onClick={() => setPanel('delete')}>
+        <Button variant="ghost" className="btn--danger-text" icon={<Trash size={16} />} onClick={() => setPanel('delete')}>
           Konto löschen
         </Button>
       </div>
@@ -148,21 +148,21 @@ export function MoreSection() {
       <Section title="Hilfe und Mitgestalten" id="sec-help">
         <div className="row-wrap">
           {support && (
-            <Button icon={<LifeBuoy size={16} />} onClick={() => navigate('/support')}>
+            <Button icon={<SupportIcon size={16} />} onClick={() => navigate('/support')}>
               Hilfe und Support
             </Button>
           )}
           {wishes && (
-            <Button icon={<Lightbulb size={16} />} onClick={() => navigate('/wishes')}>
+            <Button icon={<IdeaIcon size={16} />} onClick={() => navigate('/wishes')}>
               Wünsche und Ideen
             </Button>
           )}
           {newsletter && mail && (
-            <Button icon={<Newspaper size={16} />} onClick={() => navigate('/newsletter')}>
+            <Button icon={<NewsIcon size={16} />} onClick={() => navigate('/newsletter')}>
               Newsletter
             </Button>
           )}
-          <Button variant="ghost" icon={<Compass size={16} />} onClick={() => ui.setOnboarding(true)}>
+          <Button variant="ghost" icon={<CompassIcon size={16} />} onClick={() => ui.setOnboarding(true)}>
             Erste Schritte zeigen
           </Button>
         </div>

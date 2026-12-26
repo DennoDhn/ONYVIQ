@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { EventsIcon } from '../../design/icons';
 import type { Id, PublicProfile, Room } from '../../domain/types';
+import { Glyph } from '../../design/icons/glyphs';
 import { LogoMark } from '../../design/Logo';
 import { TEXT } from '#adapter/ui';
 import { useApp } from '../../state/store';
@@ -15,7 +16,7 @@ export const RoomEmblem = memo(function RoomEmblem({ room, size = 40 }: { room: 
   }
   return (
     <span className="emblem" style={{ width: size, height: size, ['--hue' as string]: room.hue, fontSize: size * 0.42 }} aria-hidden="true">
-      {room.glyph}
+      <Glyph char={room.glyph} size={Math.round(size * 0.54)} />
     </span>
   );
 });
@@ -35,7 +36,7 @@ export function NextEvent({ channelId }: { channelId: Id }) {
   if (!e) return null;
   return (
     <div className="banner banner--accent" role="status">
-      <CalendarDays size={15} aria-hidden="true" />
+      <EventsIcon size={15} aria-hidden="true" />
       <span>
         {e.startsAt <= now ? `Jetzt: ${e.title}, bis ${clock.format(e.endsAt)} Uhr` : `Um ${clock.format(e.startsAt)} Uhr: ${e.title}`} · Host {e.hostNick}
       </span>

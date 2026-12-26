@@ -1,4 +1,6 @@
 import type { Id, Message, Notice, NoticeKind } from '../../src/domain/types';
+import { DEFAULT_PREFS } from '../../src/domain/prefs';
+import { quietNow } from '../../src/domain/quiet';
 import { excerpt } from '../../src/domain/text';
 import { hiddenRooms, isOpen, readers } from './access';
 import type { Channel } from './chat';
@@ -14,13 +16,19 @@ export interface NewNotice {
   url?: string;
   actorId?: Id;
   messageId?: Id;
+  /** Not sent to people who switched this kind off. Without it a notice always arrives. */
+  optional?: 'notifyEvents' | 'notifyTraffic' | 'notifyProgress';
   /** Room the notice is about: it disappears with the access. */
   roomId?: Id;
 }
 
 /** Writes a notice, inside the transaction of the decision it reports. Call `ring` afterwards. */
 export const note = (q: Q, userId: Id, n: NewNotice) =>
-  q.run('insert into notices (user_id, kind, actor_id, message_id, text, url, room_id) values ($1, $2, $3, $4, $5, $6, $7)', [userId, n.kind, n.actorId ?? null, n.messageId ?? null, (n.text ?? '').slice(0, 400), n.url ?? '', n.roomId ?? null]);
+  q.run(
+    `insert into notices (user_id, kind, actor_id, message_id, text, url, room_id) select $1, $2, $3, $4, $5, $6, $7
+      where $8::text is null or exists (select 1 from profiles where user_id = $1 and coalesce((prefs->>$8)::boolean, $9))`,
+    [userId, n.kind, n.actorId ?? null, n.messageId ?? null, (n.text ?? '').slice(0, 400), n.url ?? '', n.roomId ?? null, n.optional ?? null, n.optional ? DEFAULT_PREFS[n.optional] : true],
+  );
 
 const MEASURE: Record<string, string> = { warn: 'Verwarnung', removal: 'Eine Nachricht von dir wurde entfernt', timeout: 'Schreibpause', 'room-ban': 'Raumsperre', restrict: 'Konto eingeschränkt', suspend: 'Konto gesperrt' };
 /** Every measure against an account can be read again later, with the way to object in the profile. */
@@ -48,7 +56,7 @@ export async function onMessage(c: Ctx, m: Message, ch: Channel, authorId: Id) {
   // Nobody hears about a room they may not read, not even that somebody wrote their name there.
   const allowed = isOpen(ch.room) ? new Set(some) : await readers(c, ch.id, some);
   for (const [id, p] of await c.people.load(some)) {
-    if (p.deleted || ignored.has(id) || quiet.has(id) || !allowed.has(id) || !p.prefs.notifyMentions) continue;
+    if (p.deleted || (p.quiet && quietNow(p.quiet)?.people.includes(authorId)) || ignored.has(id) || quiet.has(id) || !allowed.has(id) || !p.prefs.notifyMentions) continue;
     await note(c.db, id, { kind: m.mentions.includes(id) ? 'mention' : 'reply', actorId: m.authorId === authorId ? authorId : undefined, messageId: m.id, roomId: ch.id });
     ring(c, id, ch.id);
     // The address of a protected room does not travel through a push service.

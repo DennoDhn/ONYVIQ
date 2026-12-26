@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ExternalLink, MapPin, Radio } from 'lucide-react';
+import { ExternalLink, MapPin, SignalIcon } from '../../../design/icons';
 import { SIGNAL_KIND, SIGNAL_KINDS, signalLabel, signalProblem, type SignalInput, type SignalItem, type SignalKind, type SignalRegion } from '../../../domain/signal';
 import type { Id, PublicProfile } from '../../../domain/types';
 import { toast, upsertProfiles, useApp } from '../../../state/core';
@@ -110,7 +110,7 @@ export function SignalScreen() {
             Wird geladen …
           </p>
         ) : !data.items.length ? (
-          <EmptyState icon={<Radio size={22} />} title="Gerade nichts Neues">
+          <EmptyState icon={<SignalIcon size={22} />} title="Gerade nichts Neues">
             Hier erscheinen nur geprüfte Einträge. Bei Gefahr informieren dich Behörden und die offiziellen Warndienste, nicht ONYVIQ.
           </EmptyState>
         ) : (

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowBigUp, ChevronLeft, Lightbulb } from 'lucide-react';
+import { ChevronLeft, IdeaIcon, Vote } from '../../../design/icons';
 import { WISH_KIND, WISH_STATUS, type WishKind } from '../../../domain/support';
 import { toast } from '../../../state/core';
 import { navigate } from '../../../app/router';
@@ -24,7 +24,7 @@ export function WishesScreen() {
           <h1 className="page-head__title display">Wünsche und Ideen</h1>
         </header>
         <p className="hint">Schlag Themenwelten, Funktionen und Verbesserungen vor oder nenne einen Fehler. Das Team prüft neue Vorschläge, bevor sie hier erscheinen. Viele Stimmen helfen beim Einordnen, sie entscheiden nicht allein.</p>
-        <Button variant="primary" className="wish__new" icon={<Lightbulb size={16} />} onClick={() => setWriting(true)}>
+        <Button variant="primary" className="wish__new" icon={<IdeaIcon size={16} />} onClick={() => setWriting(true)}>
           Vorschlag machen
         </Button>
         <div className="toolbar">
@@ -62,7 +62,7 @@ export function WishesScreen() {
 function WishList({ show, sort }: { show: 'open' | 'done' | 'mine'; sort: 'votes' | 'new' }) {
   const { data, state, reload } = useList(() => platform.wishes(show, sort));
   if (!data) return state;
-  if (!data.length) return <EmptyState icon={<Lightbulb size={22} />} title="Noch nichts da">{show === 'mine' ? 'Hier stehen deine eigenen Vorschläge und ihr Stand.' : 'Mach den ersten Vorschlag.'}</EmptyState>;
+  if (!data.length) return <EmptyState icon={<IdeaIcon size={22} />} title="Noch nichts da">{show === 'mine' ? 'Hier stehen deine eigenen Vorschläge und ihr Stand.' : 'Mach den ersten Vorschlag.'}</EmptyState>;
   return (
     <ul className="cards">
       {data.map((w) => (
@@ -88,7 +88,7 @@ function WishRow({ w, onChange }: { w: Wish; onChange: () => void }) {
           setBusy(false);
         }}
       >
-        <ArrowBigUp size={20} aria-hidden="true" fill={w.voted ? 'currentColor' : 'none'} />
+        <Vote size={20} aria-hidden="true" fill={w.voted ? 'currentColor' : 'none'} />
         <span className="num">{w.votes}</span>
       </button>
       <div>

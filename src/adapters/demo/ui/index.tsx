@@ -1,5 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { FlaskConical, LogOut, RotateCcw, Trash2 } from 'lucide-react';
+import { Flask, LogOut, Refresh, Trash } from '../../../design/icons';
 import type { Id, MessageImage, PublicProfile, Room } from '../../../domain/types';
 import { hasCouncil, toast, useApp } from '../../../state/core';
 import { navigate } from '../../../app/router';
@@ -61,12 +61,12 @@ export const Extras = () => <DemoStudio />;
 
 export const RailExtra = () => (
   <button className="rail__studio" onClick={openStudio}>
-    <FlaskConical size={16} aria-hidden="true" />
+    <Flask size={16} aria-hidden="true" />
     <span>Demo Studio</span>
   </button>
 );
 
-export const extraMenu = (): { label: string; icon: ReactNode; onClick: () => void }[] => [{ label: 'Demo Studio', icon: <FlaskConical size={19} aria-hidden="true" />, onClick: openStudio }];
+export const extraMenu = (): { label: string; icon: ReactNode; onClick: () => void }[] => [{ label: 'Demo Studio', icon: <Flask size={19} aria-hidden="true" />, onClick: openStudio }];
 
 export const PersonNote = ({ profile }: { profile: PublicProfile }) => <DemoTag>{profile.portrait ? 'Fiktive Person · KI-generiertes Bild' : 'Fiktives Demo-Profil'}</DemoTag>;
 
@@ -109,7 +109,7 @@ export function AccountSection() {
   return (
         <Section title="Demo" id="sec-demo">
           <div className="row-wrap">
-            <Button icon={<FlaskConical size={16} />} onClick={openStudio}>
+            <Button icon={<Flask size={16} />} onClick={openStudio}>
               Demo Studio
             </Button>
             <Button
@@ -128,7 +128,7 @@ export function AccountSection() {
                 </Button>
                 <Button
                   variant="danger"
-                  icon={<Trash2 size={16} />}
+                  icon={<Trash size={16} />}
                   onClick={() => {
                     resetDemo();
                     navigate('/welcome');
@@ -139,7 +139,7 @@ export function AccountSection() {
                 </Button>
               </>
             ) : (
-              <Button variant="ghost" icon={<RotateCcw size={16} />} onClick={() => setConfirmReset(true)}>
+              <Button variant="ghost" icon={<Refresh size={16} />} onClick={() => setConfirmReset(true)}>
                 Demo zurücksetzen
               </Button>
             )}

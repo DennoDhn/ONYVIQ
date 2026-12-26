@@ -1,5 +1,8 @@
 import type { Id, PresenceState, PublicProfile, Role, UserPreferences } from '../../src/domain/types';
+import type { Look } from '../../src/domain/identity';
 import { sanitizePrefs } from '../../src/domain/prefs';
+import type { Quiet } from '../../src/domain/quiet';
+import { TITLE_META } from '../../src/domain/reputation';
 import { aliasViews } from './areas';
 import type { Q, Row } from './db';
 
@@ -12,6 +15,9 @@ export interface Person {
   interestsVisible: boolean;
   rank: PublicProfile['rank'];
   title: PublicProfile['title'] | null;
+  level: number;
+  look: Look;
+  quiet: Quiet | null;
   bio: string;
   hue: number;
   roles: Role[];
@@ -42,6 +48,9 @@ const toPerson = (r: Row): Person => ({
   interestsVisible: r.interests_visible,
   rank: r.rank,
   title: r.title,
+  level: r.level,
+  look: r.look ?? {},
+  quiet: r.quiet ?? null,
   bio: r.bio,
   hue: r.hue,
   roles: r.roles,
@@ -56,6 +65,13 @@ export class People {
     private isOnline: (id: Id) => boolean,
     private max = 3000,
   ) {}
+
+  private awards = new Map<string, { id: string; kind: string; name: string; glyph: string }>();
+  private off = new Set<string>();
+  setAwards(list: { id: string; kind: string; name: string; glyph: string }[], off: string[]) {
+    this.awards = new Map(list.map((a) => [a.id, a]));
+    this.off = new Set(off);
+  }
 
   invalidate(id: Id) {
     this.cache.delete(id);
@@ -91,19 +107,32 @@ export class People {
   }
 
   publicView(p: Person): PublicProfile {
+    const { look } = p;
+    const team = badge(p.roles);
+    const wanted = look.title ?? p.title ?? undefined;
+    const line = wanted ? this.awards.get(wanted) : undefined;
+    const badges = (look.badges ?? []).flatMap((b) => this.awards.get(b) ?? []).map(({ id, name, glyph }) => ({ id, name, glyph }));
+    // A name in colour is decoration. People of the team are recognised by their badge alone.
+    const style = { frame: this.shown(look.frame), tint: team ? undefined : this.shown(look.tint), sheet: this.shown(look.sheet) };
     return {
       id: p.id,
       nick: p.nick,
       presence: this.visiblePresence(p),
       interests: p.interestsVisible ? p.interests : [],
       interestsVisible: p.interestsVisible,
-      rank: p.rank,
-      title: p.title ?? undefined,
-      teamBadge: badge(p.roles),
+      rank: look.hideRank ? undefined : p.rank,
+      title: line && Object.hasOwn(TITLE_META, line.id) ? (line.id as PublicProfile['title']) : undefined,
+      line: line?.name,
+      badges: badges.length ? badges : undefined,
+      level: look.showLevel ? p.level : undefined,
+      look: style.frame || style.tint || style.sheet ? style : undefined,
+      teamBadge: team,
       bio: p.bio || undefined,
       hue: p.hue,
     };
   }
+
+  private shown = (id?: string) => (id && !this.off.has(id) ? id : undefined);
 
   async views(ids: Iterable<Id>): Promise<PublicProfile[]> {
     const all = [...new Set(ids)];

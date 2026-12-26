@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ThumbsUp } from 'lucide-react';
+import { ThumbsUp } from '../../../design/icons';
 import type { AdviceRow, Few, Grouped, Named } from '../../../domain/desk';
 import type { Interest } from '../../../domain/types';
 import { Button, EmptyState } from '../../../design/components/primitives';

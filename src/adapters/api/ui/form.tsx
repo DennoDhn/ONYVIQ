@@ -1,5 +1,5 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from '../../../design/icons';
 import { ApiError, messageOf } from '../client';
 
 /** Small form pieces shared by the account screens. */

@@ -42,7 +42,27 @@ export const ACTION_LABEL: Record<ModerationActionKind, string> = {
   suspend: 'Account sperren',
 };
 
-export async function report(c: Ctx, me: Me, input: { category: ReportCategory; subjectId: Id; messageId?: Id; note?: string }): Promise<{ number: number }> {
+export type ReportObject = { type: 'event' | 'listing' | 'traffic'; id: Id };
+const OBJECT: Record<ReportObject['type'], string> = {
+  event: `select coalesce(created_by, host_id) as author, title || E'\\n' || description as text, room_id from community_events where id = $1 and status = 'approved'`,
+  listing: `select author_id as author, title || E'\\n' || body as text, null as room_id from listings where id = $1 and status = 'active'`,
+  traffic: `select author_id as author, place || E'\\n' || details as text, null as room_id from traffic_reports where id = $1 and status = 'active'`,
+};
+/** Three different people about the same thing: it moves up, and the case says so. */
+const MANY = 3;
+
+export async function report(c: Ctx, me: Me, input: { category: ReportCategory; subjectId?: Id; messageId?: Id; object?: ReportObject; note?: string }): Promise<{ number: number }> {
+  if (input.object) {
+    const o = await c.db.one(OBJECT[input.object.type], [input.object.id]);
+    if (!o || (o.room_id && (await hiddenRooms(c.db, me)).includes(o.room_id))) throw notFound('Diesen Eintrag gibt es nicht mehr.');
+    if (!o.author) throw notFound('Dieses Profil gibt es nicht.');
+    return file(c, me, { ...input, subjectId: o.author, text: o.text });
+  }
+  if (!input.subjectId) throw invalid('Bitte wähle, wen oder was du melden möchtest.');
+  return file(c, me, { ...input, subjectId: input.subjectId });
+}
+
+async function file(c: Ctx, me: Me, input: { category: ReportCategory; subjectId: Id; messageId?: Id; object?: ReportObject; text?: string; note?: string }): Promise<{ number: number }> {
   const alias = input.subjectId.startsWith('a:');
   if (alias && !input.messageId) throw invalid('Ein Pseudonym lässt sich nur mit einer Nachricht melden.');
   if (!alias) {
@@ -68,10 +88,17 @@ export async function report(c: Ctx, me: Me, input: { category: ReportCategory; 
   try {
     const row = await c.db.tx(async (q) => {
       const r = (await q.one(
-        `insert into cases (category, priority, status, reporter_id, subject_id, message_id, channel_id, excerpt, note) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id, number`,
-        [input.category, priority, priority === 'critical' ? 'escalated' : 'open', me.id, subjectId, msg?.id ?? null, msg?.channel_id ?? null, msg ? excerpt(msg.text, 2000) || null : null, input.note?.trim().slice(0, 500) || null],
+        `insert into cases (category, priority, status, reporter_id, subject_id, message_id, channel_id, excerpt, note, object_type, object_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id, number`,
+        [input.category, priority, priority === 'critical' ? 'escalated' : 'open', me.id, subjectId, msg?.id ?? null, msg?.channel_id ?? null, msg ? excerpt(msg.text, 2000) || null : input.text ? excerpt(input.text, 2000) : null, input.note?.trim().slice(0, 500) || null, input.object?.type ?? null, input.object?.id ?? null],
       ))!;
       await q.run(`insert into case_events (case_id, actor_id, text) values ($1, $2, 'Meldung eingegangen')`, [r.id, me.id]);
+      const about = msg ? ['message_id', msg.id] : input.object ? ['object_id', input.object.id] : ['subject_id', subjectId];
+      const others = await q.rows(`select id, status, reporter_id from cases where ${about[0]} = $1 and status <> 'resolved' and created_at > now() - interval '7 days'${msg || input.object ? '' : ' and message_id is null and object_id is null'}`, [about[1]]);
+      const people = new Set(others.map((x) => x.reporter_id)).size;
+      if (people >= MANY) {
+        await q.run(`update cases set priority = 'high' where id = any($1) and priority in ('low', 'normal')`, [others.map((x) => x.id)]);
+        await q.run(`insert into case_events (case_id, text) values ($1, $2)`, [r.id, `Von ${people} Personen gemeldet`]);
+      }
       return r;
     });
     c.hub.toAll({ t: 'case' }, (x) => x.team);
@@ -123,6 +150,7 @@ async function toCases(q: Q, rows: Row[], me: Me): Promise<(ModerationCase & { n
     messageId: r.message_id ?? undefined,
     channelId: r.channel_id ?? undefined,
     excerpt: r.excerpt ?? undefined,
+    object: r.object_type ? { type: r.object_type, id: r.object_id } : undefined,
     note: r.note ?? undefined,
     assigneeId: r.assignee_id ?? undefined,
     action: r.action ?? undefined,
@@ -212,7 +240,7 @@ export async function resolve(c: Ctx, me: Me, id: Id, input: ResolveInput) {
   const d = mayDecideCase(me.actor, caseLike(current), await loadGrants(c.db, current.subject_id), current.scope);
   if (!d.allowed) await refuse(c.db, me, entry, d.reason);
   if (input.action === 'room-ban' && (!current.channel_id || current.channel_id.startsWith('dm:') || current.channel_id === 'global')) throw invalid('Eine Raumsperre braucht eine Meldung aus einem Raum.');
-  if (input.action === 'remove-message' && !current.message_id) throw invalid('Zu dieser Meldung gehört keine Nachricht.');
+  if (input.action === 'remove-message' && !current.message_id && !current.object_id) throw invalid('Zu dieser Meldung gehört keine Nachricht.');
   const removed = await c.db.tx(async (q) => {
     const r = await lockCase(q, me, id);
     if (!nextCase(r.status, 'resolve') || r.status !== current.status) throw conflict('Der Fall hat sich inzwischen geändert.');
@@ -224,6 +252,8 @@ export async function resolve(c: Ctx, me: Me, id: Id, input: ResolveInput) {
         removedMessage = true;
       }
     }
+    // Something other than a message disappears from its list in the same way.
+    if ((input.action === 'remove-message' || input.removeMessage) && r.object_id) await removeObject(q, me, { type: r.object_type, id: r.object_id }, input.reason);
     if (input.action !== 'none') {
       const kind = input.action === 'remove-message' ? 'removal' : input.action;
       const hours = input.action === 'timeout' ? (input.hours ?? 24) : input.action === 'room-ban' ? input.hours : undefined;
@@ -241,9 +271,19 @@ export async function resolve(c: Ctx, me: Me, id: Id, input: ResolveInput) {
     return removedMessage;
   });
   ring(c, current.reporter_id);
+  if (current.object_id) c.hub.toAll({ t: current.object_type === 'traffic' ? 'traffic' : 'events' });
   if (removed) await publishIds(c, current.channel_id, [current.message_id]);
   if (input.action !== 'none') applySanction(c, current.subject_id, input.action, current.channel_id);
   c.hub.toAll({ t: 'case' }, (x) => x.team);
+}
+
+async function removeObject(q: Q, me: Me, o: ReportObject, reason: string) {
+  if (o.type === 'traffic') await q.run(`update traffic_reports set status = 'removed', updated_at = now() where id = $1`, [o.id]);
+  else if (o.type === 'listing') await q.run(`update listings set status = 'rejected', reason = $2, decided_by = case when author_id = $3 then decided_by else $3 end, updated_at = now() where id = $1`, [o.id, reason.slice(0, 300), me.id]);
+  else {
+    const e = await q.one(`update community_events set status = 'cancelled', note = $2, decided_by = $3 where id = $1 and status <> 'cancelled' returning title`, [o.id, '', me.id]);
+    if (e) for (const u of await q.rows('select user_id from event_guests where event_id = $1 union select user_id from event_reminders where event_id = $1', [o.id])) await note(q, u.user_id, { kind: 'event', text: `„${e.title}“ wurde abgesagt.`, url: '/termine' });
+  }
 }
 
 /** Makes a decision effective on open connections right away. */

@@ -9,7 +9,7 @@ Quelle: `src/domain/permissions.ts` (diese Tabelle wurde aus dem Code erzeugt). 
 3. **Eingeschränkte Konten** (z. B. während einer Prüfung wegen mutmaßlicher Minderjährigkeit) dürfen nur noch melden. Lesen ist keine Berechtigung.
 4. **Besondere Rollen** (alles außer `member`) wirken nur nach einer **gesonderten Rollenprüfung** (`roleChecked`), getrennt von der Registrierung. Sie wird nie aus Rang, Titel oder Aktivität abgeleitet.
 5. **Scope:** Rollen können auf einen Raum, einen geschützten Bereich, eine Region, einen Fall oder eine Location begrenzt sein (z. B. Host nur für den eigenen Raum).
-6. **Probezeit** entzieht folgenreiche Rechte: `user.suspend`, `role.assign`, `room.close`, `article.publish`, `flags.manage`, `trust.review`, `trust.appeal`, `area.manage`, `mail.privacy`, `mail.security`, `mail.manage`, `newsletter.release`, `insights.export`, `insights.grant`, `ops.manage`.
+6. **Probezeit** entzieht folgenreiche Rechte: `user.suspend`, `role.assign`, `room.close`, `article.publish`, `flags.manage`, `trust.review`, `trust.appeal`, `area.manage`, `mail.privacy`, `mail.security`, `mail.manage`, `newsletter.release`, `insights.export`, `insights.grant`, `ops.manage`, `modbot.manage`, `ads.release`.
 7. **Keine Eigenzuweisung** von Rollen; besondere Rollen nur an Personen mit bestandener Rollenprüfung. Jede Vergabe trägt Vergebende und Zeitpunkt (`grantedBy`, `grantedAt`). Es gibt keine automatischen Administrationsrechte.
 8. **Kosmetischer Status, Reputation und Berechtigungen sind getrennt.** Rang, Titel und Kosmetik verleihen **keine** Rechte.
 9. Es gibt keine Altersbereiche mehr: ONYVIQ ist nur für Erwachsene (18+, Selbstauskunft).
@@ -20,6 +20,8 @@ Quelle: `src/domain/permissions.ts` (diese Tabelle wurde aus dem Code erzeugt). 
 14. **Post und Auswertung haben eigene Rollen:** `mailagent` (allgemeine Post und Support), `privacyofficer` (nur Datenschutz), `securityofficer` (nur Sicherheit), `newseditor` (nur Entwürfe), `analyst` (nur Zahlen und Export). Keine davon moderiert. Einfache Moderation sieht keine E-Mails. Die Administration sieht Datenschutz und Sicherheit nur mit der jeweiligen Rolle.
 15. **Newsletter:** Wer schreibt, gibt nicht frei. Nur die Inhaberrolle darf beides, das steht im Protokoll.
 16. **Lesezugang für Programme:** nur die Inhaberrolle, höchstens 30 Tage, siehe [INTELLIGENCE_EXPORT.md](INTELLIGENCE_EXPORT.md).
+17. **Werbung:** Über eine Anzeige entscheidet immer eine andere Person als die, die sie aufgegeben hat. Das sichert auch die Datenbank.
+18. **ModBOT** ist kein Teil dieser Tabelle: Er hat keine Rolle und kann keine Maßnahme verhängen.
 
 ## Berechtigungen und Rollen
 
@@ -72,6 +74,11 @@ Quelle: `src/domain/permissions.ts` (diese Tabelle wurde aus dem Code erzeugt). 
 | Intelligence Export erstellen (`insights.export`) | analyst, administrator, owner |
 | Lesezugänge für den Export vergeben (`insights.grant`) | owner |
 | Schwellen des Betriebs ändern (`ops.manage`) | administrator, owner |
+| ModBOT und Wissensbasis verwalten (`modbot.manage`) | senior-moderator, administrator, owner |
+| Auszeichnungen und Gestaltung verwalten (`identity.manage`) | communitymanager, administrator, owner |
+| Verkehrsmeldungen moderieren und amtliche eintragen (`traffic.manage`) | moderator, senior-moderator, communitymanager, administrator, owner |
+| Marktplatz prüfen (`market.review`) | moderator, senior-moderator, communitymanager, administrator, owner |
+| Werbeanzeigen freigeben (`ads.release`) | administrator, owner |
 | Rollen vergeben (`role.assign`) | administrator, owner |
 | Audit einsehen (`audit.read`) | senior-moderator, administrator, owner |
 | Feature Flags verwalten (`flags.manage`) | owner |

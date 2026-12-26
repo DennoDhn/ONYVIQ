@@ -1,4 +1,4 @@
-import { Pause, Play, RotateCcw, WifiOff, Wifi, Zap, Eraser, AlertTriangle } from 'lucide-react';
+import { Eraser, Pause, Play, Refresh, Warning, Wifi, WifiOff, Zap } from '../../../design/icons';
 import { create } from 'zustand';
 import { toast } from '../../../state/core';
 import { resetDemo, startPersona } from '../actions';
@@ -128,7 +128,7 @@ export function DemoStudio() {
         </Button>
         <Button
           variant="ghost"
-          icon={<AlertTriangle size={15} />}
+          icon={<Warning size={15} />}
           onClick={() => {
             useDemo.setState({ failNext: true });
             toast('Die nächste gesendete Nachricht schlägt fehl.');
@@ -146,7 +146,7 @@ export function DemoStudio() {
       <div className="row-wrap">
         <Button
           variant="danger"
-          icon={<RotateCcw size={15} />}
+          icon={<Refresh size={15} />}
           onClick={() => {
             resetDemo();
             close();

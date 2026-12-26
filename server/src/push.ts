@@ -1,3 +1,4 @@
+import { quietNow } from '../../src/domain/quiet';
 import * as webpush from 'web-push';
 import type { CasePriority, Id, Message, UserPreferences } from '../../src/domain/types';
 import type { Channel } from './chat';
@@ -33,10 +34,10 @@ const TEXT: Record<Kind, { title: string; url: string }> = {
   private: { title: 'Neue private Nachricht', url: '#/private' },
   request: { title: 'Neue Nachrichtenanfrage', url: '#/private' },
   case: { title: 'Dringende Meldung im Council', url: '#/council' },
-  event: { title: 'Ein Termin, an den du erinnert werden wolltest, beginnt gleich', url: '#/global' },
+  event: { title: 'Ein Termin, an den du erinnert werden wolltest, beginnt gleich', url: '#/termine' },
   support: { title: 'Das Team hat dir geantwortet', url: '#/support' },
 };
-const PREF: Partial<Record<Kind, keyof UserPreferences>> = { mention: 'notifyMentions', private: 'notifyPrivate', request: 'notifyRequests' };
+const PREF: Partial<Record<Kind, keyof UserPreferences>> = { mention: 'notifyMentions', event: 'notifyEvents', private: 'notifyPrivate', request: 'notifyRequests' };
 
 export class Pusher {
   readonly enabled: boolean;
@@ -74,6 +75,8 @@ export class Pusher {
     const pref = PREF[kind];
     if (!p || p.deleted || (pref && !p.prefs[pref])) return;
     if (p.presence === 'dnd' && kind !== 'case') return;
+    const quiet = quietNow(p.quiet);
+    if (quiet && kind !== 'case' && (quiet.pause || (from && quiet.people.includes(from)))) return;
     if (from && (await this.db.one('select 1 from blocks where user_id = $1 and target_id = $2 union all select 1 from mutes where user_id = $1 and target_id = $2', [userId, from]))) return;
     const subs = await this.db.rows('select * from push_subscriptions where user_id = $1', [userId]);
     await Promise.all(

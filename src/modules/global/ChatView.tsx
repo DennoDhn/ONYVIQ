@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, Filter, MoreHorizontal, Search } from 'lucide-react';
+import { ChevronLeft, Filter, More, Search } from '../../design/icons';
 import type { Id, Interest, Message, MessageImage } from '../../domain/types';
 import { INTERESTS } from '../../domain/types';
 import { LIMITS } from '../../domain/text';
@@ -253,7 +253,7 @@ export function ChatView(p: Props) {
                 {NoticeBell && <NoticeBell />}
                 <IconButton label="Suchen" icon={<Search size={22} strokeWidth={1.6} />} onClick={() => setSearchOpen(true)} />
                 <IconButton label={fc ? `Filter (${fc} aktiv)` : 'Filter'} icon={<Filter size={20} strokeWidth={1.6} />} onClick={() => setFilterOpen(true)} active={fc > 0} badge={fc} />
-                {p.menu && p.menu.length > 0 && <IconButton label="Mehr" icon={<MoreHorizontal size={24} strokeWidth={1.8} />} onClick={() => setMoreOpen(true)} />}
+                {p.menu && p.menu.length > 0 && <IconButton label="Mehr" icon={<More size={24} strokeWidth={1.8} />} onClick={() => setMoreOpen(true)} />}
               </div>
             </>
           }

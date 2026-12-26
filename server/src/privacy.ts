@@ -16,7 +16,7 @@ import type { Me } from './session';
 export async function exportData(c: Ctx, me: Me) {
   const q = c.db;
   const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
-  const [profile, sessions, messages, reactions, rooms, favorites, saved, blocks, mutes, reports, sanctions, grants, proposals, passkeys, notices, thanks, reminders, games, signal, follows, clearances, areas, proofs, requests, decisions, region, tickets, wishes, votes, newsletter, consents, mails, correspondence, start] = await Promise.all([
+  const [profile, sessions, messages, reactions, rooms, favorites, saved, blocks, mutes, reports, sanctions, grants, proposals, passkeys, notices, thanks, reminders, games, signal, follows, clearances, areas, proofs, requests, decisions, region, tickets, wishes, votes, newsletter, consents, mails, correspondence, start, progress, awards, dashboard, hints, traffic, trafficVotes, listings, guests] = await Promise.all([
     q.one('select * from profiles where user_id = $1', [me.id]),
     q.rows('select device, created_at, seen_at, expires_at from sessions where user_id = $1', [me.id]),
     q.rows('select channel_id, text, alias_id is not null as unter_pseudonym, created_at, edited_at, deleted from messages where author_id = $1 order by created_at', [me.id]),
@@ -52,6 +52,14 @@ export async function exportData(c: Ctx, me: Me) {
     // What was written from the confirmed address of this account. Answers of the team belong to it.
     me.row.email_verified_at ? q.rows('select t.mailbox, m.direction, m.subject, m.body, m.created_at from mail_messages m join mail_threads t on t.id = m.thread_id where lower(t.contact) = $1 order by m.created_at', [me.row.email_key]) : Promise.resolve([]),
     q.one('select step, started_at, finished_at, skipped_at from onboarding where user_id = $1', [me.id]),
+    q.one('select days as tage, month_days as tage_im_monat, last_day::text as letzter_tag from user_progress where user_id = $1', [me.id]),
+    q.rows('select a.name, u.granted_at, u.reason from user_awards u join awards a on a.id = u.award_id where u.user_id = $1 order by u.granted_at', [me.id]),
+    q.one('select layout, updated_at from user_dashboards where user_id = $1', [me.id]),
+    q.rows('select r.name as raum, s.rule as regel, s.detail, s.step as stufe, s.status, s.created_at from mod_signals s join rooms r on r.id = s.room_id where s.user_id = $1 order by s.id', [me.id]),
+    q.rows('select kind, region, place, details, status, created_at, expires_at from traffic_reports where author_id = $1 order by created_at', [me.id]),
+    q.rows('select t.place, v.still as gilt_noch, v.at as abgegeben_at from traffic_votes v join traffic_reports t on t.id = v.report_id where v.user_id = $1', [me.id]),
+    q.rows('select kind, category, title, body, price, region, city, provider, link, status, reason, created_at, expires_at from listings where author_id = $1 order by created_at', [me.id]),
+    q.rows('select e.title, e.starts_at, g.state from event_guests g join community_events e on e.id = g.event_id where g.user_id = $1', [me.id]),
   ]);
   const conversations = await listConversations(q, me.id);
   const nicks = await c.people.load(conversations.map((x) => x.peerId));
@@ -60,7 +68,7 @@ export async function exportData(c: Ctx, me: Me) {
     hinweis: 'Alle zu deinem Konto gespeicherten Daten. Passwort und Sicherheitscodes sind nur als Prüfwert gespeichert und nicht enthalten.',
     erstellt: new Date().toISOString(),
     konto: { email: me.row.email, bestaetigt: iso(me.row.email_verified_at), registriert: iso(me.row.created_at), volljaehrigkeitBestaetigt: iso(me.row.adult_confirmed_at), nutzungsbedingungen: { version: me.row.terms_version, zugestimmt: iso(me.row.terms_accepted_at) }, zweiFaktor: !!me.row.totp_enabled_at },
-    profil: { nickname: profile!.nick, status: profile!.presence, interessen: profile!.interests, ueberMich: profile!.bio, rank: profile!.rank, titel: profile!.title, einstellungen: sanitizePrefs(profile!.prefs) },
+    profil: { nickname: profile!.nick, status: profile!.presence, interessen: profile!.interests, ueberMich: profile!.bio, rank: profile!.rank, titel: profile!.title, level: profile!.level, darstellung: profile!.look, ruhemodus: profile!.quiet, einstellungen: sanitizePrefs(profile!.prefs) },
     anmeldungen: times(sessions),
     nachrichten: times(messages),
     reaktionen: reactions,
@@ -88,6 +96,12 @@ export async function exportData(c: Ctx, me: Me) {
     kontomails: times(mails),
     schriftverkehr: times(correspondence),
     ersteSchritte: start ? times([start])[0] : null,
+    fortschritt: { beteiligung: progress ?? null, auszeichnungen: times(awards) },
+    meinOnyviq: dashboard ? times([dashboard])[0] : null,
+    hinweiseVonModbot: times(hints),
+    verkehr: { meldungen: times(traffic), stimmen: times(trafficVotes) },
+    markt: times(listings),
+    veranstaltungen: guests.map((r) => ({ termin: r.title, beginn: iso(r.starts_at), antwort: r.state })),
   };
 }
 
@@ -121,7 +135,7 @@ export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'> & { mail?: C
     const touched = (await q.rows('select distinct channel_id from messages where author_id = $1 order by channel_id', [userId])).map((r) => r.channel_id as Id);
     for (const ch of touched) await blankAll(q, ch, userId);
     await q.run('update messages set mentions = array_remove(mentions, $1) where mentions @> array[$1::uuid]', [userId]);
-    for (const t of ['reactions', 'saved_messages', 'room_favorites', 'room_members', 'sessions', 'email_tokens', 'push_subscriptions', 'mutes', 'blocks', 'room_proposals', 'passkeys', 'notices', 'reputation_events', 'event_reminders', 'topic_follows', 'room_access', 'area_members', 'trust_proofs', 'access_requests', 'access_decisions', 'user_regions', 'onboarding', 'newsletter_subscribers', 'wish_votes', 'tickets', 'mail_outbox']) await q.run(`delete from ${t} where user_id = $1`, [userId]);
+    for (const t of ['reactions', 'saved_messages', 'room_favorites', 'room_members', 'sessions', 'email_tokens', 'push_subscriptions', 'mutes', 'blocks', 'room_proposals', 'passkeys', 'notices', 'reputation_events', 'event_reminders', 'topic_follows', 'room_access', 'area_members', 'trust_proofs', 'access_requests', 'access_decisions', 'user_regions', 'onboarding', 'newsletter_subscribers', 'wish_votes', 'tickets', 'mail_outbox', 'user_progress', 'user_awards', 'user_dashboards', 'mod_signals', 'traffic_votes', 'event_guests']) await q.run(`delete from ${t} where user_id = $1`, [userId]);
     // The empty shell keeps answers to old posts readable without leading back to anybody.
     await q.run(`update area_aliases set user_id = null, name = 'Weg-' || left(id::text, 8), name_key = 'weg-' || id where user_id = $1`, [userId]);
     await q.run('delete from mutes where target_id = $1', [userId]);
@@ -132,6 +146,9 @@ export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'> & { mail?: C
     await q.run('delete from notices where actor_id = $1', [userId]);
     await q.run('delete from game_matches where player_a = $1 or player_b = $1', [userId]);
     await q.run('update community_events set host_id = null where host_id = $1', [userId]);
+    await q.run('update community_events set created_by = null where created_by = $1', [userId]);
+    await q.run('delete from traffic_reports where author_id = $1', [userId]);
+    await q.run('delete from listings where author_id = $1', [userId]);
     await q.run('update role_grants set revoked_at = now() where user_id = $1 and revoked_at is null', [userId]);
     await q.run('update rooms set host_id = null where host_id = $1', [userId]);
     await q.run('update media set removed_at = now() where owner_id = $1', [userId]);
@@ -144,7 +161,7 @@ export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'> & { mail?: C
     // Last mail to this address. It leaves the queue encrypted and without a link to the account.
     if (u.email) await c.mail?.add(q, { key: `deleted:${userId}`, kind: 'deletion-done', to: u.email, content: templates.deletionDone() });
     const anon = `Gelöscht-${userId.slice(0, 8)}`;
-    await q.run(`update profiles set nick = $2, nick_key = $2, presence = 'invisible', interests = '{}', title = null, rank = 'member', titles = '{}', bio = '', prefs = '{}' where user_id = $1`, [userId, anon]);
+    await q.run(`update profiles set nick = $2, nick_key = $2, presence = 'invisible', interests = '{}', title = null, rank = 'member', titles = '{}', bio = '', prefs = '{}', look = '{}', level = 1, quiet = null where user_id = $1`, [userId, anon]);
     await q.run(
       `update users set status = 'deleted', email = null, email_key = null, email_verified_at = null, password_hash = null, adult_confirmed_at = null, terms_version = null, terms_accepted_at = null,
          role_checked_at = null, role_checked_by = null, totp_secret = null, totp_enabled_at = null, totp_last_step = null, recovery_hashes = '{}', deletion_at = null where id = $1`,

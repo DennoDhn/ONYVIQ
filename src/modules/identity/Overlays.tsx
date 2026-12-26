@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BellRing, CalendarDays, ExternalLink, Flag, MessageCircle, ShieldBan, VolumeX } from 'lucide-react';
+import { BellRing, EventsIcon, ExternalLink, Flag, PrivateChat, ShieldBan, VolumeX } from '../../design/icons';
 import type { ReportCategory } from '../../domain/types';
 import { REPORT_CATEGORIES } from '../../domain/types';
 import { RANK_META } from '../../domain/reputation';
@@ -98,7 +98,7 @@ function ProfileSheet() {
                 <Button
                   variant="primary"
                   block
-                  icon={<MessageCircle size={17} />}
+                  icon={<PrivateChat size={17} />}
                   onClick={() => {
                     navigate(`/private/${conv.id}`);
                     close();
@@ -131,7 +131,7 @@ function ProfileSheet() {
                   </div>
                 </div>
               ) : (
-                <Button variant="primary" block icon={<MessageCircle size={17} />} onClick={() => setAsking(true)}>
+                <Button variant="primary" block icon={<PrivateChat size={17} />} onClick={() => setAsking(true)}>
                   Nachrichtenanfrage senden
                 </Button>
               )}
@@ -361,7 +361,7 @@ function PulseSheet() {
       {events.length > 0 && <>
       <div className="divider" />
       <h3 className="field-label">
-        <CalendarDays size={14} aria-hidden="true" /> Community-Veranstaltungen
+        <EventsIcon size={14} aria-hidden="true" /> Community-Veranstaltungen
       </h3>
       <ul className="event-list">
         {events.map((e) => {

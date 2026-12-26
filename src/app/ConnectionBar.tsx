@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { WifiOff } from 'lucide-react';
+import { WifiOff } from '../design/icons';
 import { useApp } from '../state/core';
 
 /** Says plainly when nothing can be sent or received. A short reconnect stays silent. */

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lightbulb } from 'lucide-react';
+import { IdeaIcon } from '../../../design/icons';
 import type { DeskWish } from '../../../domain/desk';
 import { WISH_KIND, WISH_STATUS, type WishStatus } from '../../../domain/support';
 import { toast } from '../../../state/core';
@@ -31,7 +31,7 @@ function List({ status }: { status: string }) {
   useDesk(reload);
   const [open, setOpen] = useState<DeskWish | null>(null);
   if (!data) return state;
-  if (!data.items.length) return <EmptyState icon={<Lightbulb size={22} />} title="Keine Vorschläge">Zu dieser Auswahl gibt es keinen Vorschlag.</EmptyState>;
+  if (!data.items.length) return <EmptyState icon={<IdeaIcon size={22} />} title="Keine Vorschläge">Zu dieser Auswahl gibt es keinen Vorschlag.</EmptyState>;
   return (
     <>
       <ul className="case-list">

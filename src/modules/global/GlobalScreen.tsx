@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BookOpen, CalendarDays, Gauge, Shield } from 'lucide-react';
+import { Book, CouncilIcon, EventsIcon, PulseIcon } from '../../design/icons';
 import { GLOBAL_ROOM_ID, hasCouncil, roomById, slowModeFor, useApp, useRoom, writeBlock } from '../../state/store';
 import { navigate } from '../../app/router';
 import { ui } from '../../state/ui';
@@ -16,9 +16,9 @@ export function GlobalScreen() {
   const slow = useApp((s) => slowModeFor(gid, s));
   const councilAccess = useApp(hasCouncil);
   const menu = [
-    { label: 'Pulse – Überblick', icon: <Gauge size={19} aria-hidden="true" />, onClick: () => ui.setPulse(true) },
-    { label: 'Chatregeln', icon: <BookOpen size={19} aria-hidden="true" />, onClick: () => ui.setRules(true) },
-    ...(councilAccess ? [{ label: 'Council', icon: <Shield size={19} aria-hidden="true" />, onClick: () => navigate('/council') }] : []),
+    { label: 'Pulse – Überblick', icon: <PulseIcon size={19} aria-hidden="true" />, onClick: () => ui.setPulse(true) },
+    { label: 'Chatregeln', icon: <Book size={19} aria-hidden="true" />, onClick: () => ui.setRules(true) },
+    ...(councilAccess ? [{ label: 'Council', icon: <CouncilIcon size={19} aria-hidden="true" />, onClick: () => navigate('/council') }] : []),
     ...extraMenu(),
   ];
   if (!room) return null;
@@ -42,8 +42,8 @@ export function GlobalScreen() {
         composerDisabled={blocked}
         actions={
           <>
-            <IconButton label="Pulse – Überblick" icon={<Gauge size={19} />} onClick={() => ui.setPulse(true)} />
-            <IconButton label="Chatregeln" icon={<BookOpen size={18} />} onClick={() => ui.setRules(true)} className="hide-narrow" />
+            <IconButton label="Pulse – Überblick" icon={<PulseIcon size={19} />} onClick={() => ui.setPulse(true)} />
+            <IconButton label="Chatregeln" icon={<Book size={18} />} onClick={() => ui.setRules(true)} className="hide-narrow" />
           </>
         }
       />
@@ -101,7 +101,7 @@ function ContextPanel({ channelId }: { channelId: string }) {
       </section>
       {events.length > 0 && <section className="context__block">
         <h2 className="context__title caps">
-          <CalendarDays size={13} aria-hidden="true" /> Community-Abende
+          <EventsIcon size={13} aria-hidden="true" /> Community-Abende
         </h2>
         <ul className="events-mini">
           {events.map((e) => (

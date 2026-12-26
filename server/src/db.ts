@@ -36,8 +36,8 @@ export class Db implements Q {
       statement_timeout: 10_000,
       idle_in_transaction_session_timeout: 10_000,
       application_name: 'onyviq',
-      // Tells the database that this version enforces protected rooms (migration 003) and knows the roles of 0.9 (migration 004).
-      options: '-c onyviq.spaces=1 -c onyviq.platform=1',
+      // Tells the database that this version enforces protected rooms (migration 003) , knows the roles of 0.9 (migration 004) and what came with 0.10 (migration 005).
+      options: '-c onyviq.spaces=1 -c onyviq.platform=1 -c onyviq.companion=1',
     });
     // An idle connection dropped by a database restart must not take the process down.
     this.pool.on('error', onError);

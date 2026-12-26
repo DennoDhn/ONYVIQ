@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 
-import { Archive, ArchiveRestore, BellOff, EyeOff, Flag, Gamepad2, ImageOff, ImagePlus, Inbox, MessageCircle, MoreHorizontal, ShieldBan, Star } from 'lucide-react';
+import { Archive, ArchiveOut, BellOff, EyeOff, Flag, GamesIcon, ImageOff, ImagePlus, Inbox, More, PrivateChat, ShieldBan, Star } from '../../design/icons';
 import type { Conversation, Id } from '../../domain/types';
 import { dmChannel, useApp } from '../../state/store';
 import { askImageConsent, loadProfile, markConversationRead, requestContact, respondRequest, setConversationFlags, setImagesAllowed, toggleBlock } from '#adapter/later';
@@ -22,7 +22,7 @@ export function PrivateScreen({ conversationId }: { conversationId?: string }) {
         {conversationId ? (
           <ConversationView id={conversationId} />
         ) : (
-          <EmptyState icon={<MessageCircle size={22} />} title="Deine privaten Gespräche">
+          <EmptyState icon={<PrivateChat size={22} />} title="Deine privaten Gespräche">
             Private Nachrichten beginnen immer mit einer Anfrage. Erst wenn sie angenommen ist, könnt ihr schreiben.
           </EmptyState>
         )}
@@ -154,7 +154,7 @@ function ConversationView({ id }: { id: Id }) {
 
   if (!c || !peer) {
     return (
-      <EmptyState icon={<MessageCircle size={22} />} title="Gespräch nicht gefunden" action={<Button onClick={() => navigate('/private')}>Zur Übersicht</Button>}>
+      <EmptyState icon={<PrivateChat size={22} />} title="Gespräch nicht gefunden" action={<Button onClick={() => navigate('/private')}>Zur Übersicht</Button>}>
         Vielleicht wurde es beendet oder gehört zu einem anderen Konto.
       </EmptyState>
     );
@@ -248,7 +248,7 @@ function ConversationView({ id }: { id: Id }) {
         }
         footer={footer}
         emptyLabel={incoming ? 'Nachrichtenanfrage' : 'Schreib die erste Nachricht.'}
-        actions={<IconButton label="Gesprächsoptionen" icon={<MoreHorizontal size={20} />} onClick={() => setMenu(true)} />}
+        actions={<IconButton label="Gesprächsoptionen" icon={<More size={20} />} onClick={() => setMenu(true)} />}
       />
       <Sheet open={menu} onClose={() => setMenu(false)} title={peer.nick} size="sm">
         <ul className="menu">
@@ -271,13 +271,13 @@ function ConversationView({ id }: { id: Id }) {
                 if (!c.archived) navigate('/private');
               }}
             >
-              {c.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />} {c.archived ? 'Aus Archiv holen' : 'Archivieren'}
+              {c.archived ? <ArchiveOut size={18} /> : <Archive size={18} />} {c.archived ? 'Aus Archiv holen' : 'Archivieren'}
             </button>
           </li>
           {games && (
             <li>
               <button className="menu__item" onClick={() => (setMenu(false), setPlay(true))}>
-                <Gamepad2 size={18} aria-hidden="true" /> Zusammen spielen
+                <GamesIcon size={18} aria-hidden="true" /> Zusammen spielen
               </button>
             </li>
           )}

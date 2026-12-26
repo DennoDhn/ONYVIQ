@@ -11,9 +11,9 @@
   --font-ui: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Instrument Serif', 'Iowan Old Style', 'Times New Roman', serif;
   --font-scale: 1;
-  --fs-3xs: calc(9.5px * var(--font-scale));
-  --fs-2xs: calc(10.5px * var(--font-scale));
-  --fs-xs: calc(11.5px * var(--font-scale));
+  --fs-3xs: calc(10.5px * var(--font-scale));
+  --fs-2xs: calc(11.5px * var(--font-scale));
+  --fs-xs: calc(12px * var(--font-scale));
   --fs-sm: calc(13px * var(--font-scale));
   --fs-md: calc(14.5px * var(--font-scale));
   --fs-lg: calc(17px * var(--font-scale));

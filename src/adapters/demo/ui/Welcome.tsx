@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useLayoutEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
-import { ArrowRight, ChevronLeft, Lock, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Lock, ShieldCheck, UserPlus } from '../../../design/icons';
 import type { Interest } from '../../../domain/types';
 import { INTERESTS } from '../../../domain/types';
 import { UNDER_AGE_MESSAGE, isUnderAge, validateRegistration, type RegistrationInput } from '../../../domain/registration';

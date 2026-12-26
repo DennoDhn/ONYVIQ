@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Bookmark, Check, Download, Pencil, RotateCcw, ShieldBan } from 'lucide-react';
+import { Bookmark, Check, Download, Pencil, Refresh, ShieldBan } from '../../design/icons';
 import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceState, TitleId } from '../../domain/types';
 import { INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
@@ -62,7 +62,7 @@ export function ProfileScreen() {
             <Avatar profile={me} size={92} presence={me.presence} live />
             <div className="identity__text">
               <h1 className="identity__nick">
-                <span className="identity__nick-text">{me.nick}</span>
+                <span className="identity__nick-text" style={{ ["--letters" as string]: Math.min(20, Math.max(8, me.nick.length)) }}>{me.nick}</span>
                 <button className="identity__edit" aria-label="Nickname ändern" onClick={() => setEditNick(true)}>
                   <Pencil size={15} />
                 </button>
@@ -368,7 +368,7 @@ function AppSection() {
         </Button>
       )}
       {install.updateReady && (
-        <Button variant="secondary" icon={<RotateCcw size={16} />} onClick={install.update} disabled={install.updating}>
+        <Button variant="secondary" icon={<Refresh size={16} />} onClick={install.update} disabled={install.updating}>
           Neue Version laden
         </Button>
       )}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, KeyRound, PackageOpen } from 'lucide-react';
+import { Download, EmptyBox, Key } from '../../../design/icons';
 import type { ExportList, ExportRow } from '../../../domain/desk';
 import { EXPORT_AREAS, EXPORT_AREA_IDS, type ExportArea } from '../../../domain/exportAreas';
 import { toast } from '../../../state/core';
@@ -99,7 +99,7 @@ export function ExportDesk() {
       <h2 className="field-label">Pakete</h2>
       <p className="hint">Pakete werden nach {data.retentionDays} Tagen gelöscht.</p>
       {!data.exports.length && (
-        <EmptyState icon={<PackageOpen size={22} />} title="Noch kein Paket">
+        <EmptyState icon={<EmptyBox size={22} />} title="Noch kein Paket">
           Erstellte Pakete stehen hier zum Herunterladen.
         </EmptyState>
       )}
@@ -159,7 +159,7 @@ function Tokens({ list, onChange }: { list: ExportList['tokens']; onChange: () =
       >
         <Field label="Wofür" maxLength={60} value={label} onChange={(e) => setLabel(e.target.value)} />
         <Pick label="Gültigkeit" value={days} options={[['1', '1 Tag'], ['7', '7 Tage'], ['14', '14 Tage'], ['30', '30 Tage']]} onChange={setDays} />
-        <Button type="submit" icon={<KeyRound size={16} />} disabled={label.trim().length < 2}>
+        <Button type="submit" icon={<Key size={16} />} disabled={label.trim().length < 2}>
           Zugang anlegen
         </Button>
       </form>

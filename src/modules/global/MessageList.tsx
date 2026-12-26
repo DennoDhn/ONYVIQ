@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref, type ReactNode } from 'react';
-import { ArrowDown, AtSign, Pause, Play } from 'lucide-react';
+import { ArrowDown, AtSign, Pause, Play } from '../../design/icons';
 import type { Density, Id, Message, PublicProfile } from '../../domain/types';
 import { Button } from '../../design/components/primitives';
 import { isDirect, useApp } from '../../state/core';

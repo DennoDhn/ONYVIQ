@@ -1,3 +1,4 @@
+import { isCommand } from '../../src/domain/commands';
 import type { Id, Message, ReactionKind } from '../../src/domain/types';
 import { DEFAULT_SEND_POLICY, checkSend } from '../../src/domain/rateLimit';
 import { LIMITS, excerpt, extractMentionNicks, nickKey, normalizeInput, tokenize, validateMessage, validationMessage } from '../../src/domain/text';
@@ -5,8 +6,9 @@ import { accessRow, isSealed, judge, roomScope, type Viewer } from './access';
 import { audit, requirePermission } from './audit';
 import type { Ctx } from './ctx';
 import { isUniqueViolation, type Q, type Row } from './db';
+import { onMessage as onModbot } from './modbot';
 import { noteMeasure, onMessage, ring } from './notices';
-import { conflict, forbidden, invalid, limited, notFound } from './errors';
+import { AppError, conflict, forbidden, invalid, limited, notFound } from './errors';
 import { assertMayWrite, isNewcomerRow, may, type Me } from './session';
 
 /* ---------------------------------------------------------------- mapping */
@@ -128,6 +130,11 @@ async function publish(c: Ctx, ch: Channel, ids: Id[], rev?: number): Promise<Me
   return items;
 }
 
+/** Commands for ModBOT are private. The app never sends them; should one arrive anyway, it stops here. */
+function refuseCommand(c: Ctx, text: string) {
+  if (c.modules.on('modbot') && isCommand(text)) throw new AppError(400, 'command', 'Das ist ein Befehl für ModBOT. Er wurde nicht gesendet.');
+}
+
 export interface SendInput {
   channelId: Id;
   clientId: string;
@@ -146,6 +153,7 @@ export async function send(c: Ctx, me: Me, input: SendInput): Promise<Message> {
     return (await loadMessages(c.db, [prior.id]))[0]!;
   }
   const text = normalizeInput(input.text);
+  refuseCommand(c, text);
   const ch = await openChannel(c.db, me, input.channelId);
   await assertWritable(c.db, me, ch);
   const max = ch.room ? ch.room.max_length : LIMITS.directMaxLength;
@@ -190,6 +198,7 @@ export async function send(c: Ctx, me: Me, input: SendInput): Promise<Message> {
   c.counters.messages++;
   const [msg] = await publish(c, ch, [id], rev);
   void onMessage(c, msg!, ch, me.id).catch((e: Error) => c.log.warn({ err: e.message }, 'notice failed'));
+  void onModbot(c, msg!, ch, me.id).catch((e: Error) => c.log.warn({ err: e.message }, 'modbot failed'));
   if (ch.conv) void c.push.onPrivate(msg!, ch).catch((e: Error) => c.log.warn({ err: e.message }, 'push failed'));
   return msg!;
 }
@@ -222,6 +231,7 @@ export async function edit(c: Ctx, me: Me, id: Id, raw: string): Promise<Message
   await assertWritable(c.db, me, ch);
   if (m.deleted) throw conflict('Diese Nachricht wurde gelöscht.');
   const text = normalizeInput(raw);
+  refuseCommand(c, text);
   const issue = validateMessage(text, { maxLength: ch.room ? ch.room.max_length : LIMITS.directMaxLength });
   if (issue) throw invalid(validationMessage(issue));
   if (ch.room && isNewcomerRow(me.row) && tokenize(text).some((t) => t.type === 'link')) throw forbidden('Links kannst du ab dem zweiten Tag teilen.', 'newcomer_link');

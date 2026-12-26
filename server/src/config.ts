@@ -36,6 +36,14 @@ const schema = z.object({
   FEATURE_INSIGHTS: bool(true),
   /** Off until the wording of the consent has been checked by a lawyer. */
   FEATURE_NEWSLETTER: bool(false),
+  /** ModBOT: help, protection and feedback inside the chat. Fixed rules, no model, no other service. */
+  FEATURE_MODBOT: bool(true),
+  /** Traffic reports by members. Off until somebody looks after them. */
+  FEATURE_TRAFFIC: bool(false),
+  /** Private offers and requests. Off until the terms cover it. */
+  FEATURE_MARKET: bool(false),
+  /** Labelled advertising, each one released by hand. Off until the legal side is settled. */
+  FEATURE_ADS: bool(false),
   /** Written release note for areas with proofs or special protection (organisation, technology, law). */
   PROTECTED_AREAS_APPROVED: bool(false),
   /** Service that checks age or identity. `test` proves nothing and works in development and tests only. */
@@ -111,6 +119,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (live && c.REGISTRATION === 'open' && (!(c.RESEND_API_KEY || c.SMTP_URL) || c.MAIL_MODE !== 'live')) problems.push('Offene Registrierung braucht E-Mail-Bestätigung (RESEND_API_KEY)');
   if (live && c.FEATURE_PRIVATE_IMAGES && !c.PUBLIC_RELEASE_APPROVED) problems.push('Private Bilder erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
   if (live && c.FEATURE_SIGNAL && !c.PUBLIC_RELEASE_APPROVED) problems.push('ONYVIQ Signal erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
+  if (live && c.FEATURE_ADS && !c.PUBLIC_RELEASE_APPROVED) problems.push('Werbeanzeigen erst nach dokumentierter Freigabe (PUBLIC_RELEASE_APPROVED)');
+  if (c.FEATURE_ADS && !c.FEATURE_MARKET) problems.push('FEATURE_ADS braucht FEATURE_MARKET');
   if (live && c.PROOF_PROVIDER === 'test') problems.push('PROOF_PROVIDER=test ist ein Testverfahren ohne Beweiskraft und im Betrieb nicht zulässig');
   if (live && c.FEATURE_TRUST && !c.PROTECTED_AREAS_APPROVED) problems.push('Nachweise erst nach dokumentierter Freigabe (PROTECTED_AREAS_APPROVED)');
   if (live && c.FEATURE_SAFE_ZONE && !c.PROTECTED_AREAS_APPROVED) problems.push('Die Safe Zone erst nach dokumentierter Freigabe (PROTECTED_AREAS_APPROVED)');

@@ -15,7 +15,7 @@ export class Modules {
   private off = new Set<ModuleId>();
   private allowed: Record<ModuleId, boolean>;
   constructor(cfg: Config) {
-    this.allowed = { communities: cfg.FEATURE_COMMUNITIES, trust: cfg.FEATURE_TRUST, 'safe-zone': cfg.FEATURE_SAFE_ZONE, signal: cfg.FEATURE_SIGNAL, games: cfg.FEATURE_GAMES, 'private-images': cfg.FEATURE_PRIVATE_IMAGES, support: cfg.FEATURE_SUPPORT, wishes: cfg.FEATURE_WISHES, insights: cfg.FEATURE_INSIGHTS, newsletter: cfg.FEATURE_NEWSLETTER };
+    this.allowed = { communities: cfg.FEATURE_COMMUNITIES, trust: cfg.FEATURE_TRUST, 'safe-zone': cfg.FEATURE_SAFE_ZONE, signal: cfg.FEATURE_SIGNAL, games: cfg.FEATURE_GAMES, 'private-images': cfg.FEATURE_PRIVATE_IMAGES, support: cfg.FEATURE_SUPPORT, wishes: cfg.FEATURE_WISHES, insights: cfg.FEATURE_INSIGHTS, newsletter: cfg.FEATURE_NEWSLETTER, modbot: cfg.FEATURE_MODBOT, traffic: cfg.FEATURE_TRAFFIC, market: cfg.FEATURE_MARKET, ads: cfg.FEATURE_ADS };
   }
   async load(q: Q) {
     this.off = new Set((await q.rows('select id from modules where not enabled')).map((r) => r.id as ModuleId));

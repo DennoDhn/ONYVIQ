@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, ClipboardList, Gauge, KeyRound, XCircle } from 'lucide-react';
+import { Clipboard, Done, Key, PulseIcon, Refused } from '../../../design/icons';
 import { canAssignRole, decide } from '../../../domain/permissions';
 import { GLOBAL_ROOM_ID, permit, roomById, useApp } from '../../../state/core';
 import { Button, DemoTag } from '../../../design/components/primitives';
@@ -27,7 +27,7 @@ export function PolicyProbe() {
   return (
     <>
       <h2 className="field-label">
-        <KeyRound size={14} aria-hidden="true" /> Policy-Test mit deiner aktuellen Demo-Rolle
+        <Key size={14} aria-hidden="true" /> Policy-Test mit deiner aktuellen Demo-Rolle
       </h2>
       <Button
         onClick={() => {
@@ -43,7 +43,7 @@ export function PolicyProbe() {
         <ul className="probe-list">
           {results.map((r) => (
             <li key={r.label} className={r.allowed ? 'is-allowed' : 'is-denied'}>
-              {r.allowed ? <CheckCircle2 size={15} aria-hidden="true" /> : <XCircle size={15} aria-hidden="true" />}
+              {r.allowed ? <Done size={15} aria-hidden="true" /> : <Refused size={15} aria-hidden="true" />}
               <span>{r.label}</span>
               <span className="muted small">{r.allowed ? 'erlaubt' : `verweigert · ${r.reason}`}</span>
             </li>
@@ -65,7 +65,7 @@ function Ops() {
       <div className="ops-grid">
         <div className="ops-card">
           <span className="ops-card__label caps">
-            <ClipboardList size={13} /> Offene Meldungen
+            <Clipboard size={13} /> Offene Meldungen
           </span>
           <span className="ops-card__value num">{open}</span>
           <span className="ops-card__note">Demo-Daten</span>
@@ -77,7 +77,7 @@ function Ops() {
         </div>
         <div className="ops-card">
           <span className="ops-card__label caps">
-            <Gauge size={13} /> Verarbeitet (lokal gemessen)
+            <PulseIcon size={13} /> Verarbeitet (lokal gemessen)
           </span>
           <span className="ops-card__value num">{demo.metrics.processedPerSec} / s</span>
           <span className="ops-card__note num">Ø Batch {demo.metrics.avgBatchMs.toFixed(2)} ms · dieser Browser</span>

@@ -1,3 +1,4 @@
+import { TILES, type TileId } from '../../src/domain/dashboard';
 import type { Id } from '../../src/domain/types';
 import { audit, requirePermission } from './audit';
 import type { Ctx } from './ctx';
@@ -12,7 +13,7 @@ import type { Me } from './session';
 export interface Advice {
   /** Stable, so that a decision about it stays attached. */
   id: string;
-  area: 'rooms' | 'wishes' | 'registration' | 'compat' | 'performance' | 'mail' | 'support';
+  area: 'rooms' | 'wishes' | 'registration' | 'compat' | 'performance' | 'mail' | 'support' | 'modbot' | 'identity' | 'dashboard' | 'market';
   weight: 1 | 2 | 3;
   title: string;
   /** Figures behind it, in words. */
@@ -66,6 +67,17 @@ export function advise(f: Figures, o: Operation, tickets: { category: string; la
   const sent = Object.entries(m).filter(([s]) => !['queued', 'sending', 'cancelled'].includes(s)).reduce((s, [, n]) => s + n, 0);
   if (sent >= 50 && (m.bounced ?? 0) / sent > 0.04) add({ id: 'mail.bounces', area: 'mail', weight: 3, title: 'Unzustellbare E-Mails prüfen', because: `${share(m.bounced!, sent)} Prozent kommen zurück. Anbieter sperren den Versand ab etwa 4 Prozent.`, rule: 'Ab 50 E-Mails in 30 Tagen, mehr als 4 Prozent unzustellbar.' });
   if (sent >= 50 && (m.complained ?? 0) / sent > 0.0008) add({ id: 'mail.complaints', area: 'mail', weight: 3, title: 'Beschwerden über E-Mails ernst nehmen', because: `${m.complained} Beschwerden bei ${sent} E-Mails.`, rule: 'Mehr als 0,08 Prozent, ab 50 E-Mails.' });
+
+  const b = f.modbot;
+  const asked = b.answered + b.unanswered;
+  if (asked >= 30 && b.unanswered / asked > 0.25) add({ id: 'modbot.missed', area: 'modbot', weight: 2, title: 'Hilfe von ModBOT ergänzen', because: `${share(b.unanswered, asked)} Prozent von ${asked} Fragen fanden keinen Artikel. Die Fragen selbst sind nicht gespeichert, Hinweise geben Support und Wünsche.`, rule: 'Ab 30 Fragen mehr als 25 Prozent ohne Treffer.' });
+  const quit = b.abandoned.reduce((s, x) => s + x.n, 0);
+  if (quit >= 20) add({ id: 'modbot.left', area: 'modbot', weight: 2, title: 'Melden einfacher machen', because: `${quit} Meldungen wurden begonnen und nicht abgeschickt, am häufigsten bei „${b.abandoned[0]!.name}“.`, rule: 'Mindestens 20 Abbrüche.' });
+  const judged = b.dismissed + b.cases;
+  if (judged >= 10 && b.dismissed / judged > 0.6) add({ id: 'modbot.rules', area: 'modbot', weight: 3, title: 'Regeln von ModBOT lockern', because: `${share(b.dismissed, judged)} Prozent der ${judged} geprüften Übergaben waren unbegründet.`, rule: 'Ab 10 geprüften Übergaben mehr als 60 Prozent verworfen.' });
+  if (f.identity.thanks.eagerPairs >= 5) add({ id: 'identity.pairs', area: 'identity', weight: 1, title: 'Dank zwischen festen Paaren ansehen', because: `${f.identity.thanks.eagerPairs} Paare mit mindestens 10 Tagen Dank im Zeitraum. Punkte bringt das ab einer kleinen Grenze nicht mehr.`, rule: 'Mindestens 5 solche Paare.' });
+  for (const t of f.dashboard.hidden.items) if ((f.dashboard.custom ?? 0) >= 20 && t.n / f.dashboard.custom! > 0.6) add({ id: `dashboard.hidden:${t.name}`, area: 'dashboard', weight: 1, title: `„${TILES[t.name as TileId]?.label ?? t.name}“ aus der Vorgabe nehmen`, because: `${share(t.n, f.dashboard.custom!)} Prozent der angepassten Ansichten zeigen diesen Bereich nicht.`, rule: 'Ab 20 eigenen Anordnungen mehr als 60 Prozent ausgeblendet.' });
+  if (f.market.waiting >= 3) add({ id: 'market.waiting', area: 'market', weight: 2, title: 'Marktplatz-Einträge prüfen', because: `${f.market.waiting} Einträge warten länger als zwei Tage.`, rule: 'Mindestens 3 Einträge, älter als 2 Tage.' });
 
   for (const t of tickets) if (t.now >= 8 && t.now >= 2 * Math.max(1, t.before)) add({ id: `support:${t.category}`, area: 'support', weight: 2, title: `Häufung bei „${t.label}“ untersuchen`, because: `${t.now} Anfragen in 30 Tagen, davor ${t.before}.`, rule: 'Mindestens 8 Anfragen und doppelt so viele wie in den 30 Tagen davor.' });
   return out.sort((a, b) => b.weight - a.weight);

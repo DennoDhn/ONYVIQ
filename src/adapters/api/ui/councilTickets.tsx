@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, LifeBuoy } from 'lucide-react';
+import { ChevronLeft, SupportIcon } from '../../../design/icons';
 import type { DeskTicket } from '../../../domain/desk';
 import { SUPPORT_CATEGORIES, TICKET_PRIORITY, TICKET_STATUS, type SupportCategory } from '../../../domain/support';
 import { ui } from '../../../state/ui';
@@ -65,7 +65,7 @@ function Queue() {
           Wird geladen …
         </p>
       ) : !items.length ? (
-        <EmptyState icon={<LifeBuoy size={22} />} title="Keine Anfragen">
+        <EmptyState icon={<SupportIcon size={22} />} title="Keine Anfragen">
           Zu dieser Auswahl gibt es keine Anfrage.
         </EmptyState>
       ) : (

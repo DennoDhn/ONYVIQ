@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, TriangleAlert } from 'lucide-react';
+import { Done, Warning } from '../../../design/icons';
 import type { OperationView, OpsLimits } from '../../../domain/desk';
 import { toast } from '../../../state/core';
 import { Button } from '../../../design/components/primitives';
@@ -29,13 +29,13 @@ export function ServerDesk() {
         <ul className="cards">
           {data.problems.map((p) => (
             <li key={p.id} className="sanction">
-              <TriangleAlert size={16} aria-hidden="true" /> <strong>Achtung:</strong> {p.text}
+              <Warning size={16} aria-hidden="true" /> <strong>Achtung:</strong> {p.text}
             </li>
           ))}
         </ul>
       ) : (
         <p className="desk__state" role="status">
-          <CheckCircle2 size={16} aria-hidden="true" /> Alle Werte liegen innerhalb der Schwellen.
+          <Done size={16} aria-hidden="true" /> Alle Werte liegen innerhalb der Schwellen.
         </p>
       )}
       <div className="ops-grid">

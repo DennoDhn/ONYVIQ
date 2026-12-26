@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { Share2, ShieldCheck } from 'lucide-react';
+import { ShareOut, ShieldCheck } from '../../../design/icons';
 import { GLOBAL_ROOM_ID, permit, roomById, toast, useApp } from '../../../state/core';
 import { canSomewhere, type Permission } from '../../../domain/permissions';
 import { Button, EmptyState } from '../../../design/components/primitives';
@@ -186,7 +186,7 @@ function Invites() {
             <Button
               size="sm"
               variant="primary"
-              icon={<Share2 size={14} />}
+              icon={<ShareOut size={14} />}
               onClick={() => {
                 if (navigator.share) void navigator.share({ title: 'Einladung zu ONYVIQ', url: link }).catch(() => {});
                 else void navigator.clipboard?.writeText(link).then(() => toast('Link kopiert', 'positive'));

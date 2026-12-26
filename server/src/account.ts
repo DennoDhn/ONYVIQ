@@ -1,3 +1,4 @@
+import { quietNow } from '../../src/domain/quiet';
 import { isUnderAge, isWeakPassword, validateEmail, PASSWORD_MAX, PASSWORD_MIN, UNDER_AGE_MESSAGE, validateAccount, type AccountInput } from '../../src/domain/registration';
 import { sanitizePrefs } from '../../src/domain/prefs';
 import { nickKey, normalizeInput, validateNick } from '../../src/domain/text';
@@ -69,6 +70,7 @@ export async function register(c: Ctx, input: RegisterInput, ip: string, ua?: st
 export async function insertAccount(q: Q, a: { email: string; key: string; passwordHash: string; nick: string; interests: Interest[]; terms: string }): Promise<Id> {
   const u = (await q.one('insert into users (email, email_key, password_hash, adult_confirmed_at, terms_version, terms_accepted_at) values ($1, $2, $3, now(), $4, now()) returning id', [a.email, a.key, a.passwordHash, a.terms]))!;
   await q.run('insert into profiles (user_id, nick, nick_key, interests, hue) values ($1, $2, $3, $4, $5)', [u.id, a.nick, nickKey(a.nick), a.interests, randomInt(360)]);
+  await q.run(`insert into user_awards (user_id, award_id) select p.user_id, a.id from profiles p join awards a on a.id = any(p.titles) where p.user_id = $1`, [u.id]);
   await q.run(`insert into room_favorites (user_id, room_id) select $1, id from rooms where id = 'r-stammtisch'`, [u.id]);
   return u.id;
 }
@@ -320,7 +322,7 @@ export async function patchProfile(c: Ctx, me: Me, p: ProfilePatch) {
     await c.db.run(
       `update profiles set nick = coalesce($2, nick), nick_key = coalesce($3, nick_key), nick_changed_at = case when $2::text is null then nick_changed_at else now() end,
          presence = coalesce($4, presence), interests = coalesce($5, interests), interests_visible = coalesce($6, interests_visible),
-         title = case when $7 then $8 else title end, bio = coalesce($9, bio) where user_id = $1`,
+         title = case when $7 then $8 else title end, look = case when not $7 then look when $8::text is null then look - 'title' else jsonb_set(look, '{title}', to_jsonb($8::text)) end, bio = coalesce($9, bio) where user_id = $1`,
       [me.id, nick, nick && nickKey(nick), p.presence ?? null, p.interests ?? null, p.interestsVisible ?? null, p.title !== undefined, p.title ?? null, p.bio === undefined ? null : normalizeInput(p.bio).slice(0, 160)],
     );
   } catch (e) {
@@ -427,6 +429,10 @@ export const features = (c: Ctx) => ({
   privateImages: c.modules.on('private-images'),
   signal: c.modules.on('signal'),
   games: c.modules.on('games'),
+  modbot: c.modules.on('modbot') && c.modbot.settings.active,
+  traffic: c.modules.on('traffic'),
+  market: c.modules.on('market'),
+  ads: c.modules.on('market') && c.modules.on('ads'),
   communities: c.modules.on('communities'),
   support: c.modules.on('support'),
   wishes: c.modules.on('wishes'),
@@ -445,7 +451,8 @@ export const features = (c: Ctx) => ({
 async function ownProfile(c: Ctx, id: Id) {
   const p = (await c.people.get(id))!;
   const { titles } = (await c.db.one('select titles from profiles where user_id = $1', [id]))!;
-  return { ...c.people.publicView(p), presence: p.presence, interests: p.interests, titles: titles as TitleId[] };
+  // The own rank and level are always known to oneself, whatever others are shown.
+  return { ...c.people.publicView(p), presence: p.presence, interests: p.interests, rank: p.rank, titles: titles as TitleId[], quiet: quietNow(p.quiet) };
 }
 
 const listSaved = async (c: Ctx, me: Me, hidden: Id[]) =>

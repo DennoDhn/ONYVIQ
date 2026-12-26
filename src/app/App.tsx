@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react';
-import { Globe2, Layers, MessageCircle, Radio, Shield, UserRound } from 'lucide-react';
+import { CouncilIcon, GlobalChat, PrivateChat, ProfileIcon, RoomsIcon, SignalIcon } from '../design/icons';
 import { entry as start, navigate, useRoute } from './router';
 import { useInstall } from './pwa';
 import { hasCouncil, useApp, useMe } from '../state/store';
@@ -79,11 +79,11 @@ function usePrivateBadge() {
 
 /** Main navigation: Global · Signal · Räume · Privat · Profil. Signal stays hidden until its flag is on. */
 const NAV_ALL = [
-  { id: 'global', label: 'Global', icon: Globe2, path: '/global' },
-  { id: 'signal', label: 'Signal', icon: Radio, path: '/signal' },
-  { id: 'rooms', label: 'Räume', icon: Layers, path: '/rooms' },
-  { id: 'private', label: 'Privat', icon: MessageCircle, path: '/private' },
-  { id: 'profile', label: 'Profil', icon: UserRound, path: '/profile' },
+  { id: 'global', label: 'Global', icon: GlobalChat, path: '/global' },
+  { id: 'signal', label: 'Signal', icon: SignalIcon, path: '/signal' },
+  { id: 'rooms', label: 'Räume', icon: RoomsIcon, path: '/rooms' },
+  { id: 'private', label: 'Privat', icon: PrivateChat, path: '/private' },
+  { id: 'profile', label: 'Profil', icon: ProfileIcon, path: '/profile' },
 ] as const;
 const NAV_WITHOUT_SIGNAL = NAV_ALL.filter((n) => n.id !== 'signal');
 
@@ -197,7 +197,7 @@ function Shell() {
             {councilAccess && (
               <li className="rail__sep">
                 <button className={`rail__item ${section === 'council' ? 'is-active' : ''}`} aria-current={section === 'council' ? 'page' : undefined} onClick={() => navigate('/council')}>
-                  <Shield size={19} aria-hidden="true" />
+                  <CouncilIcon size={19} aria-hidden="true" />
                   <span>Council</span>
                 </button>
               </li>

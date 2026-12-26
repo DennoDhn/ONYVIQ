@@ -19,7 +19,7 @@ daten/<bereich>.json   je Bereich
 tabellen/<…>.csv       Tabellen, durch Komma getrennt, UTF-8
 ```
 
-Jede JSON-Datei nennt `schema: "onyviq-intelligence/1.0"`. Kommen Felder dazu, steigt die zweite Zahl; ändern oder verschwinden Felder, die erste. `null` heißt: Gruppe zu klein, daher nicht genannt.
+Jede JSON-Datei nennt `schema: "onyviq-intelligence/1.1"`. Kommen Felder dazu, steigt die zweite Zahl; ändern oder verschwinden Felder, die erste. `null` heißt: Gruppe zu klein, daher nicht genannt.
 
 | Bereich | Inhalt |
 |---|---|

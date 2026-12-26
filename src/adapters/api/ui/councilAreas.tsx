@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, CircleDashed } from 'lucide-react';
+import { Done, Pending } from '../../../design/icons';
 import type { AreaAdmin, HelpOffer } from '../../../domain/areas';
 import type { Requirement } from '../../../domain/types';
 import { REQUIREMENT_LABEL } from '../../../domain/trust';
@@ -33,7 +33,7 @@ export function AreasDesk() {
           <ul className="check-list">
             {a.checks.map((c) => (
               <li key={c.label} className={c.ok ? 'is-done' : ''}>
-                {c.ok ? <CheckCircle2 size={16} aria-label="erfüllt" /> : <CircleDashed size={16} aria-label="offen" />} {c.label}
+                {c.ok ? <Done size={16} aria-label="erfüllt" /> : <Pending size={16} aria-label="offen" />} {c.label}
               </li>
             ))}
           </ul>

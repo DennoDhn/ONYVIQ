@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { CheckCircle2, ScrollText, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Done, Scroll, ShieldAlert, ShieldCheck } from '../../design/icons';
 import type { AuditEvent, ModerationActionKind, ModerationCase, Role } from '../../domain/types';
 import { REPORT_CATEGORIES } from '../../domain/types';
 import { CASE_STATUS_LABEL } from '../../domain/stateMachines';
@@ -138,7 +138,7 @@ function Cases() {
       </div>
       {!!elsewhere && <p className="hint">{elsewhere === 1 ? 'Eine weitere Meldung wartet' : `${elsewhere} weitere Meldungen warten`} in geschützten Räumen. Einsehen kann sie nur die dort zugewiesene Moderation.</p>}
       {list.length === 0 ? (
-        <EmptyState icon={<CheckCircle2 size={22} />} title="Keine offenen Meldungen">
+        <EmptyState icon={<Done size={22} />} title="Keine offenen Meldungen">
           {TEXT.noCases}
         </EmptyState>
       ) : (
@@ -335,7 +335,7 @@ function Audit() {
   );
   if (!canRead) {
     return (
-      <EmptyState icon={<ScrollText size={22} />} title="Audit nur für Senior-Rollen">
+      <EmptyState icon={<Scroll size={22} />} title="Audit nur für Senior-Rollen">
         Deine Rolle darf das Audit-Protokoll nicht einsehen.
       </EmptyState>
     );

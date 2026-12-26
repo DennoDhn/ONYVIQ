@@ -12,6 +12,7 @@ import './design/eclipse.css';
 import './design/eclipse/fx.css';
 import './design/eclipse/onyviq/onyviq.css';
 import './design/eclipse/surfaces.css';
+import './design/horizon.css';
 import { App } from './app/App';
 import { init } from './state/store';
 import { initPwa } from './app/pwa';

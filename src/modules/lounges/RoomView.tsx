@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Check, ChevronLeft, EyeOff, Info, Lock, LogOut, MoreHorizontal, Settings2, Star, Users, X } from 'lucide-react';
+import { Check, ChevronLeft, EyeOff, Info, Lock, LogOut, More, Sliders, Star, Users, X } from '../../design/icons';
 import type { Room, RoomNotify } from '../../domain/types';
 import { kindOf, ROOM_KIND, roomScope } from '../../domain/rooms';
 import { REQUIREMENT_LABEL } from '../../domain/trust';
@@ -173,7 +173,7 @@ function RoomChat({ room }: { room: Room }) {
         actions={
           <>
             {room.areaId && <IconButton label="Schnell verlassen" icon={<EyeOff size={19} />} onClick={quickLeave} />}
-            <IconButton label="Mehr zum Raum" icon={<MoreHorizontal size={19} />} onClick={() => setMenuOpen(true)} />
+            <IconButton label="Mehr zum Raum" icon={<More size={19} />} onClick={() => setMenuOpen(true)} />
           </>
         }
       />
@@ -206,7 +206,7 @@ function RoomChat({ room }: { room: Room }) {
           {mayManage && live && (
             <li>
               <button className="menu__item" onClick={() => (setMenuOpen(false), setAdminOpen(true))}>
-                <Settings2 size={18} aria-hidden="true" /> Raum verwalten
+                <Sliders size={18} aria-hidden="true" /> Raum verwalten
               </button>
             </li>
           )}

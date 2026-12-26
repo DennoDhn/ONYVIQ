@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { BadgeCheck, StickyNote } from 'lucide-react';
+import { Note, Verified } from '../../../design/icons';
 import type { Id } from '../../../domain/types';
 import { useApp } from '../../../state/core';
 import { Button } from '../../../design/components/primitives';
@@ -88,7 +88,7 @@ export function WriteBox({ actions, onNote, initial = '', max = 10_000, onChange
             </Button>
           ))
         ) : (
-          <Button icon={<StickyNote size={16} />} disabled={busy || !note.trim()} onClick={() => void go(() => onNote(note.trim()), () => setNote(''))}>
+          <Button icon={<Note size={16} />} disabled={busy || !note.trim()} onClick={() => void go(() => onNote(note.trim()), () => setNote(''))}>
             Notiz speichern
           </Button>
         )}
@@ -116,7 +116,7 @@ export function Entry({ kind, who, at, children, aside }: { kind: 'in' | 'out' |
 export const Genuine = ({ checks }: { checks: { dmarc: string; spf: string; dkim: string } | null }) =>
   checks?.dmarc === 'pass' ? (
     <span>
-      <BadgeCheck size={14} aria-hidden="true" /> Absender echt
+      <Verified size={14} aria-hidden="true" /> Absender echt
     </span>
   ) : (
     <span>Absender nicht bestätigt</span>

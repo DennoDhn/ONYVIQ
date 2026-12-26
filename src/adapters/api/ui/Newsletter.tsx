@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from '../../../design/icons';
 import { CONSENT_TEXT, NEWSLETTER_TOPICS, type NewsletterTopic } from '../../../domain/newsletter';
 import { toast } from '../../../state/core';
 import { navigate } from '../../../app/router';

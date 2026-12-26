@@ -4,12 +4,15 @@ import type { Ctx } from './ctx';
 import { tidyGames } from './games';
 import { keepDaily } from './insights';
 import { tidyMail } from './mailroom';
+import { tidyMarket } from './market';
+import { tidyModbot } from './modbot';
 import { eraseUser } from './privacy';
 import { updateReputation } from './reputation';
 import { tidyRooms } from './rooms';
 import { tidySignal } from './signal';
 import { rollup } from './stats';
 import { tidyTickets } from './support';
+import { tidyTraffic } from './traffic';
 import { tidyTrust } from './trust';
 
 /** Deadlines and retention. Runs hourly in the service; every step is safe to repeat. */
@@ -64,6 +67,10 @@ export async function housekeeping(c: Ctx) {
   await rollup(c);
   report.games = await tidyGames(c);
   report.signal = await tidySignal(c);
+  report.traffic = await tidyTraffic(c);
+  report.market = await tidyMarket(c);
+  report.modbot = await tidyModbot(c);
+  await db.run(`update profiles set quiet = null where quiet is not null and (quiet->>'until')::float8 < extract(epoch from now()) * 1000`);
 
   if (cfg.MEDIA_DIR) {
     const gone = await db.rows(`select id from media where removed_at is not null or (created_at < now() - interval '1 day' and not exists (select 1 from messages m where m.media_id = media.id)) limit 500`);

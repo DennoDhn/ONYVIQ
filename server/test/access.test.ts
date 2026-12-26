@@ -153,7 +153,7 @@ describe('room kinds', () => {
     expect(await status(m.get(`channels/${id}/messages`))).toBe(403);
     await housekeeping(t.app.ctx);
     expect((await m.get('trust')).body.decisions[0].outcome).toBe('expired');
-    expect((await m.get('notices')).body.items[0]).toMatchObject({ kind: 'access', url: '/profile/zugang' });
+    expect((await m.get('notices')).body.items.find((n: { kind: string }) => n.kind !== 'rank')).toMatchObject({ kind: 'access', url: '/profile/zugang' });
   });
 
   it('event rooms open and close on time and end in the archive', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Layers, MessageCircle, MessagesSquare, ShieldCheck } from 'lucide-react';
+import { Chats, PrivateChat, RoomsIcon, ShieldCheck } from '../../../design/icons';
 import { INTERESTS } from '../../../domain/types';
 import { recommend } from '../../../domain/rooms';
 import { regionTopics, type UserRegion } from '../../../domain/regions';
@@ -82,19 +82,19 @@ function Hello() {
     <>
       <ul className="first-steps">
         <li>
-          <MessagesSquare size={20} aria-hidden="true" />
+          <Chats size={20} aria-hidden="true" />
           <span>
             <strong>Im Global Chat sind alle.</strong> Sag Hallo oder frag in die Runde.
           </span>
         </li>
         <li>
-          <Layers size={20} aria-hidden="true" />
+          <RoomsIcon size={20} aria-hidden="true" />
           <span>
             <strong>Räume haben ein Thema.</strong> Gleich suchen wir passende für dich aus.
           </span>
         </li>
         <li>
-          <MessageCircle size={20} aria-hidden="true" />
+          <PrivateChat size={20} aria-hidden="true" />
           <span>
             <strong>Privat nur, wenn beide wollen.</strong> Jedes Gespräch beginnt mit einer Anfrage.
           </span>

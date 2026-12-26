@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BellPlus, BellRing, ChevronLeft, Lightbulb } from 'lucide-react';
+import { BellPlus, BellRing, ChevronLeft, IdeaIcon } from '../../design/icons';
 import type { Topic } from '../../domain/types';
 import { useApp } from '../../state/store';
 import { useCommunities } from '../../state/communities';
@@ -25,7 +25,7 @@ export function WorldView({ world }: { world: Topic }) {
       </header>
       <TopicRooms world={world} />
       <div className="world__foot">
-        <Button icon={<Lightbulb size={17} />} onClick={() => setApplying(true)}>
+        <Button icon={<IdeaIcon size={17} />} onClick={() => setApplying(true)}>
           Raum beantragen
         </Button>
         <p className="hint">Ein Raum entsteht, wenn sich genug Menschen dafür interessieren. So bleibt es lebendig statt leer.</p>

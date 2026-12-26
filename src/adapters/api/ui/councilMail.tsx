@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Inbox, Lock, PenLine, Settings2 } from 'lucide-react';
+import { ChevronLeft, Inbox, Lock, PenLine, Sliders } from '../../../design/icons';
 import type { MailDraft, Mailbox, MailLogRow, MailOverview, MailThread } from '../../../domain/desk';
 import { toast } from '../../../state/core';
 import { ui } from '../../../state/ui';
@@ -418,7 +418,7 @@ function More({ overview, box, onChange }: { overview: MailOverview; box?: Mailb
                     {!b.receives ? 'Nur Versand.' : !b.sends ? 'Nur Empfang.' : ''}
                   </small>
                 </span>
-                {overview.manage && <IconButton label={`${b.name} einstellen`} icon={<Settings2 size={18} />} onClick={() => setEdit(b)} />}
+                {overview.manage && <IconButton label={`${b.name} einstellen`} icon={<Sliders size={18} />} onClick={() => setEdit(b)} />}
               </li>
             );
           })}

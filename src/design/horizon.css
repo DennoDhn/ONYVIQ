@@ -1,0 +1,54 @@
+/*
+ * HORIZONT · how ONYVIQ arranges things (docs/DESIGN_0.10.0.md).
+ *   1  One metal surface per view: the action that counts.
+ *   2  Lines and space instead of boxes. A box is something that can be opened or moved.
+ *   3  What can be opened has one cut corner, like the stone of the brand.
+ *   4  Light marks where somebody is or what is new, never decoration.
+ */
+.oi { flex: none; }
+.oi__light { fill: var(--accent); }
+.btn--primary .oi__light, .btn--danger .oi__light, .is-mono .oi__light { fill: currentColor; }
+@media (forced-colors: active) { .oi__light { fill: currentColor; } }
+
+/* The cut corner */
+.cut {
+  --cut: 14px;
+  position: relative;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  padding: 14px 16px;
+  color: inherit;
+  text-align: start;
+  background: linear-gradient(225deg, var(--line-3) 0 calc(var(--cut) * 0.7071 + 1px), var(--line-2) calc(var(--cut) * 0.7071 + 1px)) ;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  border-radius: 12px 0 12px 12px;
+  isolation: isolate;
+}
+.cut::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: 11px 0 11px 11px;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-3) 70%, var(--surface-2)), var(--surface-2));
+}
+button.cut:hover::before, a.cut:hover::before { background: var(--surface-3); }
+button.cut:focus-visible, a.cut:focus-visible { outline: none; background: var(--accent); }
+.cut.is-lit { background: linear-gradient(225deg, var(--accent) 0 calc(var(--cut) * 0.7071 + 1.5px), var(--accent-line) calc(var(--cut) * 0.7071 + 1.5px) 40%, var(--line-2)); }
+@media (forced-colors: active) { .cut { border: 1px solid ButtonText; } }
+
+/* Figures: a strip, not a wall of boxes */
+.ops-grid { gap: 0; border-block-start: 1px solid var(--line-2); }
+.ops-card { background: none; border: 0; border-block-end: 1px solid var(--line-1); border-radius: 0; padding: 12px 14px 12px 0; gap: 2px; box-shadow: none; }
+.ops-card__label { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-2); }
+.ops-card__value { font-size: 24px; }
+
+.list-label { color: var(--text-1); }
+.context__title { font-size: var(--fs-md); color: var(--text-1); }
+/* A name never breaks in the middle of a word because the letters are too large. */
+.identity__nick { flex-wrap: nowrap; }
+.identity__nick-text { white-space: normal; overflow-wrap: anywhere; font-size: clamp(22px, calc((100cqi - 190px) / (var(--letters, 10) * 0.56)), calc(34px * var(--font-scale))); }
+.identity { container-type: inline-size; }

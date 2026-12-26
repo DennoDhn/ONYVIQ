@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Gamepad2 } from 'lucide-react';
+import { GamesIcon } from '../../../design/icons';
 import { GAMES, GAME_IDS, replay, target, type GameId } from '../../../domain/games';
 import type { GameMatch, Id } from '../../../domain/types';
 import { useApp } from '../../../state/core';
@@ -39,7 +39,7 @@ export function Games({ conversationId, open, onOpen, onClose }: { conversationI
     <>
       {running && (
         <div className="banner banner--accent game-bar" role="status">
-          <Gamepad2 size={16} aria-hidden="true" />
+          <GamesIcon size={16} aria-hidden="true" />
           <span>
             {GAMES[m!.game].name}: {state}
           </span>
@@ -73,7 +73,7 @@ export function Games({ conversationId, open, onOpen, onClose }: { conversationI
             {GAME_IDS.map((g) => (
               <li key={g}>
                 <button className="menu__item" disabled={busy} onClick={() => void act(`/conversations/${conversationId}/game`, { game: g })}>
-                  <Gamepad2 size={18} aria-hidden="true" />
+                  <GamesIcon size={18} aria-hidden="true" />
                   <span>
                     {GAMES[g].name}
                     <span className="menu__sub">{GAMES[g].hint}</span>

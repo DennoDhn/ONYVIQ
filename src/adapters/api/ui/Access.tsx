@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, ChevronLeft, Clock, Mail, ShieldCheck, UserCheck, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, Clock, Mail, ShieldCheck, UserCheck, Verified, type Icon } from '../../../design/icons';
 import { OUTCOME_LABEL, type AccessDecision, type TrustOverview } from '../../../domain/trust';
 import { toast, useApp } from '../../../state/core';
 import { navigate } from '../../../app/router';
@@ -52,7 +52,7 @@ export function AccessScreen() {
                 {data.proofs.map((p) => (
                   <Proof
                     key={p.kind}
-                    icon={BadgeCheck}
+                    icon={Verified}
                     name={p.kind === 'adult' ? 'Nachgewiesene Volljährigkeit' : 'Geprüfte Identität'}
                     ok={!!p.validUntil}
                     state={p.validUntil ? `Gültig bis ${day(p.validUntil)}` : p.expired ? 'Abgelaufen' : p.available ? 'Nicht nachgewiesen' : 'Noch nicht möglich. Der Betreiber hat dafür noch kein Verfahren eingerichtet.'}
@@ -178,7 +178,7 @@ export function AccessScreen() {
   );
 }
 
-function Proof({ icon: Icon, name, state, ok, children }: { icon: LucideIcon; name: string; state: string; ok: boolean; children?: React.ReactNode }) {
+function Proof({ icon: Icon, name, state, ok, children }: { icon: Icon; name: string; state: string; ok: boolean; children?: React.ReactNode }) {
   return (
     <li className={`proof ${ok ? 'is-ok' : ''}`}>
       {ok ? <Icon size={20} aria-hidden="true" /> : <Clock size={20} aria-hidden="true" />}

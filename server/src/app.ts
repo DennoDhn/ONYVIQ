@@ -6,7 +6,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { z } from 'zod';
 import { INTERESTS, REACTIONS, REPORT_CATEGORIES, type Role } from '../../src/domain/types';
 import { canSomewhere, ROLE_PERMISSIONS } from '../../src/domain/permissions';
-import type { ModuleId } from '../../src/domain/modules';
+import { MODULE_IDS, type ModuleId } from '../../src/domain/modules';
 import { TITLE_META } from '../../src/domain/reputation';
 import { GAME_IDS } from '../../src/domain/games';
 import { SIGNAL_KINDS } from '../../src/domain/signal';
@@ -29,6 +29,7 @@ import { Hub, type Conn } from './hub';
 import { createTransport, type Transport } from './mail';
 import { Outbox } from './outbox';
 import * as media from './media';
+import { Modbot } from './modbot';
 import * as modules from './modules';
 import * as monitor from './monitor';
 import * as notices from './notices';
@@ -41,6 +42,7 @@ import * as rooms from './rooms';
 import { authenticate, may, readCookie, requestToken, setCookie, cookieName, type Me } from './session';
 import * as reputation from './reputation';
 import * as signal from './signal';
+import { companionRoutes } from './companionRoutes';
 import { extraRoutes, platformJobs } from './routes';
 import { readHost } from './host';
 import { count, Stats } from './stats';
@@ -100,9 +102,11 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
         .catch((e: Error) => log.warn({ err: e.message }, 'presence update failed')),
   });
   const people = new People(db, hub.isOnline);
-  const ctx: Ctx = { cfg, version: opts.version ?? 'dev', stats: new Stats(() => ctx.modules.on('insights')), db, hub, people, log, counters, modules: new modules.Modules(cfg), proofs: new Proofs(cfg, opts.proofs), areasOpen: false, challenges: new Map(), keys: new Keys(cfg.APP_SECRET), mail: new Outbox(() => ctx, opts.transport === undefined ? createTransport(cfg) : opts.transport), push: new Pusher(cfg, db, hub, people, opts.push) };
+  const ctx: Ctx = { cfg, version: opts.version ?? 'dev', stats: new Stats(() => ctx.modules.on('insights')), db, hub, people, log, counters, modules: new modules.Modules(cfg), modbot: new Modbot(), proofs: new Proofs(cfg, opts.proofs), areasOpen: false, challenges: new Map(), keys: new Keys(cfg.APP_SECRET), mail: new Outbox(() => ctx, opts.transport === undefined ? createTransport(cfg) : opts.transport), push: new Pusher(cfg, db, hub, people, opts.push) };
 
   await ctx.modules.load(db);
+  await ctx.modbot.load(db);
+  await reputation.loadAwards(ctx);
   await areas.loadAreas(ctx);
 
   const loop = monitorEventLoopDelay({ resolution: 20 });
@@ -462,14 +466,13 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
   route('PUT', '/council/help', { body: z.object({ items: z.array(z.object({ name: z.string().trim().min(3).max(80), text: z.string().trim().max(280).default(''), phone: z.string().trim().max(40).default(''), url: z.string().trim().max(300).regex(/^(https:\/\/.*)?$/, 'Bitte eine https-Adresse angeben.').default('') })).max(20) }) }, (me, { body }) => areas.saveHelp(ctx, me, body.items));
 
   route('GET', '/council/modules', {}, (me) => modules.list(ctx, me));
-  route('PUT', '/council/modules/:module', { params: { module: z.enum(['communities', 'trust', 'safe-zone', 'signal', 'games', 'private-images']) }, body: z.object({ on: z.boolean(), reason }) }, (me, { p, body }) => modules.setModule(ctx, me, p.module as ModuleId, body.on, body.reason));
+  route('PUT', '/council/modules/:module', { params: { module: z.enum(MODULE_IDS as [ModuleId, ...ModuleId[]]) }, body: z.object({ on: z.boolean(), reason }) }, (me, { p, body }) => modules.setModule(ctx, me, p.module as ModuleId, body.on, body.reason));
 
   /* -------------------------------------------------------------- events */
 
   route('GET', '/events', {}, (me) => events.upcoming(ctx, me));
   route('PUT', '/events/:event/reminder', { body: onOff }, (me, { p, body }) => events.remind(ctx, me, p.event!, body.on));
   route('GET', '/council/events', {}, (me) => events.manage(ctx, me));
-  route('POST', '/council/events', { body: z.object({ title: z.string().trim().min(3).max(60), description: z.string().trim().max(280).default(''), roomId: channelId, startsAt: z.number().int(), hours: z.number().int().min(1).max(24).default(2) }) }, (me, { body }) => events.submit(ctx, me, body));
   route('POST', '/council/events/:event', { body: z.object({ approve: z.boolean(), reason }) }, (me, { p, body }) => events.decide(ctx, me, p.event!, body.approve, body.reason));
 
   /* ------------------------------------------- modules, off by default */
@@ -521,7 +524,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
 
   /* ------------------------------------------------------------- council */
 
-  route('POST', '/reports', { body: z.object({ category: z.enum(REPORT_CATEGORIES.map((r) => r.id)), subjectId: person, messageId: id.optional(), note: z.string().max(500).optional() }) }, (me, { body }) => council.report(ctx, me, body));
+  route('POST', '/reports', { body: z.object({ category: z.enum(REPORT_CATEGORIES.map((r) => r.id)), subjectId: person.optional(), messageId: id.optional(), object: z.object({ type: z.enum(['event', 'listing', 'traffic']), id }).optional(), note: z.string().max(500).optional() }) }, (me, { body }) => council.report(ctx, me, body));
   route('GET', '/council/cases', { query: z.object({ all: z.enum(['0', '1']).default('0') }) }, (me, { query }) => council.listCases(ctx, me, query.all === '1'));
   route('POST', '/council/cases/:case/transition', { body: z.object({ event: z.enum(['assign', 'start-review', 'escalate', 'reopen']) }) }, (me, { p, body }) => council.transition(ctx, me, p.case!, body.event));
   route(
@@ -536,7 +539,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
   route('GET', '/council/accounts/:user/history', {}, (me, { p }) => council.accountHistory(ctx, me, p.user!));
   route('POST', '/council/accounts/:user/reset-2fa', { body: z.object({ reason }) }, (me, { p, body }) => council.resetSecondFactor(ctx, me, p.user!, body.reason));
   route('POST', '/council/accounts/:user/password-link', { body: z.object({ reason }) }, (me, { p, body }) => council.passwordLink(ctx, me, p.user!, body.reason));
-  route('POST', '/council/accounts/:user/recognition', { body: z.object({ title: z.enum(Object.keys(TITLE_META) as (keyof typeof TITLE_META)[]).optional(), reason }) }, (me, { p, body }) => reputation.recognise(ctx, me, p.user!, body));
+  route('POST', '/council/accounts/:user/recognition', { body: z.object({ title: z.string().regex(/^[a-z0-9-]{2,40}$/).optional(), reason }) }, (me, { p, body }) => reputation.recognise(ctx, me, p.user!, body));
   route('POST', '/council/accounts/:user/sanctions', { body: z.object({ action: z.enum(['warn', 'timeout', 'restrict', 'suspend']), reason, hours: z.number().int().min(1).max(24 * 90).optional() }) }, (me, { p, body }) => council.sanctionDirectly(ctx, me, p.user!, body.action, body.reason, body.hours));
   route('POST', '/council/sanctions/:sanction/revoke', { body: z.object({ reason }) }, (me, { p, body }) => council.revokeSanction(ctx, me, p.sanction!, body.reason));
   route('PUT', '/council/accounts/:user/role-check', { body: z.object({ on: z.boolean(), reason }) }, (me, { p, body }) => council.setRoleCheck(ctx, me, p.user!, body.on, body.reason));
@@ -560,7 +563,9 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
     return { ...(await metrics()), ...(await monitor.overview(ctx)), registration: cfg.REGISTRATION, figures: await trust.figures(ctx), modules: { signal: ctx.modules.on('signal'), games: ctx.modules.on('games'), privateImages: ctx.modules.on('private-images'), mail: ctx.mail.enabled, push: ctx.push.enabled } };
   });
 
-  extraRoutes({ server, ctx, open, route, module: (m) => (owner = m) });
+  const wiring = { server, ctx, open, route, module: (m: ModuleId | undefined) => void (owner = m) };
+  extraRoutes(wiring);
+  companionRoutes(wiring);
   owner = undefined;
 
   /* ----------------------------------------------------------- operation */

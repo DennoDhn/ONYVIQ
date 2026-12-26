@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, type ComponentType, type ReactNode } from 'react';
-import { Bell, ChevronRight, HeartHandshake, ImagePlus } from 'lucide-react';
+import { Bell, ChevronRight, ImagePlus, SafeZoneIcon } from '../../../design/icons';
 import type { Id, MessageImage, PublicProfile } from '../../../domain/types';
 import { useApp } from '../../../state/core';
 import { useUi } from '../../../state/ui';
@@ -40,7 +40,7 @@ export function AreaEntry() {
   if (!area) return null;
   return (
     <button className="area-entry" onClick={() => navigate(`/${area.id}`)}>
-      <HeartHandshake size={22} strokeWidth={1.6} aria-hidden="true" />
+      <SafeZoneIcon size={22} strokeWidth={1.6} aria-hidden="true" />
       <span>
         <strong>{area.name}</strong>
         <small>{area.state === 'member' ? 'Du gehörst dazu' : area.state === 'pending' ? 'Dein Antrag wird geprüft' : 'Eigener Bereich mit persönlicher Aufnahme'}</small>

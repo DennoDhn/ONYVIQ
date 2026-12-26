@@ -74,36 +74,33 @@
     0 1px 3px rgba(20, 35, 60, 0.08);
 }
 
-/* Segmented controls everywhere speak the quick-filter language. */
+/* Choosing a view is not an action: the metal stays with the one button that does something.
+   The chosen entry stands on the horizon, a line of light under its name. */
 .segmented {
-  border: 1px solid transparent;
-  border-radius: 20px;
-  background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.025)) padding-box,
-    linear-gradient(100deg, color-mix(in srgb, var(--ec-light) 50%, transparent), rgba(255, 255, 255, 0.1) 30%, rgba(255, 255, 255, 0.07) 65%, color-mix(in srgb, var(--ec-light) 40%, transparent)) border-box;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5);
+  border-bottom: 1px solid var(--line-2);
 }
 .segmented__item {
-  border-radius: 17px;
-  color: var(--text-2);
+  position: relative;
+  color: var(--text-3);
 }
 .segmented__item.is-on {
-  color: var(--ec-ink);
-  font-weight: 650;
-  background:
-    var(--ec-tex-brush) 0 0 / 140px 140px,
-    var(--ec-mat-champagne);
-  background-blend-mode: overlay, normal, normal;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -1px 0 var(--metal-shade),
-    0 2px 8px rgba(0, 0, 0, 0.5),
-    0 4px 10px -4px var(--metal-glow);
+  color: var(--text-1);
+  font-weight: var(--fw-semibold);
 }
-[data-theme='platin'] .segmented {
-  background:
-    linear-gradient(180deg, #e9ecf0, #f7f8fa) padding-box,
-    linear-gradient(100deg, #a6aeb8, #d6dde6 40%, #a6aeb8) border-box;
+.segmented__item.is-on::after {
+  content: '';
+  position: absolute;
+  inset: auto 6px 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--ec-light, var(--accent)) 30% 70%, transparent);
+}
+[data-theme='platin'] .segmented__item.is-on::after {
+  background: linear-gradient(90deg, transparent, var(--accent) 20% 80%, transparent);
+}
+@media (forced-colors: active) {
+  .segmented__item.is-on::after {
+    background: Highlight;
+  }
 }
 
 /* Primary action: champagne titanium. Chips: graphite with a champagne rim when on. */

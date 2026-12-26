@@ -3,6 +3,7 @@ import type { Keys } from './crypto';
 import type { Db } from './db';
 import type { Hub } from './hub';
 import type { Outbox } from './outbox';
+import type { Modbot } from './modbot';
 import type { Modules } from './modules';
 import type { Proofs } from './proofs';
 import type { Challenges } from './passkeys';
@@ -27,6 +28,7 @@ export interface Ctx {
   people: People;
   push: Pusher;
   modules: Modules;
+  modbot: Modbot;
   /** At least one protected area is open. Kept here because the public start page asks for it. */
   areasOpen: boolean;
   proofs: Proofs;

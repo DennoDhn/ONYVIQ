@@ -88,7 +88,7 @@ describe('notices', () => {
     const a = await t.member('OldNote');
     await t.sql(`insert into notices (user_id, kind, text, created_at) values ($1, 'role', 'alt', now() - interval '61 days'), ($1, 'role', 'neu', now())`, [a.id]);
     await housekeeping(t.app.ctx);
-    expect((await notices(a)).map((n) => n.text)).toEqual(['neu']);
+    expect((await notices(a)).filter((n) => n.kind === 'role').map((n) => n.text)).toEqual(['neu']);
   });
 });
 
@@ -105,6 +105,10 @@ describe('recognition', () => {
     await t.sql(`insert into reactions select $1, user_id, 'helpful' from profiles where user_id = $2`, [ids[0], loud.id]); // younger than a week: ignored
     const r1 = await t.sql(`select count(*)::int as n from reactions where message_id = any($1)`, [ids]);
     expect(r1[0]!.n).toBeGreaterThan(1);
+    // Thanks from somebody who never takes part do not count: an empty second account is worth nothing.
+    await updateReputation(t.app.ctx);
+    expect((await star.get('recognition')).body.people).toBe(0);
+    await t.sql(`insert into user_progress (user_id, days) values ($1, 2) on conflict (user_id) do update set days = 2`, [friend.id]);
     await updateReputation(t.app.ctx);
     const one = (await star.get('recognition')).body;
     // One friend, however eager, is capped.

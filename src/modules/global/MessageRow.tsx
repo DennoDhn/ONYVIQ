@@ -1,5 +1,5 @@
 import { memo, useState, type ReactNode } from 'react';
-import { AlertCircle, Check, CheckCheck, Clock3, CornerUpLeft, Eye, MoreHorizontal, RotateCcw, SmilePlus } from 'lucide-react';
+import { Alert, Check, CheckTwice, Clock, Eye, More, Refresh, Reply, SmilePlus } from '../../design/icons';
 import type { Density, Message, PublicProfile, ReactionKind } from '../../domain/types';
 import { REACTIONS } from '../../domain/types';
 import { tokenize } from '../../domain/text';
@@ -95,7 +95,7 @@ function Delivery({ m, read }: { m: Message; read: boolean }) {
     case 'pending':
       return (
         <span className="delivery delivery--pending" title="Wird gesendet">
-          <Clock3 size={12} aria-hidden="true" />
+          <Clock size={12} aria-hidden="true" />
           <span className="sr-only">Wird gesendet</span>
         </span>
       );
@@ -109,14 +109,14 @@ function Delivery({ m, read }: { m: Message; read: boolean }) {
     case 'delivered':
       return (
         <span className="delivery" title="Zugestellt">
-          <CheckCheck size={13} aria-hidden="true" />
+          <CheckTwice size={13} aria-hidden="true" />
           <span className="sr-only">Zugestellt</span>
         </span>
       );
     case 'read':
       return (
         <span className="delivery delivery--read" title="Gelesen">
-          <CheckCheck size={13} aria-hidden="true" />
+          <CheckTwice size={13} aria-hidden="true" />
           <span className="sr-only">Gelesen</span>
         </span>
       );
@@ -186,7 +186,7 @@ function ReplyQuote({ m, nick, state, tab, onAction }: { m: Message; nick?: stri
         if (state !== 'blocked') onAction(m, { type: 'jump', messageId: r.messageId });
       }}
     >
-      <CornerUpLeft className="quote__icon" size={13} strokeWidth={2} aria-hidden="true" />
+      <Reply className="quote__icon" size={13} strokeWidth={2} aria-hidden="true" />
       <span className="sr-only">Antwort auf </span>
       <span className="quote__nick">{state === 'blocked' ? 'Blockiert' : nick}</span>
       <span className="quote__text">{text}</span>
@@ -248,7 +248,7 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
               title={`Antwort auf ${p.replyAuthorNick ?? ''}: „${m.replyTo.excerpt}“`}
               onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'jump', messageId: m.replyTo!.messageId }))}
             >
-              <CornerUpLeft size={12} strokeWidth={2} aria-hidden="true" />
+              <Reply size={12} strokeWidth={2} aria-hidden="true" />
               <span className="msg__replyto-nick">{p.replyAuthorNick}</span>
             </button>
           )}
@@ -269,20 +269,20 @@ export const MessageRow = memo(function MessageRow(p: RowProps) {
         <SmilePlus size={15} aria-hidden="true" />
       </button>
       <button className="msg__tool" tabIndex={tab} aria-label="Antworten" title="Antworten" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'reply' }))}>
-        <CornerUpLeft size={15} aria-hidden="true" />
+        <Reply size={15} aria-hidden="true" />
       </button>
       <button className="msg__tool" tabIndex={tab} aria-label="Mehr" title="Mehr" onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'actions' }))}>
-        <MoreHorizontal size={15} aria-hidden="true" />
+        <More size={15} aria-hidden="true" />
       </button>
     </div>
   );
 
   const failed = m.delivery === 'failed' && (
     <div className="msg__failed" role="alert">
-      <AlertCircle size={14} aria-hidden="true" />
+      <Alert size={14} aria-hidden="true" />
       <span>Nicht gesendet.{m.failReason ? ` ${m.failReason}` : ''}</span>
       <button onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'retry' }))}>
-        <RotateCcw size={13} aria-hidden="true" /> Erneut senden
+        <Refresh size={13} aria-hidden="true" /> Erneut senden
       </button>
       <button onClick={(e) => (e.stopPropagation(), onAction(m, { type: 'discard' }))}>Verwerfen</button>
     </div>

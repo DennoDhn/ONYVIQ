@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bookmark, BookmarkCheck, Copy, CornerUpLeft, Flag, Pencil, Search, Trash2, UserRound, VolumeX } from 'lucide-react';
+import { Bookmark, BookmarkOn, Copy, Flag, Pencil, ProfileIcon, Reply, Search, Trash, VolumeX } from '../../design/icons';
 import type { Id, Interest, Message, PublicProfile } from '../../domain/types';
 import { REACTIONS } from '../../domain/types';
 import { Sheet } from '../../design/components/Sheet';
@@ -82,7 +82,7 @@ export function ActionsSheet({
         {!deleted && !unsent && (
           <li>
             <button className="menu__item" onClick={run(onReply)}>
-              <CornerUpLeft size={18} /> Antworten
+              <Reply size={18} /> Antworten
             </button>
           </li>
         )}
@@ -96,7 +96,7 @@ export function ActionsSheet({
         {!deleted && !unsent && (
           <li>
             <button className="menu__item" onClick={run(onSave)}>
-              {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />} {saved ? 'Nicht mehr speichern' : 'Privat speichern'}
+              {saved ? <BookmarkOn size={18} /> : <Bookmark size={18} />} {saved ? 'Nicht mehr speichern' : 'Privat speichern'}
             </button>
           </li>
         )}
@@ -110,7 +110,7 @@ export function ActionsSheet({
         {unsent && (
           <li>
             <button className="menu__item menu__item--danger" onClick={run(onDiscard)}>
-              <Trash2 size={18} /> Nicht senden
+              <Trash size={18} /> Nicht senden
             </button>
           </li>
         )}
@@ -128,7 +128,7 @@ export function ActionsSheet({
               </div>
             ) : (
               <button className="menu__item menu__item--danger" onClick={() => setConfirmDelete(true)}>
-                <Trash2 size={18} /> Löschen
+                <Trash size={18} /> Löschen
               </button>
             )}
           </li>
@@ -137,7 +137,7 @@ export function ActionsSheet({
           <>
             <li>
               <button className="menu__item" onClick={run(onProfile)}>
-                <UserRound size={18} /> Profil ansehen
+                <ProfileIcon size={18} /> Profil ansehen
               </button>
             </li>
             <li>
@@ -170,7 +170,7 @@ export function ActionsSheet({
                   </form>
                 ) : (
                   <button className="menu__item menu__item--danger" onClick={() => setRemoving(true)}>
-                    <Trash2 size={18} /> Als Team entfernen
+                    <Trash size={18} /> Als Team entfernen
                   </button>
                 )}
               </li>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AtSign, Award, Bell, CalendarDays, DoorOpen, Flag, Gamepad2, Gavel, KeyRound, Layers, LifeBuoy, Lightbulb, Megaphone, Reply, Shield, type LucideIcon } from 'lucide-react';
+import { AdsIcon, AtSign, Bell, CouncilIcon, DoorOpen, EventsIcon, Flag, Reply, GamesIcon, Gavel, IdeaIcon, Key, MarketIcon, RankIcon, RoomsIcon, SupportIcon, TrafficIcon, type Icon } from '../../../design/icons';
 import type { Notice, NoticeKind, PublicProfile } from '../../../domain/types';
 import { upsertProfiles, useApp } from '../../../state/core';
 import { ui } from '../../../state/ui';
@@ -9,26 +9,28 @@ import { api } from '../client';
 import { attempt } from '../actions';
 import { dateTime } from './form';
 
-const KIND: Record<NoticeKind, [LucideIcon, string]> = {
+const KIND: Record<NoticeKind, [Icon, string]> = {
   mention: [AtSign, 'hat dich erwähnt'],
   reply: [Reply, 'hat dir geantwortet'],
   report: [Flag, 'Deine Meldung'],
-  proposal: [Layers, 'Dein Raumvorschlag'],
+  proposal: [RoomsIcon, 'Dein Raumvorschlag'],
   appeal: [Gavel, 'Dein Widerspruch'],
   sanction: [Gavel, 'Nachricht vom Team'],
-  security: [KeyRound, 'Sicherheit'],
-  rank: [Award, 'Anerkennung'],
-  event: [CalendarDays, 'Veranstaltung'],
-  game: [Gamepad2, 'möchte mit dir spielen'],
-  role: [Shield, 'Teamrolle'],
+  security: [Key, 'Sicherheit'],
+  rank: [RankIcon, 'Anerkennung'],
+  event: [EventsIcon, 'Veranstaltung'],
+  game: [GamesIcon, 'möchte mit dir spielen'],
+  role: [CouncilIcon, 'Teamrolle'],
   room: [DoorOpen, 'Raum'],
-  access: [KeyRound, 'Zugang'],
-  ticket: [LifeBuoy, 'Deine Anfrage'],
-  wish: [Lightbulb, 'Dein Vorschlag'],
-  news: [Megaphone, 'Ankündigung'],
+  access: [Key, 'Zugang'],
+  ticket: [SupportIcon, 'Deine Anfrage'],
+  wish: [IdeaIcon, 'Dein Vorschlag'],
+  news: [AdsIcon, 'Ankündigung'],
+  traffic: [TrafficIcon, 'Verkehr'],
+  market: [MarketIcon, 'Markt'],
 };
 /** A newer server may know kinds this version does not. */
-const kindOf = (k: NoticeKind): [LucideIcon, string] => KIND[k] ?? [Bell, 'Mitteilung'];
+const kindOf = (k: NoticeKind): [Icon, string] => KIND[k] ?? [Bell, 'Mitteilung'];
 
 /** Everything that waited for this person. Opening the list marks it as seen, the new entries stay highlighted. */
 export function NoticesScreen() {
