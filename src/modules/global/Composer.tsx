@@ -276,7 +276,7 @@ export function Composer(p: Props) {
       }
       return;
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && enterSends) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (enterSends || slash)) {
       e.preventDefault();
       void submit();
     }

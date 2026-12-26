@@ -166,7 +166,7 @@ function Shell() {
       screen = <CouncilScreen tab={detail} />;
       break;
     default:
-      screen = Extra ? <Extra detail={detail} /> : section === 'global' ? <GlobalScreen /> : (
+      screen = Extra ? <Extra key={route.path} detail={detail} /> : section === 'global' ? <GlobalScreen /> : (
         <div className="screen screen--center">
           <h1>{off ? 'Dieser Bereich ist deaktiviert' : 'Seite nicht gefunden'}</h1>
           <a className="text-link" href="#/global">Zum Global Chat</a>

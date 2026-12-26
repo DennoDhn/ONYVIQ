@@ -76,8 +76,8 @@ Quelle: `src/domain/permissions.ts` (diese Tabelle wurde aus dem Code erzeugt). 
 | Schwellen des Betriebs ändern (`ops.manage`) | administrator, owner |
 | ModBOT und Wissensbasis verwalten (`modbot.manage`) | senior-moderator, administrator, owner |
 | Auszeichnungen und Gestaltung verwalten (`identity.manage`) | communitymanager, administrator, owner |
-| Verkehrsmeldungen moderieren und amtliche eintragen (`traffic.manage`) | moderator, senior-moderator, communitymanager, administrator, owner |
-| Marktplatz prüfen (`market.review`) | moderator, senior-moderator, communitymanager, administrator, owner |
+| Verkehrsmeldungen moderieren und amtliche eintragen (`traffic.manage`) | communitymanager, moderator, senior-moderator, administrator, owner |
+| Marktplatz prüfen (`market.review`) | communitymanager, moderator, senior-moderator, administrator, owner |
 | Werbeanzeigen freigeben (`ads.release`) | administrator, owner |
 | Rollen vergeben (`role.assign`) | administrator, owner |
 | Audit einsehen (`audit.read`) | senior-moderator, administrator, owner |

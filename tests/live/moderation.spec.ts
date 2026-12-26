@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { actions, person, row, send, team, uniqueNick } from './helpers';
+import { actions, fileReport, person, row, send, team, uniqueNick } from './helpers';
 
 test('a moderator works a report off, the person concerned objects, somebody else decides', async ({ browser }) => {
   test.setTimeout(150_000);
@@ -13,10 +13,8 @@ test('a moderator works a report off, the person concerned objects, somebody els
   // The report: the person learns that it arrived.
   await actions(a, text);
   await a.getByRole('button', { name: 'Melden' }).click();
-  await a.getByRole('dialog').getByRole('radio').first().click();
-  // Blocking is offered by default; without it, the message can only vanish through the team.
-  await a.getByLabel('Diese Person zusätzlich blockieren').uncheck();
-  await a.getByRole('button', { name: 'Meldung senden' }).click();
+  // Blocking is offered, never chosen beforehand: the message can only vanish through the team.
+  await fileReport(a);
 
   // A moderator sees the areas of the role, nothing else, also not by address.
   await mod.goto('./#/council/cases');

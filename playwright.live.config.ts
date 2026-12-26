@@ -19,8 +19,8 @@ export default defineConfig({
     // Its pictures are therefore no finer than needed; sizes and positions stay those of the phone.
     ...(process.env.ALL_ENGINES
       ? [
-          { name: 'webkit', testMatch: /talk|private|mobile|update|member/, timeout: 180_000, workers: 2, expect: { timeout: 15_000 }, dependencies: ['live'], use: { ...devices['iPhone 11'], deviceScaleFactor: 1, actionTimeout: 40_000 } },
-          { name: 'firefox', testMatch: /talk|private|mobile|update|member/, expect: { timeout: 10_000 }, dependencies: ['webkit'], use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', testMatch: /talk|private|mobile|update|member|companion/, timeout: 180_000, workers: 2, expect: { timeout: 15_000 }, dependencies: ['live'], use: { ...devices['iPhone 11'], deviceScaleFactor: 1, actionTimeout: 40_000 } },
+          { name: 'firefox', testMatch: /talk|private|mobile|update|member|companion/, expect: { timeout: 10_000 }, dependencies: ['webkit'], use: { ...devices['Desktop Firefox'] } },
         ]
       : []),
   ],

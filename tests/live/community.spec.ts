@@ -114,7 +114,7 @@ test('the administration does the daily work without a console', async ({ browse
   const start = new Date(Date.now() + 30 * 60_000);
   await o.getByLabel('Beginn').fill(new Date(start.getTime() - start.getTimezoneOffset() * 60_000).toISOString().slice(0, 16));
   await o.getByRole('button', { name: 'Veröffentlichen' }).click();
-  await expect(o.locator('.cards')).toContainText(evening);
+  await expect(o.locator('.entries')).toContainText(evening);
 
   // The member sees it without reloading, opens the room and sets a reminder.
   await m.goto('./#/rooms');
@@ -169,8 +169,9 @@ test('the administration does the daily work without a console', async ({ browse
   await m.goto('./#/notices');
   await expect(m.locator('.notice').filter({ hasText: 'Hat drei Neuen geholfen' })).toBeVisible();
   await expect(m.locator('.notice').filter({ hasText: 'neues Passwort' })).toBeVisible();
-  await m.goto('./#/profile');
-  await expect(m.getByText(/8 von 40 Punkten bis Regular/)).toBeVisible();
+  await m.goto('./#/fortschritt');
+  await expect(m.getByRole('progressbar', { name: /Weg zu Level 2/ })).toBeVisible();
+  await expect(m.getByText(/Vom Team bestätigte Beiträge/)).toBeVisible();
 
   // Invitations: with days and link; withdrawing asks first.
   await o.goto('./#/council/invites');

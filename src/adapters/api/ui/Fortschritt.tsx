@@ -249,7 +249,7 @@ function Preview({ slot, id, nick, hue }: { slot: CosmeticSlot; id?: string; nic
   if (slot === 'frame') return <Avatar profile={{ nick, hue, look: { frame: id } }} size={42} />;
   if (slot === 'tint') {
     return (
-      <span className="swatch__name has-tint" data-tint={id}>
+      <span className="swatch__name has-tint" data-tint={id} aria-hidden="true">
         {nick.slice(0, 6)}
       </span>
     );

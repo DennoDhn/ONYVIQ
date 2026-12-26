@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { PASSWORD, actions, cli, code, newPerson, person, row, send, uniqueNick } from './helpers';
+import { fileReport, PASSWORD, actions, cli, code, newPerson, person, row, send, uniqueNick } from './helpers';
 
 test('registration needs a valid invitation and refuses minors without storing anything', async ({ browser }) => {
   const page = await newPerson(browser);
@@ -99,9 +99,7 @@ test('the owner sets up the second factor; a report leads to a suspension that r
   await send(b, `Unfreundlicher Satz von ${bn}`);
   await actions(a, `Unfreundlicher Satz von ${bn}`);
   await a.getByRole('button', { name: 'Melden' }).click();
-  await a.getByRole('dialog').getByRole('radio').first().click();
-  await a.getByRole('button', { name: /Meldung senden|Melden/ }).last().click();
-  await expect(a.getByText(/Meldung/).first()).toBeVisible();
+  await fileReport(a);
 
   await owner.goto('./#/council/cases');
   await owner.locator('.case-row').filter({ hasText: bn }).click();

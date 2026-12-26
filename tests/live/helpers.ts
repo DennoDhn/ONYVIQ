@@ -118,3 +118,28 @@ export async function actions(page: Page, text: string) {
   await row(page, text).locator('[data-focus]').press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
 }
+
+/** The guided report once "Melden" was chosen: reason, additions, a look at everything, sent. */
+export async function fileReport(page: Page, { also }: { also?: string } = {}) {
+  const bot = page.getByRole('dialog', { name: 'Melden' });
+  await bot.getByRole('radio').first().check();
+  await bot.getByRole('button', { name: 'Weiter' }).click();
+  await expect(bot.getByRole('radio', { name: 'Nichts weiter' })).toBeChecked();
+  if (also) await bot.getByRole('radio', { name: also }).check();
+  await bot.getByRole('button', { name: 'Weiter' }).click();
+  await bot.getByRole('button', { name: 'Meldung senden' }).click();
+  await expect(bot.getByText('Deine Meldung ist beim Team')).toBeVisible();
+  await bot.getByRole('button', { name: 'Fertig' }).click();
+}
+
+export async function sql(text: string, values: unknown[] = []) {
+  const db = new pg.Client(liveEnv().ownerUrl);
+  await db.connect();
+  try {
+    return (await db.query(text, values)).rows as Record<string, unknown>[];
+  } finally {
+    await db.end();
+  }
+}
+/** Somebody who has been here for a while. */
+export const older = (nick: string, days = 40) => sql('update users set created_at = now() - make_interval(days => $2) where email_key = $1', [`${nick.toLowerCase()}@example.org`, days]);
