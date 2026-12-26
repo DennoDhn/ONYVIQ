@@ -8,12 +8,12 @@ Stand 26.12.2026. Alle Ergebnisse stammen aus Entwicklungsumgebung und CI, mit k
 |---|---|
 | Lint, TypeScript strict, Aufgabenmatrix | ohne Befund |
 | Unit-Tests | 115 von 115 |
-| Server, API und Datenbank an PostgreSQL 16 | 175 von 175 |
+| Server, API und Datenbank an PostgreSQL 16 | 176 von 176 |
 | Demo im Browser, Telefon und Desktop | 95 bestanden, 3 gelten nur für eine Größe |
 | Live-App, Chromium | 48 von 48 |
 | Live-App, WebKit (Engine von Safari) | 28 von 28 |
 | Live-App, Firefox | 28 von 28 |
-| CI, Installation auf Ubuntu 24.04, Update von 0.8.3 | Lauf für den endgültigen Stand noch offen |
+| CI: Installation auf Ubuntu 24.04, Update von 0.8.3, neuer Server aus dem Backup, gleiche Paketdatei aus zweitem Bau | bestanden |
 
 WebKit und Firefox laufen die Abläufe für Mitglieder, Update und Mobilansicht, Chromium zusätzlich alle Council-Bereiche.
 
@@ -26,6 +26,8 @@ WebKit und Firefox laufen die Abläufe für Mitglieder, Update und Mobilansicht,
 - **Export:** Paket ausgepackt und jede Datei durchsucht; absichtlich eingeschleuste Geheimnisse und Adressen sperren es. Zugang läuft ab, lässt sich widerrufen, steht im Protokoll.
 - **Update:** Browser mit 0.8.1, 0.8.2 und 0.8.3 wechseln auf 0.9.0, auch mit offenem Chat und Entwurf. Server: vom echten Release 0.8.3 vor, zurück und wieder vor, danach Neuaufbau aus dem Backup. Konten, Nachrichten und Anfragen bleiben.
 - **Barrierefreiheit:** axe ohne Befund in allen neuen Ansichten. Screenreader auf echten Geräten sind nicht geprüft.
+
+Zwei CI-Läufe brachen ab, weil auf einzelnen GitHub-Runnern ein Dienst von GitHub selbst Port 443 auf 127.0.0.2 belegt. Die Portprüfung der Installation hat das richtig gemeldet, sie blieb unverändert. Die Wiederholung auf anderen Runnern lief durch.
 
 ## Belastung
 
@@ -49,7 +51,20 @@ Der Server belegte danach 205 bis 209 MB, ohne Auswertung rund 150 MB. Die Grenz
 
 ## Dauerlauf
 
-Läuft noch, Ergebnis folgt.
+35 Minuten, 400 Konten, davon rund 150 gleichzeitig da, auf einer CPU und 800 MB. Die Personen melden sich an und ab, verlieren die Verbindung, wechseln Räume, schreiben, melden und stellen Anfragen. Auswertungen und Exporte laufen mit. Sechsmal wurde gestört: je zwei Neustarts, Abstürze und Stillstände der Datenbank.
+
+| Beobachtung | Ergebnis |
+|---|---|
+| Zustellungen geprüft | 1.395.609, keine fehlt |
+| Bestätigte Nachrichten | 12.214, alle gespeichert, keine doppelt |
+| Zustellzeit | p50 43 ms, p95 52 ms, p99 1,3 s (Störungen eingerechnet) |
+| Wieder da nach Neustart, Absturz, Datenbankstillstand | unter 3 s, unter 7 s, rund 10 s |
+| Belegter JavaScript-Speicher | 30 MB zu Beginn, 33 MB am Ende |
+| Speicher des Servers | 168 bis 281 MB, Grenze 450 MB |
+| Wegen Speichermangel beendet | nie |
+| Wachstum der Datenbank | 871 Byte je Nachricht |
+
+Während eines Stillstands der Datenbank antwortet der Server mit 503, die App holt das Versäumte danach nach. Die gezielte Lecksuche (acht Abläufe, je vier Runden mit 200 bis 1.200 Wiederholungen) zeigt keinen wachsenden Speicher.
 
 **Keine Zusage zur Kapazität.** Prozessor, Datenträger und Netz des VPS sind andere, das Betriebssystem ist nicht enthalten.
 
