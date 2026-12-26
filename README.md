@@ -35,10 +35,11 @@ Alle Änderungen dieser Version, Messwerte und offene Punkte: [docs/v0.5.md](doc
 
 Seit v0.6.0 gibt es neben der Demo eine Live-App mit eigenem Server: echte Konten, Echtzeit-Chat, private Nachrichten und wirksame Moderation. Die Teilnahme ist nur mit Einladung vorgesehen.
 
-- [Stand aller Aufgaben](docs/TASKS.md) und [Prüfung von 0.10.0](docs/QUALITY_0.10.0.md)
+- [Stand aller Aufgaben](docs/TASKS.md) und [Prüfung von 0.11.0](docs/QUALITY_0.11.0.md)
 - [Gestaltung 0.10.0](docs/DESIGN_0.10.0.md) mit Vorher und Nachher
 - [Geschützte Räume](docs/PROTECTED_SPACES.md)
-- [Übergabe an Codex](docs/CODEX_HANDOVER_0.10.0.md)
+- [Startsteuerung](docs/LAUNCH_CONTROL.md) und [Freigabematrix](docs/RELEASE_MATRIX_0.11.0.md)
+- [Übergabe an Codex](docs/CODEX_HANDOVER_0.11.0.md)
 - [E-Mail über Resend](docs/RESEND.md), [Insights](docs/INSIGHTS.md), [Intelligence Export](docs/INTELLIGENCE_EXPORT.md)
 - **[Ersteinrichtung auf dem VPS](docs/VPS_ERSTEINRICHTUNG.md)**, Schritt für Schritt
 - [Server einrichten](docs/SERVER_SETUP.md)

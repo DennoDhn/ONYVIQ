@@ -12,7 +12,7 @@ if [ -z "$dir" ]; then
   install -d -m 700 "$dir"
   install -m 600 "$cur"/legal/*.md "$dir/"
   info "Entwürfe liegen in $dir."
-  info "Ausfüllen und prüfen lassen, Entwurfshinweis und „Offene Fragen“ entfernen, dann: sudo onyviq legal $dir"
+  info "Ausfüllen und prüfen lassen, Entwurfshinweis und Offene Fragen entfernen, dann: sudo onyviq legal $dir"
   exit 0
 fi
 [ -d "$dir" ] || die "Den Ordner $dir gibt es nicht."

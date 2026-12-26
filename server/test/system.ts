@@ -186,7 +186,7 @@ try {
   const restart = { stopMs, readyMs, back95Ms, connectedBefore: alive, connectedAfter: sockets.size, ...memory() };
 
   const result = {
-    limits: { cpu: 1, memoryMb, swapMb: 0 },
+    limits: { cpu: Number(process.env.BOX_CPUS ?? 2), memoryMb, swapMb: 0 },
     connections, messagesPerSecond: rate, seconds, connectMs,
     sent: accepted.length, deliveries, expectedDeliveries: expected, failed,
     deliveryMs: { p50: q(delays, 50), p95: q(delays, 95), p99: q(delays, 99) },

@@ -119,6 +119,21 @@ test('the chat follows as long as nobody scrolls, whatever takes its room', asyn
   await expect(row(a, `${mark} danach`)).toBeInViewport();
   await expect.poll(left).toBeLessThan(32);
 
+  // The other way round: the browser moves the list to its new end, and in the same moment a row takes room below.
+  await list.evaluate((e) => {
+    e.style.height = '420px';
+    void e.scrollTop;
+    const more = document.createElement('div');
+    more.style.height = '300px';
+    e.append(more);
+    void e.scrollTop;
+    setTimeout(() => more.remove(), 300);
+  });
+  await a.waitForTimeout(500);
+  await send(b, `${mark} zuletzt`);
+  await expect(row(a, `${mark} zuletzt`)).toBeInViewport();
+  await expect.poll(left).toBeLessThan(32);
+
   // Somebody who scrolls up stays there.
   // A script gives no sign of a hand, so a message of another test in the same moment may win once.
   await expect(async () => {

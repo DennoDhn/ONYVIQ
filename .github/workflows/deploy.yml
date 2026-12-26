@@ -34,6 +34,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: E2E (incl. axe)
         run: npm run e2e
+      - name: What the page showed (invented accounts)
+        if: failure()
+        run: find test-results -name error-context.md -exec cat {} +
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v6

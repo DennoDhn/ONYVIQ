@@ -13,7 +13,7 @@ interface Env {
 }
 /** tests/launch has a server of its own (playwright.launch.config.ts). */
 const own = process.env.E2E === 'launch';
-export const MAILBOX = `http://127.0.0.1:${own ? 4191 : 4181}`;
+export const MAILBOX = `http://127.0.0.1:${own ? 4171 : 4181}`;
 export const liveEnv = () => JSON.parse(readFileSync(`node_modules/.tmp/${own ? 'launch' : 'e2e'}/env.json`, 'utf8')) as Env;
 export const cli = (args: string[], input?: string) => execFileSync(process.execPath, ['dist-server/cli.mjs', ...args], { env: liveEnv().env, input, encoding: 'utf8' }).trim();
 export const code = (secret: string, at = Date.now()) => totp(secret, Math.floor(at / 30_000));

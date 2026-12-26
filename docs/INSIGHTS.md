@@ -15,6 +15,7 @@ Zahlen für Betrieb und Entwicklung, ohne Personen zu verfolgen. Zu sehen unter 
 | Neue und wiederkehrende | Konto vom selben Tag oder älter | gemessen |
 | Rückkehr nach 1, 7, 30 Tagen | Anteil der Konten, die genau an diesem Tag nach der Registrierung da waren; letzte 34 Tage | gemessen, bei kleinen Zahlen wenig aussagekräftig |
 | Registrierung | Formular geöffnet, abgeschlossen, abgelehnt. Wer zweimal öffnet, zählt zweimal | gemessen, Quote geschätzt |
+| Vorregistrierung | Aufrufe der Startseite, Formulare, Vorregistrierungen, bestätigte Adressen, Gründungsmitglieder ([LAUNCH_CONTROL.md](LAUNCH_CONTROL.md#zahlen)) | gemessen |
 | Einstieg | erreichte Schritte, beendet, übersprungen | gemessen |
 | Gerät, System, Browser, Bildschirm | aus der Browserkennung und fünf Größenklassen, nie miteinander verknüpft | geschätzt: Browser können sich anders ausgeben |
 | Installationen | der Browser hat die Installation gemeldet. iPhone und iPad melden das nicht | Untergrenze |

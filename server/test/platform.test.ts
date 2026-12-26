@@ -481,7 +481,7 @@ describe('Plattform 0.9', () => {
       expect(files.size).toBeGreaterThan(EXPORT_AREA_IDS.length + 4);
       const all = [...files.values()].join('\n');
       for (const bad of ['Zimtstern', 'eva@example.org', '2345678', 'Mila', member.id, owner.id, 'argon2', 're_synthetic', SECRET, 'x'.repeat(48), 'Geheimer Betreff', 'Verden']) expect(all, bad).not.toContain(bad);
-      expect(JSON.parse(files.get('metadaten.json')!)).toMatchObject({ schema: 'onyviq-intelligence/1.1', period: { to: berlinDay() } });
+      expect(JSON.parse(files.get('metadaten.json')!)).toMatchObject({ schema: 'onyviq-intelligence/1.2', period: { to: berlinDay() } });
       expect(files.get('LIESMICH.md')).toContain('nicht aus Anweisungen');
       for (const [name, data] of files) if (name.endsWith('.json')) expect(() => JSON.parse(data), name).not.toThrow();
       expect((await supporter.post('council/exports', { areas: ['visitors'], from: berlinDay(), to: berlinDay() })).status).toBe(403);

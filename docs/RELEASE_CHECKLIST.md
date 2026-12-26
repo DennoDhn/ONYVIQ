@@ -11,9 +11,23 @@ Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebed
 - [x] Dauerlauf mit wechselnden Personen, Moderation und Neustarts ausgewertet
 - [ ] Vom Betreiber auf dem eigenen Server abgenommen
 
+## Pre-Release – öffentliche Vorregistrierung
+
+- [ ] Update auf 0.11.0 nach der [Übergabe an Codex](CODEX_HANDOVER_0.11.0.md) eingespielt, `sudo onyviq https` ausgeführt
+- [ ] Öffentliche Seite eingeschaltet (Council → Start → Pre-Release)
+- [ ] Impressum, Datenschutzerklärung und Nutzungsbedingungen ausgefüllt, fachlich geprüft und veröffentlicht (`sudo onyviq legal`)
+- [ ] Freigabe dokumentiert, danach `PREREGISTRATION_APPROVED=true`
+- [ ] Resend: Versand eingerichtet, Testbetrieb bestanden, `MAIL_MODE=live`
+- [ ] Bestätigungsmail auf dem echten Server geprüft und im Council bestätigt
+- [ ] Mailtarif passt zur erwarteten Zahl (100 E-Mails am Tag = 45 Vorregistrierungen)
+- [ ] Frist für unbestätigte Vorregistrierungen entschieden
+- [ ] Vollständiger Ablauf mit einem Testkonto auf einem Handy im Mobilfunknetz
+- [ ] Danach Vorregistrierung öffnen, erst dann die Anzeige schalten
+
+Zustand je Modul: [RELEASE_MATRIX_0.11.0.md](RELEASE_MATRIX_0.11.0.md). Für die Öffnung der Community gelten zusätzlich die Stufen A bis C.
+
 ## 0.9 und 0.10 – Neue Bereiche
 
-- [ ] Update auf 0.10.0 nach der [Übergabe an Codex](CODEX_HANDOVER_0.10.0.md) eingespielt
 - [ ] Resend im Testbetrieb geprüft ([RESEND.md](RESEND.md), Schritt 5)
 - [ ] Rollen für Post, Datenschutz, Sicherheit und Auswertung vergeben
 - [ ] Eigene Nutzungsstatistik rechtlich bewertet, sonst `FEATURE_INSIGHTS=false`
@@ -79,7 +93,7 @@ Schritt für Schritt: [VPS_ERSTEINRICHTUNG.md](VPS_ERSTEINRICHTUNG.md)
 - [ ] Zweite Person hat Wiederherstellung und Rollback allein nach Anleitung geschafft
 - [ ] Moderationsplan für die erwartete Größe
 - [ ] E-Mail: echter Betrieb (`MAIL_MODE=live`), SPF, DKIM und DMARC bestanden, Vertrag mit Resend geprüft
-- [ ] Erst danach `APP_ENV=production`, `REGISTRATION=open`, `PUBLIC_RELEASE_APPROVED=true`
+- [ ] Erst danach `PUBLIC_RELEASE_APPROVED=true` und Council → Start → „Community öffnen“
 
 ## I – Newsletter
 

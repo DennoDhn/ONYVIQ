@@ -1,5 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.11.0",
   "updated": "26.12.2026",
   "status": {
     "Offen": "nicht begonnen",
@@ -11,6 +11,7 @@
     "Zurückgestellt": "bewusst nicht Teil dieser Version"
   },
   "areas": {
+    "start": "Pre-Release und Start",
     "bot": "ModBOT",
     "self": "Identität und Mein ONYVIQ",
     "live": "Verkehr, Termine, Markt",
@@ -25,6 +26,18 @@
     "qa": "Prüfung und Übergabe"
   },
   "tasks": [
+    {"id": "L-01", "area": "start", "prio": 1, "title": "Öffentliche Vorstellungsseite mit echten Ansichten, geplantem Start und Countdown", "status": "Getestet", "note": "launch.spec in drei Engines, drei Themes, elf Bildschirmgrößen"},
+    {"id": "L-02", "area": "start", "prio": 1, "title": "Vorregistrierung mit E-Mail-Bestätigung und persönlicher Warteseite, getrennt vom Zugang zur Community", "status": "Getestet", "note": "gegen nachgebautes Resend; benutzt das vorhandene Kontosystem"},
+    {"id": "L-03", "area": "start", "prio": 1, "title": "Startsteuerung im Council: Stufen, Voraussetzungen, Grenzen, erste Gruppe, Wartung", "status": "Getestet", "note": "der Termin schaltet nichts; LAUNCH_CONTROL.md"},
+    {"id": "L-04", "area": "start", "prio": 1, "title": "Gründungsauszeichnungen: einmalig, dauerhaft, ohne Rechte", "status": "Getestet", "note": "Neustart, Zeitraum und doppelte Vergabe im Servertest"},
+    {"id": "L-05", "area": "start", "prio": 2, "title": "Zahlen zur Kampagne im Council, in Insights und im Export", "status": "Getestet", "note": "nur Summen, Gruppen ab 5"},
+    {"id": "L-06", "area": "start", "prio": 1, "title": "Rückweg auf ältere Versionen lässt Wartende nicht in die Community", "status": "Getestet", "note": "upgrade.sh in der CI mit den echten Paketen"},
+    {"id": "L-07", "area": "start", "prio": 2, "title": "Trailer, Werbebilder, Vorschaubild für geteilte Links", "status": "Implementiert", "note": "docs/promo; Darstellung auf der Werbeplattform nicht geprüft"},
+    {"id": "L-08", "area": "start", "prio": 1, "title": "Impressum, Datenschutzerklärung, Nutzungsbedingungen mit echten Angaben", "status": "Extern blockiert", "note": "Betreiber und Fachperson; verhindert die Vorregistrierung"},
+    {"id": "L-09", "area": "start", "prio": 1, "title": "Resend im echten Betrieb und Bestätigungsmail geprüft", "status": "Extern blockiert", "note": "Codex; verhindert die Vorregistrierung"},
+    {"id": "L-10", "area": "start", "prio": 1, "title": "Freigabe des öffentlichen Betriebs zum Community-Start", "status": "Extern blockiert", "note": "Recht, Moderation, Wiederherstellung, Probelauf: RELEASE_MATRIX_0.11.0.md"},
+    {"id": "L-11", "area": "start", "prio": 2, "title": "Unbestätigte Vorregistrierungen nach einer Frist löschen", "status": "Offen", "note": "Frist legt der Betreiber fest"},
+    {"id": "L-12", "area": "start", "prio": 3, "title": "Fenster eines Kontos im Council schloss sich in einem Test einmal nach dem Speichern", "status": "Offen", "note": "Ursache unbekannt, seither nicht wieder aufgetreten; gespeichert war richtig"},
     {"id": "A-01", "area": "bot", "prio": 1, "title": "ModBOT als privates Fenster im Chat: Knopf, Befehle mit `/`, Nachrichtenmenü", "status": "Getestet", "note": "companion.spec in drei Engines; Befehle verlassen das Gerät nicht"},
     {"id": "A-02", "area": "bot", "prio": 1, "title": "Hilfe, Schutz und Feedback, je nach Ort sortiert", "status": "Getestet", "note": "gepflegte Wissensbasis, Suche auf dem Gerät, keine KI"},
     {"id": "A-03", "area": "bot", "prio": 1, "title": "Geführtes Melden mit Bestätigung und Stand", "status": "Getestet", "note": "mündet in dieselben Fälle wie bisher; geht auch ohne ModBOT"},
@@ -49,10 +62,10 @@
     {"id": "D-05", "area": "look", "prio": 1, "title": "Chat läuft mit, bis jemand selbst scrollt", "status": "Getestet", "note": "Fehler aus früheren Versionen, behoben, Test in drei Engines"},
     {"id": "D-04", "area": "look", "prio": 1, "title": "Umschalter in der Raumliste fiel auf Handys zusammen", "status": "Getestet", "note": "Fehler aus früheren Versionen, behoben, mit Test"},
     {"id": "G-01", "area": "base", "prio": 1, "title": "Bestandsaufnahme und zentrale Aufgabenmatrix", "status": "Getestet", "note": "diese Datei; `npm run tasks -- --check` in der CI"},
-    {"id": "G-02", "area": "base", "prio": 1, "title": "Migrationen 004 und 005, vorwärts; frühere Versionen bleiben darauf lauffähig", "status": "Getestet", "note": "Servertests und Update-Jobs der CI mit den echten Paketen"},
+    {"id": "G-02", "area": "base", "prio": 1, "title": "Migrationen 004 bis 006, vorwärts; frühere Versionen bleiben darauf lauffähig", "status": "Getestet", "note": "Servertests und Update-Jobs der CI mit den echten Paketen"},
     {"id": "G-03", "area": "base", "prio": 1, "title": "Rollen und Rechte für Post, Datenschutz, Sicherheit, Newsletter, Auswertung", "status": "Getestet", "note": "Tabelle wird gegen den Code geprüft: permission-matrix.md"},
     {"id": "G-04", "area": "base", "prio": 1, "title": "Auskunft und Löschung für alle neuen personenbezogenen Tabellen", "status": "Getestet", "note": "Servertest über alle neuen Tabellen; Widerspruch löscht gezählte Tage"},
-    {"id": "G-05", "area": "base", "prio": 1, "title": "Startgröße der App unter 120 kB, neue Bereiche nur bei Bedarf", "status": "Getestet", "note": "117,9 kB, Grenze im Build geprüft"},
+    {"id": "G-05", "area": "base", "prio": 1, "title": "Startgröße der App unter 120 kB, neue Bereiche nur bei Bedarf", "status": "Getestet", "note": "118,0 kB, Grenze im Build geprüft"},
     {"id": "G-06", "area": "base", "prio": 1, "title": "Korrekturen aus 0.8.3 an Service Worker, Cache und Safari erhalten", "status": "Getestet", "note": "update.spec, mobile.spec in drei Engines"},
     {"id": "M-01", "area": "mail", "prio": 1, "title": "Versand über Resend mit dauerhafter Warteschlange, Wiederholung, ohne Doppelversand", "status": "Getestet", "note": "gegen nachgebautes Resend geprüft; echter Versand offen (M-07)"},
     {"id": "M-02", "area": "mail", "prio": 1, "title": "HTML- und Textvorlagen im Design von ONYVIQ", "status": "Getestet", "note": "Darstellung in echten Mailprogrammen offen"},
@@ -87,7 +100,7 @@
     {"id": "I-07", "area": "insight", "prio": 1, "title": "Intelligence Export: widerrufbarer Lesezugang mit Frist und Protokoll", "status": "Getestet"},
     {"id": "I-08", "area": "insight", "prio": 1, "title": "Betriebsübersicht: Server, Datenbank, Backup, Dienste, Schwellen, Verlauf", "status": "Getestet", "note": "Werte des echten Servers offen"},
     {"id": "I-09", "area": "insight", "prio": 2, "title": "Rechtliche Prüfung der Nutzungsstatistik", "status": "Extern blockiert", "note": "fachliche Prüfung, Datenschutzerklärung"},
-    {"id": "B-01", "area": "old", "prio": 1, "title": "Mobile Darstellung nach 0.8.3 (BUG-001)", "status": "Getestet", "note": "in drei Browser-Engines nachgestellt, auch mit 0.10.0; Abnahme auf dem iPhone des Betreibers offen"},
+    {"id": "B-01", "area": "old", "prio": 1, "title": "Mobile Darstellung nach 0.8.3 (BUG-001)", "status": "Getestet", "note": "in drei Browser-Engines nachgestellt, auch mit 0.11.0; Abnahme auf dem iPhone des Betreibers offen"},
     {"id": "B-02", "area": "old", "prio": 2, "title": "Safe Zone: Technik", "status": "Getestet", "note": "abgeschaltet"},
     {"id": "B-03", "area": "old", "prio": 2, "title": "Safe Zone: Aufnahmeverfahren, Personen, Recht", "status": "Extern blockiert", "note": "[Liste zur Freigabe](PROTECTED_SPACES.md#freigabe)"},
     {"id": "B-04", "area": "old", "prio": 2, "title": "Nachweise von Alter und Identität: Anbieter", "status": "Extern blockiert", "note": "Auswahl, Vertrag, rechtliche Prüfung; Schnittstelle vorhanden, abgeschaltet"},

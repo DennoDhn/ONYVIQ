@@ -2,6 +2,25 @@
 
 Bis v0.5.0 gab es nur die Demo ohne echte Konten und ohne echten Nachrichtenaustausch.
 
+## 0.11.0 – 26.12.2026
+
+Öffentliche Vorstellung, Vorregistrierung und Startsteuerung. Enthält 0.8.3, 0.9.0 und 0.10.0 vollständig. Installation: [docs/CODEX_HANDOVER_0.11.0.md](docs/CODEX_HANDOVER_0.11.0.md), Bedienung: [docs/LAUNCH_CONTROL.md](docs/LAUNCH_CONTROL.md), Prüfung: [docs/QUALITY_0.11.0.md](docs/QUALITY_0.11.0.md).
+
+### Neu
+- **Öffentliche Seite** mit echten Ansichten, geplantem Start und Countdown.
+- **Vorregistrierung** mit Bestätigung per E-Mail und persönlicher Warteseite. Die Community bleibt geschlossen.
+- **Council → Start**: drei Stufen, Voraussetzungen, Grenzen, erste Gruppe, Wartungsseite, Zahlen. Der Termin schaltet nichts von selbst.
+- **Gründungsauszeichnungen**: Titel, Siegel, Profilrahmen, Namensfarbe. Einmalig, ohne Rechte.
+- **`sudo onyviq legal`** prüft und veröffentlicht die Rechtstexte des Betreibers.
+- Trailer, Werbebilder und Vorschaubild für geteilte Links.
+
+### Geändert
+- Suchmaschinen dürfen die Startseite lesen. Nach dem Update `sudo onyviq https` ausführen.
+- Der frühere Alpha-Titel „Gründungsmitglied“ heißt „Alpha-Mitglied“.
+- `sudo onyviq rollback` sperrt wartende Konten, bevor eine ältere Version startet.
+
+Nach dem Update ist alles davon ausgeschaltet.
+
 ## 0.10.0 – 26.12.2026
 
 ModBOT, Anerkennung, eigene Startansicht und überarbeitete Gestaltung. Enthält 0.9.0 vollständig. Prüfung: [docs/QUALITY_0.10.0.md](docs/QUALITY_0.10.0.md), Gestaltung: [docs/DESIGN_0.10.0.md](docs/DESIGN_0.10.0.md), Installation: [docs/CODEX_HANDOVER_0.10.0.md](docs/CODEX_HANDOVER_0.10.0.md).

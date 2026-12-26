@@ -1,8 +1,9 @@
-# Funktionsstatus v0.10.0
+# Funktionsstatus v0.11.0
 
 | Funktion | Demo | Live-App |
 |---|---|---|
-| Registrierung 18+ (Selbstauskunft) | simuliert | nur mit Einladung |
+| Registrierung 18+ (Selbstauskunft) | simuliert | mit Einladung; Vorregistrierung entwickelt, geschlossen bis zur Freigabe |
+| Öffentliche Vorstellung, Warteseite, Gründungsauszeichnungen, Startsteuerung | – | vorhanden, nach dem Update ausgeschaltet |
 | Anmeldung, Geräte, Passwort, Passkeys, zweiter Faktor | – | vorhanden |
 | Einladungslink | – | vorhanden, per E-Mail mit Resend |
 | Erneute Zustimmung bei geänderten Bedingungen | – | vorhanden |

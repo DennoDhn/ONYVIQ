@@ -10,7 +10,7 @@ export default defineConfig({
   timeout: 90_000,
   workers: 1,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: 'http://localhost:4190/', actionTimeout: 15_000, trace: 'off', screenshot: process.env.SHOTS ? 'only-on-failure' : 'off', serviceWorkers: 'block' },
+  use: { baseURL: 'http://localhost:4170/', actionTimeout: 15_000, trace: 'off', screenshot: process.env.SHOTS ? 'only-on-failure' : 'off', serviceWorkers: 'block' },
   projects: [
     { name: 'chromium', use: { ...devices['Pixel 7'] } },
     ...(process.env.ALL_ENGINES
@@ -20,5 +20,5 @@ export default defineConfig({
         ]
       : []),
   ],
-  webServer: { command: 'node scripts/dev-live.mjs --launch', url: 'http://localhost:4190/readyz', reuseExistingServer: false, timeout: 20_000 },
+  webServer: { command: 'node scripts/dev-live.mjs --launch', url: 'http://localhost:4170/readyz', reuseExistingServer: false, timeout: 20_000 },
 });

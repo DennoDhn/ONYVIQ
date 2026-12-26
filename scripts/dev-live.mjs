@@ -1,7 +1,7 @@
 // Starts the real server with the live app on a real PostgreSQL.
 //   node scripts/dev-live.mjs          development: keeps its database (onyviq_dev), http://localhost:3000
 //   node scripts/dev-live.mjs --e2e    browser tests: new database every time, http://localhost:4180
-//   node scripts/dev-live.mjs --launch the same with every release approved, http://localhost:4190
+//   node scripts/dev-live.mjs --launch the same with every release approved, http://localhost:4170
 // Needs: npm run build:live && npm run build:server, and PG_ADMIN_URL (a role that may create databases).
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ const e2e = launch || process.argv.includes('--e2e');
 const admin = process.env.PG_ADMIN_URL ?? process.env.TEST_DATABASE_URL ?? 'postgres://onyviq_test:test@127.0.0.1:5432/postgres';
 const name = launch ? 'onyviq_launch' : e2e ? 'onyviq_e2e' : 'onyviq_dev';
 const role = 'onyviq_test_app';
-const port = launch ? 4190 : e2e ? 4180 : 3000;
+const port = launch ? 4170 : e2e ? 4180 : 3000;
 const tmp = new URL(launch ? '../node_modules/.tmp/launch/' : e2e ? '../node_modules/.tmp/e2e/' : '../node_modules/.tmp/dev/', import.meta.url).pathname;
 for (const d of ['media', 'exports']) mkdirSync(`${tmp}${d}`, { recursive: true });
 

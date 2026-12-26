@@ -1,5 +1,7 @@
 # Übergabe an Codex: ONYVIQ 0.10.0
 
+> **Ersetzt durch [CODEX_HANDOVER_0.11.0.md](CODEX_HANDOVER_0.11.0.md).** Dort stehen alle Schritte in einem Update.
+
 **Ein Update für alles.** Diese Anleitung enthält sämtliche Schritte aus 0.9.0 und 0.10.0 und ersetzt [CODEX_HANDOVER_0.9.0.md](CODEX_HANDOVER_0.9.0.md). 0.9.0 muss nicht vorher eingespielt werden.
 
 Entwicklung und Tests sind abgeschlossen, **auf dem Server ist noch nichts verändert worden**. Konten, Nachrichten, Einstellungen und Rechte bleiben erhalten. Zugangsdaten, Schlüssel, Serveradresse und die vom Betreiber genannte Testadresse stehen absichtlich nicht hier. Sie gehören nur auf den Server.

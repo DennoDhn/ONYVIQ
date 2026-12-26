@@ -1,19 +1,36 @@
-# Aufgabenmatrix 0.10.0
+# Aufgabenmatrix 0.11.0
 
 Stand 26.12.2026. Erzeugt aus [tasks.json](tasks.json) mit `npm run tasks`; Änderungen gehören dorthin.
 Diese Liste ist die einzige laufend gepflegte. Sie ersetzt die Matrizen aus 0.8 (DEVELOPMENT_STATUS, EXTENSION_MATRIX).
 
 | Status | Bedeutung | Anzahl |
 |---|---|---|
-| Offen | nicht begonnen | 0 |
+| Offen | nicht begonnen | 2 |
 | In Bearbeitung | ein Teil ist fertig, der Rest benannt | 1 |
-| Implementiert | fertig, aber nicht vollständig nachweisbar geprüft | 4 |
-| Getestet | automatisierte Prüfung bestanden | 70 |
+| Implementiert | fertig, aber nicht vollständig nachweisbar geprüft | 5 |
+| Getestet | automatisierte Prüfung bestanden | 76 |
 | Abgenommen | vom Betreiber auf dem echten Server oder Gerät bestätigt | 0 |
-| Extern blockiert | braucht Zugangsdaten, Server, Geräte, Personen oder Fachleute | 13 |
+| Extern blockiert | braucht Zugangsdaten, Server, Geräte, Personen oder Fachleute | 16 |
 | Zurückgestellt | bewusst nicht Teil dieser Version | 4 |
 
 Priorität: 1 zuerst, 3 zuletzt.
+
+## Pre-Release und Start
+
+| Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
+|---|---|---|---|---|
+| L-01 | 1 | Öffentliche Vorstellungsseite mit echten Ansichten, geplantem Start und Countdown | Getestet | launch.spec in drei Engines, drei Themes, elf Bildschirmgrößen |
+| L-02 | 1 | Vorregistrierung mit E-Mail-Bestätigung und persönlicher Warteseite, getrennt vom Zugang zur Community | Getestet | gegen nachgebautes Resend; benutzt das vorhandene Kontosystem |
+| L-03 | 1 | Startsteuerung im Council: Stufen, Voraussetzungen, Grenzen, erste Gruppe, Wartung | Getestet | der Termin schaltet nichts; LAUNCH_CONTROL.md |
+| L-04 | 1 | Gründungsauszeichnungen: einmalig, dauerhaft, ohne Rechte | Getestet | Neustart, Zeitraum und doppelte Vergabe im Servertest |
+| L-05 | 2 | Zahlen zur Kampagne im Council, in Insights und im Export | Getestet | nur Summen, Gruppen ab 5 |
+| L-06 | 1 | Rückweg auf ältere Versionen lässt Wartende nicht in die Community | Getestet | upgrade.sh in der CI mit den echten Paketen |
+| L-07 | 2 | Trailer, Werbebilder, Vorschaubild für geteilte Links | Implementiert | docs/promo; Darstellung auf der Werbeplattform nicht geprüft |
+| L-08 | 1 | Impressum, Datenschutzerklärung, Nutzungsbedingungen mit echten Angaben | Extern blockiert | Betreiber und Fachperson; verhindert die Vorregistrierung |
+| L-09 | 1 | Resend im echten Betrieb und Bestätigungsmail geprüft | Extern blockiert | Codex; verhindert die Vorregistrierung |
+| L-10 | 1 | Freigabe des öffentlichen Betriebs zum Community-Start | Extern blockiert | Recht, Moderation, Wiederherstellung, Probelauf: RELEASE_MATRIX_0.11.0.md |
+| L-11 | 2 | Unbestätigte Vorregistrierungen nach einer Frist löschen | Offen | Frist legt der Betreiber fest |
+| L-12 | 3 | Fenster eines Kontos im Council schloss sich in einem Test einmal nach dem Speichern | Offen | Ursache unbekannt, seither nicht wieder aufgetreten; gespeichert war richtig |
 
 ## ModBOT
 
@@ -63,10 +80,10 @@ Priorität: 1 zuerst, 3 zuletzt.
 | Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
 |---|---|---|---|---|
 | G-01 | 1 | Bestandsaufnahme und zentrale Aufgabenmatrix | Getestet | diese Datei; `npm run tasks -- --check` in der CI |
-| G-02 | 1 | Migrationen 004 und 005, vorwärts; frühere Versionen bleiben darauf lauffähig | Getestet | Servertests und Update-Jobs der CI mit den echten Paketen |
+| G-02 | 1 | Migrationen 004 bis 006, vorwärts; frühere Versionen bleiben darauf lauffähig | Getestet | Servertests und Update-Jobs der CI mit den echten Paketen |
 | G-03 | 1 | Rollen und Rechte für Post, Datenschutz, Sicherheit, Newsletter, Auswertung | Getestet | Tabelle wird gegen den Code geprüft: permission-matrix.md |
 | G-04 | 1 | Auskunft und Löschung für alle neuen personenbezogenen Tabellen | Getestet | Servertest über alle neuen Tabellen; Widerspruch löscht gezählte Tage |
-| G-05 | 1 | Startgröße der App unter 120 kB, neue Bereiche nur bei Bedarf | Getestet | 117,9 kB, Grenze im Build geprüft |
+| G-05 | 1 | Startgröße der App unter 120 kB, neue Bereiche nur bei Bedarf | Getestet | 118,0 kB, Grenze im Build geprüft |
 | G-06 | 1 | Korrekturen aus 0.8.3 an Service Worker, Cache und Safari erhalten | Getestet | update.spec, mobile.spec in drei Engines |
 
 ## E-Mail über Resend
@@ -131,7 +148,7 @@ Priorität: 1 zuerst, 3 zuletzt.
 
 | Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
 |---|---|---|---|---|
-| B-01 | 1 | Mobile Darstellung nach 0.8.3 (BUG-001) | Getestet | in drei Browser-Engines nachgestellt, auch mit 0.10.0; Abnahme auf dem iPhone des Betreibers offen |
+| B-01 | 1 | Mobile Darstellung nach 0.8.3 (BUG-001) | Getestet | in drei Browser-Engines nachgestellt, auch mit 0.11.0; Abnahme auf dem iPhone des Betreibers offen |
 | B-02 | 2 | Safe Zone: Technik | Getestet | abgeschaltet |
 | B-03 | 2 | Safe Zone: Aufnahmeverfahren, Personen, Recht | Extern blockiert | [Liste zur Freigabe](PROTECTED_SPACES.md#freigabe) |
 | B-04 | 2 | Nachweise von Alter und Identität: Anbieter | Extern blockiert | Auswahl, Vertrag, rechtliche Prüfung; Schnittstelle vorhanden, abgeschaltet |

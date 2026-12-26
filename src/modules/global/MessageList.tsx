@@ -89,6 +89,8 @@ export function MessageList(p: Props) {
   const userUntil = useRef(0);
   /** Where the list was last seen or put. */
   const lastTop = useRef(0);
+  /** Heights of content and frame at that moment. */
+  const lastSize = useRef('');
   const touchY = useRef<number | null>(null);
   const pressed = useRef<{ bar: boolean } | null>(null);
   const isTouch = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches, []);
@@ -169,6 +171,7 @@ export function MessageList(p: Props) {
     if (follow && !pressed.current && performance.now() >= userUntil.current) {
       sc.scrollTop = sc.scrollHeight;
       lastTop.current = sc.scrollTop;
+      lastSize.current = `${sc.scrollHeight} ${sc.clientHeight}`;
       return;
     }
     const a = anchor.current;
@@ -228,8 +231,13 @@ export function MessageList(p: Props) {
     if (pressed.current && !pressed.current.bar) return;
     captureAnchor();
     const dist = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
-    const reader = sc.scrollTop < lastTop.current - 1 || !!pressed.current || performance.now() < userUntil.current;
+    // When the frame grows or rows shrink, the browser itself moves the list up to its new end. Only an upward move
+    // with everything else unchanged is a reader without a pointer, such as a screen reader.
+    const size = `${sc.scrollHeight} ${sc.clientHeight}`;
+    const up = sc.scrollTop < lastTop.current - 1 && size === lastSize.current;
+    const reader = up || !!pressed.current || performance.now() < userUntil.current;
     lastTop.current = sc.scrollTop;
+    lastSize.current = size;
     if (follow && dist > LEAVE_EPS) {
       // Only a reader leaves the end. A row or a keyboard can take the room just as well.
       if (reader) freeze();
