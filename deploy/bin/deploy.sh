@@ -18,7 +18,7 @@ if [ -f "$src" ]; then
   fi
   tar -xzf "$src" -C "$tmp" --no-same-owner --strip-components=1
 else
-  cp -r "$src/." "$tmp/"
+  cp -R "$src/." "$tmp/"
 fi
 for f in server/main.mjs server/cli.mjs web/index.html deploy/versions.env RELEASE SHA256SUMS; do [ -f "$tmp/$f" ] || die "Kein vollständiges Release: $f fehlt."; done
 (cd "$tmp" && sha256sum -c --quiet SHA256SUMS) || die "Dateien des Releases sind beschädigt."

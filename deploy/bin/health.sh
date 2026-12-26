@@ -32,6 +32,20 @@ domain=$(sed -n 's/^DOMAIN=//p' "$ETC/setup.env" 2>/dev/null || true)
 pem=/etc/letsencrypt/live/$domain/fullchain.pem
 if [ -f "$pem" ] && ! openssl x509 -checkend 1209600 -noout -in "$pem" >/dev/null; then problems+=("Zertifikat läuft in weniger als 14 Tagen ab"); fi
 
+# The same facts for the operation page. The app has no rights of its own to see them.
+status=/run/onyviq-status
+install -d -m 755 "$status"
+cert=null
+[ ! -f "$pem" ] || cert=$((($(date -d "$(openssl x509 -enddate -noout -in "$pem" | cut -d= -f2)" +%s) - $(date +%s)) / 86400))
+restarts=$(systemctl show -p NRestarts --value onyviq 2>/dev/null || true)
+failed=$(systemctl list-units --state=failed --plain --no-legend 2>/dev/null | awk '$1 != "onyviq-health.service" {print $1}' | head -20 || true)
+if jq -n --arg units "$failed" --arg problems "$(printf '%s\n' "${problems[@]}")" --argjson at "$(date +%s)" --argjson restarts "${restarts:-0}" \
+  --argjson cert "$cert" --argjson backup "$(cat "$BACKUPS/.last-success" 2>/dev/null || echo null)" \
+  '{at: $at, failedUnits: ($units | split("\n") | map(select(test("^[\\w@.:-]{1,80}$")))), lastBackup: $backup, restarts: $restarts, certDays: $cert, problems: ($problems | split("\n") | map(select(. != "")))}' \
+  >"$status/host.json.new"; then
+  chmod 644 "$status/host.json.new" && mv "$status/host.json.new" "$status/host.json"
+fi
+
 text='Alles in Ordnung'
 [ ${#problems[@]} -eq 0 ] || text=$(printf '%s · ' "${problems[@]}")
 text=${text% · }

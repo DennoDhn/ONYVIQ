@@ -40,7 +40,8 @@ export async function register(page: Page, nick: string, { welcome = false } = {
   await page.getByRole('button', { name: 'Konto anlegen' }).click();
   await expect(page.getByRole('dialog', { name: `Willkommen, ${nick}` })).toBeVisible();
   if (welcome) return;
-  await page.getByRole('button', { name: 'Überspringen' }).click();
+  // "Zum Chat": the first steps before 0.9, met by the update tests.
+  await page.getByRole('button', { name: /^(Überspringen|Zum Chat)$/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.composer__input').first()).toBeVisible();
 }

@@ -131,6 +131,9 @@ pass "Überwachung meldet den Ausfall"
 systemctl start onyviq
 for _ in $(seq 30); do sleep 0.5; [ "$(version 2>/dev/null || true)" = "$V1" ] && break; done
 systemctl start onyviq-health.service && pass "Überwachung meldet Erholung"
+report=$(cd / && runuser -u onyviq -- cat /run/onyviq-status/host.json)
+equal "Bericht für die Betriebsseite" "$(jq -r '[(.failedUnits | type), (.problems | length), (.lastBackup > 0), (.certDays | type)] | join(" ")' <<<"$report")" "array 0 true null"
+equal "Kein Schreibrecht der App darauf" "$(cd / && runuser -u onyviq -- test -w /run/onyviq-status/host.json && echo ja || echo nein)" nein
 
 step "Zustand"
 onyviq status

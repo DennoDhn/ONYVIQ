@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { can, canSomewhere, type Actor } from '../../src/domain/permissions';
-import { matches, recommend, ROOM_KIND, roomScope } from '../../src/domain/rooms';
+import { matches, recommend, relevance, ROOM_KIND, roomScope } from '../../src/domain/rooms';
 import type { Role, Room, RoomKind, Scope, Topic } from '../../src/domain/types';
 import { isSealed, judge, type Viewer } from '../../server/src/access';
 
@@ -83,5 +83,27 @@ describe('finding rooms', () => {
     expect(matches('BUROS cafe', 'Café für Büros')).toBe(true);
     expect(matches('strasse', 'Auf der Straße')).toBe(true);
     expect(matches('katze', 'Hund', undefined)).toBe(false);
+  });
+});
+
+describe('Suche und Region', () => {
+  it('verzeiht einen Tippfehler in längeren Wörtern, nicht in kurzen', () => {
+    for (const q of ['kochen', 'kohcen', 'kocen', 'kochhen', 'kachen', 'KÖCHEN']) expect(matches(q, 'Kochen am Abend'), q).toBe(true);
+    for (const q of ['kohhcen', 'laufen', 'kohc']) expect(matches(q, 'Kochen am Abend'), q).toBe(false);
+    expect(matches('kohcen abend', 'Kochen am Abend')).toBe(true);
+    expect(matches('kochen morgen', 'Kochen am Abend')).toBe(false);
+  });
+  it('zeigt Namen, die so beginnen, zuerst', () => {
+    expect(['Gemeinsam kochen', 'Kochen', 'Rezepte'].sort((a, b) => relevance('kochen', a) - relevance('kochen', b))).toEqual(['Kochen', 'Gemeinsam kochen', 'Rezepte']);
+  });
+  it('schlägt Regionales nach dem Gefolgten vor und nie einen Raum mit Zugangsprüfung', () => {
+    const topic = (id: string) => ({ id, name: id, hue: 0, glyph: '', position: 0 }) as unknown as Topic;
+    const room = (id: string, topicId: string, x: Partial<Room> = {}) => ({ id, name: id, topicId, status: 'active', joined: false, position: 0, ...x }) as unknown as Room;
+    const topics = [topic('nord'), topic('musik')];
+    const rooms = [room('a', 'nord'), room('b', 'musik'), room('c', 'nord', { gate: 'approval' as unknown as Room['gate'] }), room('d', 'nord', { areaId: 'safe' })];
+    expect(recommend(rooms, topics, ['musik'], [], 5, ['nord']).map((s) => [s.room.id, s.because])).toEqual([
+      ['b', 'Du folgst „musik“'],
+      ['a', 'Aus deiner Region'],
+    ]);
   });
 });

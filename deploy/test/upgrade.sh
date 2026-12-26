@@ -23,6 +23,13 @@ equal "Neue Version" "$(version)" "$V1"
 equal "Sitzung und Daten bleiben" "$(texts anna)" "vor dem Update"
 cmp /etc/systemd/system/onyviq.service "$W/new/deploy/systemd/onyviq.service" && pass "Dienst nach Vorlage des neuen Releases"
 post bela "nach dem Update" >/dev/null
+# The settings of the server were written by the version before: everything new has to work with them.
+equal "Neue Bereiche ohne Handgriff" "$(req anna GET /config | jq -c '[.support, .wishes, .statistics, .newsletter, .mail]')" "[true,true,true,false,false]"
+tickets() { req anna GET /tickets | jq -r '[.[].subject] | join("|")'; }
+req anna POST /tickets '{"category":"account","subject":"Frage nach dem Update","body":"Bleibt diese Anfrage auch erhalten?"}' >/dev/null
+equal "Anfrage an das Team" "$(tickets)" "Frage nach dem Update"
+systemctl start onyviq-health.service
+equal "Bericht für die Betriebsseite" "$(jq -r '.failedUnits | type' /run/onyviq-status/host.json)" array
 
 step "Zurück auf $V0"
 onyviq rollback
@@ -35,6 +42,8 @@ onyviq deploy "$after"
 equal "Neue Version" "$(version)" "$V1"
 equal "Alle Daten" "$(texts bela)" "vor dem Update|nach dem Update|nach dem Rollback"
 systemctl is-active --quiet onyviq-backup.timer onyviq-health.timer && pass "Backup und Überwachung aktiv"
+
+equal "Anfragen überstehen den Rückweg" "$(tickets)" "Frage nach dem Update"
 
 step "Backup und Verlust des ganzen Servers"
 age-keygen -o "$W/key.txt" 2>/dev/null
@@ -56,6 +65,7 @@ equal "Geheimschlüssel aus dem Backup" "$(grep '^APP_SECRET=' /etc/onyviq/onyvi
 equal "Rechte der Einstellungen" "$(stat -c '%U:%G %a' /etc/onyviq/onyviq.env)" "root:onyviq 640"
 equal "Alle Daten" "$(texts bela)" "vor dem Update|nach dem Update|nach dem Rollback"
 equal "Dieselben Konten" "$(req anna GET /bootstrap | jq -r .profile.id) $(req bela GET /bootstrap | jq -r .profile.id)" "$A $B"
+equal "Anfragen aus dem Backup" "$(tickets)" "Frage nach dem Update"
 post anna "auf dem neuen Server" >/dev/null
 equal "Schreiben geht weiter" "$(texts bela)" "vor dem Update|nach dem Update|nach dem Rollback|auf dem neuen Server"
 printf '\n\033[1;32mUpdate, Rollback und Neuanfang bestanden: %s → %s\033[0m\n' "$V0" "$V1"
