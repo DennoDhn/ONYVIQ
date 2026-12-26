@@ -7,6 +7,8 @@ import { actions, fileReport, older, person, row, send, sql, team, uniqueNick } 
 const input = (p: Page) => p.locator('.composer__input').first();
 const bot = (p: Page) => p.locator('.bot');
 const sound = async (p: Page, what: string) => {
+  // Half faded in, everything has too little contrast.
+  await p.locator(what).first().evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((x) => x.effect?.getTiming().iterations !== Infinity).map((x) => x.finished.catch(() => {}))));
   const { violations } = await new AxeBuilder({ page: p }).include(what).withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 120)}`)).toEqual([]);
 };
