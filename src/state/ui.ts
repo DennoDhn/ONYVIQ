@@ -9,6 +9,8 @@ interface UiState {
   rules: boolean;
   link: string | null;
   installHelp: boolean;
+  /** First steps, opened again from the profile. */
+  onboarding: boolean;
   composerFocused: boolean;
   /** A message to show as soon as its chat is open. */
   jump: { channelId: Id; messageId: Id } | null;
@@ -21,6 +23,7 @@ export const useUi = create<UiState>(() => ({
   rules: false,
   link: null,
   installHelp: false,
+  onboarding: false,
   composerFocused: false,
   jump: null,
 }));
@@ -34,6 +37,7 @@ export const ui = {
   setRules: (rules: boolean) => useUi.setState({ rules }),
   openLink: (link: string | null) => useUi.setState({ link }),
   setInstallHelp: (installHelp: boolean) => useUi.setState({ installHelp }),
+  setOnboarding: (onboarding: boolean) => useUi.setState({ onboarding }),
   jumpTo: (jump: UiState['jump']) => useUi.setState({ jump }),
   setComposerFocused: (composerFocused: boolean) => useUi.setState({ composerFocused }),
 };

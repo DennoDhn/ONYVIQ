@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useApp } from '../../../state/core';
 import { Button } from '../../../design/components/primitives';
 import { signOut } from '../later';
@@ -6,11 +7,25 @@ import { refresh } from '../live';
 import { useAccount } from '../state';
 import { Problem, dateTime, useSubmit } from './form';
 import { SanctionCard } from './parts';
+import { Overview, TicketView } from './Support';
+
+/** Requests stay possible, for example about data protection, and the answers can be read here. */
+function LockedHelp() {
+  const [open, setOpen] = useState<string | null>(null);
+  if (open === null)
+    return (
+      <Button variant="ghost" onClick={() => setOpen('')}>
+        Dem Team schreiben
+      </Button>
+    );
+  return open ? <TicketView key={open} id={open} onBack={() => setOpen('')} /> : <Overview embedded onOpen={setOpen} />;
+}
 
 /** Suspended or about to be deleted: the reason, the objection and the own data stay reachable. */
 export function Locked() {
   const a = useAccount((s) => s.account);
   const me = useApp((s) => s.me);
+  const support = useApp((s) => s.features.support);
   const { busy, failure, run } = useSubmit();
   if (!a) return null;
   return (
@@ -32,6 +47,7 @@ export function Locked() {
       {a.sanctions.map((s) => (
         <SanctionCard key={s.id} s={s} />
       ))}
+      {support && <LockedHelp />}
       <div className="row-wrap">
         <a className="btn btn--ghost" href="/api/export" download>
           Meine Daten herunterladen

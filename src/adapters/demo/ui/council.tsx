@@ -9,7 +9,7 @@ import { SCENARIOS, useDemo } from '../state';
 /** Demo part of the council. Loaded only when a team member opens it. */
 
 export const CouncilNote = () => <DemoTag>Simulation – keine echte Sicherheitsgrenze</DemoTag>;
-export const councilTabs = () => [{ value: 'ops', label: 'Betrieb', on: true, render: () => <Ops /> }];
+export const councilTabs = () => [{ group: 'Betrieb', value: 'ops', label: 'Betrieb', on: true, render: () => <Ops /> }];
 
 export function PolicyProbe() {
   const actor = useApp((s) => s.actor);

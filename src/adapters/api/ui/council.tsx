@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Share2, ShieldCheck } from 'lucide-react';
 import { GLOBAL_ROOM_ID, permit, roomById, toast, useApp } from '../../../state/core';
 import { canSomewhere, type Permission } from '../../../domain/permissions';
@@ -27,17 +27,51 @@ const canSee = (p: Permission) => {
 
 const caseScope = { scope: { kind: 'case' as const } };
 
-export const councilTabs = () => [
-  { value: 'accounts', label: 'Konten', on: permit('user.warn').allowed, render: () => <Accounts /> },
-  { value: 'appeals', label: 'Widersprüche', on: permit('report.handle.escalated', caseScope).allowed, render: () => <Appeals /> },
-  { value: 'access', label: 'Zugänge', on: canSee('trust.review') || canSee('trust.appeal') || canSee('room.members.own'), render: () => <AccessDesk /> },
-  { value: 'rooms', label: 'Räume', on: permit('room.create').allowed, render: () => <RoomsDesk /> },
-  { value: 'areas', label: 'Schutzbereiche', on: permit('area.manage').allowed, render: () => <AreasDesk /> },
-  { value: 'events', label: 'Termine', on: canSee('event.submit') || canSee('event.approve'), render: () => <Events /> },
-  { value: 'signal', label: 'Signal', on: useApp.getState().features.signal && (canSee('article.draft') || canSee('article.review')), render: () => <SignalDesk /> },
-  { value: 'invites', label: 'Einladungen', on: permit('invite.manage').allowed, render: () => <Invites /> },
-  { value: 'ops', label: 'Betrieb', on: permit('audit.read').allowed, render: () => <Ops /> },
-];
+/** Parts new in 0.9, each loaded when it is opened. */
+const part = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => {
+  const C = lazy(() => load().then((m) => ({ default: m[name] as ComponentType })));
+  return () => (
+    <Suspense fallback={<p className="hint">Wird geladen …</p>}>
+      <C />
+    </Suspense>
+  );
+};
+const MailDesk = part(() => import('./councilMail'), 'MailDesk');
+const TicketDesk = part(() => import('./councilTickets'), 'TicketDesk');
+const NewsDesk = part(() => import('./councilNews'), 'NewsDesk');
+const AnnounceDesk = part(() => import('./councilNews'), 'AnnounceDesk');
+const WishDesk = part(() => import('./councilWishes'), 'WishDesk');
+const InsightsDesk = part(() => import('./councilFigures'), 'InsightsDesk');
+const AdviceDesk = part(() => import('./councilFigures'), 'AdviceDesk');
+const ExportDesk = part(() => import('./councilExport'), 'ExportDesk');
+const ServerDesk = part(() => import('./councilServer'), 'ServerDesk');
+
+export const councilTabs = () => {
+  const f = useApp.getState().features;
+  const mail = (['support.handle', 'mail.general', 'mail.privacy', 'mail.security', 'mail.moderation', 'mail.manage'] as const).some((p) => permit(p).allowed);
+  const tickets = (['support.handle', 'mail.privacy', 'mail.security', 'mail.moderation'] as const).some((p) => permit(p).allowed);
+  const tab = (group: string, value: string, label: string, on: boolean, render: () => ReactNode) => ({ group, value, label, on, render });
+  return [
+    tab('Team', 'accounts', 'Konten', permit('user.warn').allowed, () => <Accounts />),
+    tab('Team', 'appeals', 'Widersprüche', permit('report.handle.escalated', caseScope).allowed, () => <Appeals />),
+    tab('Team', 'access', 'Zugänge', canSee('trust.review') || canSee('trust.appeal') || canSee('room.members.own'), () => <AccessDesk />),
+    tab('Team', 'invites', 'Einladungen', permit('invite.manage').allowed, () => <Invites />),
+    tab('Community', 'rooms', 'Räume', permit('room.create').allowed, () => <RoomsDesk />),
+    tab('Community', 'areas', 'Schutzbereiche', permit('area.manage').allowed, () => <AreasDesk />),
+    tab('Community', 'events', 'Termine', canSee('event.submit') || canSee('event.approve'), () => <Events />),
+    tab('Community', 'signal', 'Signal', f.signal && (canSee('article.draft') || canSee('article.review')), () => <SignalDesk />),
+    tab('Community', 'wishes', 'Wünsche', !!f.wishes && permit('wish.manage').allowed, () => <WishDesk />),
+    tab('Kommunikation', 'mail', 'Postfächer', mail, () => <MailDesk />),
+    tab('Kommunikation', 'tickets', 'Anfragen', !!f.support && tickets, () => <TicketDesk />),
+    tab('Kommunikation', 'newsletter', 'Newsletter', !!f.newsletter && permit('newsletter.draft').allowed, () => <NewsDesk />),
+    tab('Kommunikation', 'announce', 'Ankündigungen', permit('announce.publish').allowed, () => <AnnounceDesk />),
+    tab('Auswertung', 'insights', 'Insights', !!f.statistics && permit('insights.read').allowed, () => <InsightsDesk />),
+    tab('Auswertung', 'advice', 'Empfehlungen', !!f.statistics && permit('insights.read').allowed, () => <AdviceDesk />),
+    tab('Auswertung', 'export', 'Export', !!f.statistics && permit('insights.export').allowed, () => <ExportDesk />),
+    tab('Betrieb', 'ops', 'Betrieb', permit('audit.read').allowed, () => <Ops />),
+    tab('Betrieb', 'server', 'Server', permit('user.suspend').allowed || permit('insights.read').allowed, () => <ServerDesk />),
+  ];
+};
 
 /* ----------------------------------------------------------------- appeals */
 
@@ -101,6 +135,8 @@ function Invites() {
   const [uses, setUses] = useState(1);
   const [days, setDays] = useState(14);
   const [code, setCode] = useState<string | null>(null);
+  const mail = useApp((s) => s.features.mail);
+  const [email, setEmail] = useState('');
   const [revoke, setRevoke] = useState<Invite | null>(null);
   const link = code && `${location.origin}/#/join/${code}`;
   const now = Date.now();
@@ -110,8 +146,10 @@ function Invites() {
         className="row-wrap"
         onSubmit={async (e) => {
           e.preventDefault();
-          const r = await council.createInvite(label.trim(), uses, days);
+          const r = await council.createInvite(label.trim(), uses, days, email.trim() || undefined);
           if (!r) return;
+          if (email.trim()) toast('Einladung wird per E-Mail gesendet', 'positive');
+          setEmail('');
           setCode(r.code);
           setLabel('');
           await reload();
@@ -132,6 +170,7 @@ function Invites() {
             </option>
           ))}
         </select>
+        {mail && <input className="input input--sm" type="email" value={email} maxLength={254} placeholder="E-Mail (freiwillig)" aria-label="Einladung an E-Mail-Adresse senden" autoCapitalize="none" onChange={(e) => (setEmail(e.target.value), e.target.value && setUses(1))} />}
         <Button type="submit" variant="primary">
           Einladung erstellen
         </Button>

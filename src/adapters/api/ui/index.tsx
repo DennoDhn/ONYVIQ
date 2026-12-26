@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, type ComponentType, type ReactNode }
 import { Bell, ChevronRight, HeartHandshake, ImagePlus } from 'lucide-react';
 import type { Id, MessageImage, PublicProfile } from '../../../domain/types';
 import { useApp } from '../../../state/core';
+import { useUi } from '../../../state/ui';
 import { navigate, useRoute } from '../../../app/router';
 import { Button, IconButton } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
@@ -13,6 +14,7 @@ const account = () => import('./Account');
 /** Loaded when shown: the entry only before signing in, the account inside the profile, room care only for hosts and the team. */
 export const Entry = lazy(() => import('./Entry').then((m) => ({ default: m.Entry })));
 export const AccountSection = lazy(() => account().then((m) => ({ default: m.AccountSection })));
+export const MoreSection = lazy(() => account().then((m) => ({ default: m.MoreSection })));
 export const NotifyExtra = lazy(() => account().then((m) => ({ default: m.NotifyExtra })));
 export const RoomAdmin = lazy(() => import('./councilRooms').then((m) => ({ default: m.RoomAdmin })));
 
@@ -20,12 +22,15 @@ export const RankBasis = lazy(() => account().then((m) => ({ default: m.RankBasi
 export const Games = lazy(() => import('./Games').then((m) => ({ default: m.Games })));
 const SanctionCard = lazy(() => import('./parts').then((m) => ({ default: m.SanctionCard })));
 const TermsSheet = lazy(() => import('./Welcome').then((m) => ({ default: m.TermsSheet })));
-const WelcomeSheet = lazy(() => import('./Welcome').then((m) => ({ default: m.WelcomeSheet })));
+const OnboardingSheet = lazy(() => import('./Onboarding').then((m) => ({ default: m.OnboardingSheet })));
 /** Screens that exist only with a server. */
 export const SCREENS: Record<string, ComponentType<{ detail?: string }>> = {
   notices: lazy(() => import('./Notices').then((m) => ({ default: m.NoticesScreen }))),
   access: lazy(() => import('./Access').then((m) => ({ default: m.AccessScreen }))),
   'safe-zone': lazy(() => import('./SafeZone').then((m) => ({ default: m.SafeZoneScreen }))),
+  support: lazy(() => import('./Support').then((m) => ({ default: m.SupportScreen }))),
+  wishes: lazy(() => import('./Wishes').then((m) => ({ default: m.WishesScreen }))),
+  newsletter: lazy(() => import('./Newsletter').then((m) => ({ default: m.NewsletterScreen }))),
   signal: lazy(() => import('./Signal').then((m) => ({ default: m.SignalScreen }))),
 };
 
@@ -110,14 +115,15 @@ export function TopBar() {
 export function Extras() {
   const fresh = useAccount((s) => s.account?.sanctions.filter((x) => (x.kind === 'warn' || x.kind === 'removal') && !x.appeal)[0]);
   const welcome = useAccount((s) => s.account?.welcome);
+  const again = useUi((s) => s.onboarding);
   const termsDue = useAccount((s) => s.account?.termsDue);
   // Own data stays reachable without agreeing: the profile holds export and deletion.
   const inProfile = useRoute().parts[0] === 'profile';
   if (termsDue && inProfile) return null;
   if (!fresh)
-    return termsDue || welcome ? (
+    return termsDue || welcome || again ? (
       <Suspense fallback={null}>
-        {termsDue ? <TermsSheet /> : <WelcomeSheet />}
+        {termsDue ? <TermsSheet /> : <OnboardingSheet />}
       </Suspense>
     ) : null;
   return (
@@ -129,7 +135,6 @@ export function Extras() {
   );
 }
 
-export const InstallNote = () => <p className="hint">Die App startet danach wie jede andere. Zum Lesen und Schreiben braucht sie eine Verbindung.</p>;
 export const RailExtra = () => null;
 export const PersonNote = (_p: { profile: PublicProfile }): ReactNode => null;
 export const extraMenu = (): { label: string; icon: ReactNode; onClick: () => void }[] => [];

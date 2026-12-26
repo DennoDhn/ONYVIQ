@@ -309,3 +309,10 @@ h2.list-label {
   }
   .screen--split:not(.has-detail):has(.world-grid) .split-detail { display: none; }
 }
+
+/* Many rooms: what was visited last, filter and order, more on request. */
+.room-recent__row { display: flex; gap: 8px; padding: 0 16px 4px; overflow-x: auto; scrollbar-width: none; }
+.room-recent__row .chip { flex: none; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 16px 8px; }
+.room-filter .input { width: 100%; min-width: 0; min-height: 40px; }
+.room-more { display: flex; justify-content: center; padding: 8px 16px 16px; }

@@ -17,6 +17,9 @@ interface PwaState {
   updating: boolean;
 }
 
+/** Counted without any mark on the device. The adapter decides whether anything is sent; the demo sends nothing. */
+export const counted = (event: string): void => void window.dispatchEvent(new CustomEvent('onyviq:count', { detail: event }));
+
 let deferred: BeforeInstallPromptEvent | null = null;
 let state: PwaState = {
   canPrompt: false,
@@ -26,6 +29,7 @@ let state: PwaState = {
 };
 const listeners = new Set<() => void>();
 function patch(p: Partial<PwaState>) {
+  if (p.updateReady && !state.updateReady) counted('update-shown');
   state = { ...state, ...p };
   listeners.forEach((l) => l());
 }
@@ -33,10 +37,12 @@ function patch(p: Partial<PwaState>) {
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferred = e as BeforeInstallPromptEvent;
+  counted('install-offer');
   patch({ canPrompt: true });
 });
 window.addEventListener('appinstalled', () => {
   deferred = null;
+  counted('install-done');
   patch({ canPrompt: false, installed: true });
 });
 
@@ -64,6 +70,14 @@ function askWorker() {
  */
 export function initPwa() {
   if (import.meta.env.DEV) return;
+  try {
+    if (sessionStorage.getItem(TRIED)?.endsWith(`>${BUILD.version}`)) {
+      sessionStorage.removeItem(TRIED);
+      counted('update-done');
+    }
+  } catch {
+    /* ignore */
+  }
   let last = Date.now();
   const check = (minGap: number) => {
     if (Date.now() - last < minGap || !navigator.onLine) return;
@@ -98,7 +112,8 @@ export function initPwa() {
       document.addEventListener('visibilitychange', () => !document.hidden && check(5 * 60_000));
     })
     .catch(() => {
-      /* private window or blocked: the app works without it */
+      // Private window or blocked: the app works without it.
+      counted('sw-failed');
     });
 }
 
@@ -136,10 +151,3 @@ export function useInstall() {
     update,
   };
 }
-
-export const platform = (() => {
-  const ua = navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
-  if (/Android/.test(ua)) return 'android';
-  return 'desktop';
-})();

@@ -14,6 +14,8 @@ import {
   useApp,
 } from '../../state/core';
 import { feedback } from '../../app/feedback';
+import { counted } from '../../app/pwa';
+import { startCounting } from './count';
 import { ApiError, api, messageOf, sessionHooks } from './client';
 import { useAccount, type Bootstrap, type ServerFeatures } from './state';
 
@@ -144,6 +146,7 @@ export async function boot() {
     /* the session request below reports the problem */
   }
   await refresh();
+  startCounting();
 }
 
 /** Removes everything personal from memory and from this browser. */
@@ -185,7 +188,7 @@ type ServerEvent =
   | { t: 'notice'; c?: Id }
   | { t: 'notices'; n: number }
   | { t: 'game'; match: GameMatch }
-  | { t: 'events' | 'signal' }
+  | { t: 'events' | 'signal' | 'desk' }
   | { t: 'subscribed'; c: Id; rev?: number }
   | { t: 'me' | 'case' | 'pong' };
 
@@ -269,6 +272,11 @@ function lost(code: number) {
     linkNote: code === 4008 ? 'ONYVIQ ist in zu vielen Tabs geöffnet. Dieser Tab ist pausiert.' : null,
     channels: Object.fromEntries(Object.entries(s.channels).map(([k, c]) => [k, c.typing.length ? { ...c, typing: [] } : c])),
   }));
+  // A connection that was up and broke, and one that never came up although the device is online.
+  if (navigator.onLine && !document.hidden && code === 1006) {
+    if (attempt === 0 && everReady) counted('live-lost');
+    if (attempt === 3) counted('live-failed');
+  }
   if (code === 4008) return; // Only a deliberate return to this tab reconnects it.
   // 4401/4403: the server ended the session. A failed handshake (1006) can mean the same thing.
   if (code === 4401 || code === 4403 || (code === 1006 && attempt % 4 === 1)) void refresh();
@@ -428,6 +436,9 @@ function handle(e: ServerEvent) {
       // Everybody gets this at once: spread the requests over a few seconds.
       clearTimeout(eventsTimer);
       eventsTimer = setTimeout(() => void api<{ events: CommunityEvent[]; reminders: Id[] }>('GET', '/events').then(set, () => {}), Math.random() * 8000);
+      break;
+    case 'desk':
+      window.dispatchEvent(new Event('onyviq:desk'));
       break;
     case 'signal':
       window.dispatchEvent(new Event('onyviq:signal'));

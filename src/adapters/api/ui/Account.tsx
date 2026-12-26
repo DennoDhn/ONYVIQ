@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { BellRing, Download, Fingerprint, KeyRound, LogOut, MonitorSmartphone, ShieldCheck, Trash2 } from 'lucide-react';
+import { BellRing, Compass, Download, Fingerprint, Mail, KeyRound, LifeBuoy, Lightbulb, LogOut, MonitorSmartphone, Newspaper, ShieldCheck, Trash2 } from 'lucide-react';
 import { PASSWORD_MIN } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';
 import { navigate, useRoute } from '../../../app/router';
-import { Button, Section } from '../../../design/components/primitives';
+import { Button, Section, Toggle } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
 import { attempt } from '../actions';
-import { signOut } from '../later';
+import { setPrefs, signOut } from '../later';
+import { platform } from '../platform';
+import { RegionForm } from './Region';
+import { ui } from '../../../state/ui';
 import { api, messageOf } from '../client';
 import { refresh, signedOut } from '../live';
 import { RANK_META } from '../../../domain/reputation';
@@ -26,7 +29,7 @@ interface SessionRow {
   current: boolean;
 }
 
-type Panel = 'password' | 'passkeys' | 'mfa' | 'sessions' | 'delete' | null;
+type Panel = 'email' | 'password' | 'passkeys' | 'mfa' | 'sessions' | 'delete' | null;
 
 export function AccountSection() {
   const a = useAccount((s) => s.account);
@@ -55,7 +58,17 @@ export function AccountSection() {
           </Button>
         </div>
       )}
+      {a.mailProblem && (
+        <p className="form-error" role="status">
+          E-Mails an deine Adresse kommen nicht an. Ohne gültige Adresse kannst du dein Passwort nicht zurücksetzen. Bitte trage eine andere ein.
+        </p>
+      )}
       <div className="row-wrap">
+        {mail && (
+          <Button icon={<Mail size={16} />} onClick={() => setPanel('email')}>
+            E-Mail-Adresse ändern
+          </Button>
+        )}
         <Button icon={<KeyRound size={16} />} onClick={() => setPanel('password')}>
           Passwort ändern
         </Button>
@@ -84,12 +97,85 @@ export function AccountSection() {
         </Button>
       </div>
       <LegalLinks />
+      {panel === 'email' && <EmailSheet onClose={close} />}
       {panel === 'password' && <PasswordSheet onClose={close} />}
       {panel === 'passkeys' && <PasskeySheet onClose={close} />}
       {panel === 'mfa' && <MfaSheet onClose={close} enabled={a.mfa} />}
       {panel === 'sessions' && <SessionsSheet onClose={close} />}
       {panel === 'delete' && <DeleteSheet onClose={close} />}
     </Section>
+  );
+}
+
+/** The new address counts only after the link sent to it was opened. The old address is told about it. */
+function EmailSheet({ onClose }: { onClose: () => void }) {
+  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('');
+  const { busy, failure, run } = useSubmit();
+  return (
+    <Sheet open onClose={onClose} kind="dialog" size="sm" title="E-Mail-Adresse ändern" subtitle="Wir senden einen Link an die neue Adresse. Bis du ihn öffnest, gilt die alte." initialFocus="input">
+      <form
+        className="reg-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!(await run(() => platform.changeEmail(password, email.trim())))) return;
+          toast('Bestätigungslink gesendet', 'positive');
+          onClose();
+        }}
+      >
+        <Field label="Neue E-Mail-Adresse" type="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} error={failure?.fields.email} />
+        <PasswordField label="Passwort zur Bestätigung" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Problem failure={failure} />
+        <Button variant="primary" block type="submit" disabled={busy || !password || !email.includes('@')}>
+          Link senden
+        </Button>
+      </form>
+    </Sheet>
+  );
+}
+
+/** Region, help, taking part, mails, statistics. Between the settings and the account. */
+export function MoreSection() {
+  const prefs = useApp((s) => s.prefs);
+  const { mail, support, wishes, newsletter, statistics } = useApp((s) => s.features);
+  const [region, setRegion] = useState(false);
+  return (
+    <>
+      <Section title="Region" id="sec-region">
+        <p className="hint">Freiwillig, für regionale Vorschläge. Andere Mitglieder sehen sie nicht.</p>
+        {region ? <RegionForm /> : <Button onClick={() => setRegion(true)}>Region ansehen oder ändern</Button>}
+      </Section>
+      <Section title="Hilfe und Mitgestalten" id="sec-help">
+        <div className="row-wrap">
+          {support && (
+            <Button icon={<LifeBuoy size={16} />} onClick={() => navigate('/support')}>
+              Hilfe und Support
+            </Button>
+          )}
+          {wishes && (
+            <Button icon={<Lightbulb size={16} />} onClick={() => navigate('/wishes')}>
+              Wünsche und Ideen
+            </Button>
+          )}
+          {newsletter && mail && (
+            <Button icon={<Newspaper size={16} />} onClick={() => navigate('/newsletter')}>
+              Newsletter
+            </Button>
+          )}
+          <Button variant="ghost" icon={<Compass size={16} />} onClick={() => ui.setOnboarding(true)}>
+            Erste Schritte zeigen
+          </Button>
+        </div>
+      </Section>
+      {(mail || statistics) && (
+        <Section title="E-Mails und Statistik" id="sec-mail">
+          {mail && support && <Toggle id="pref-mail-tickets" checked={prefs.mailTickets} onChange={(v) => void setPrefs({ mailTickets: v })} label="E-Mail bei Antworten des Supports" />}
+          {mail && <Toggle id="pref-mail-digest" checked={prefs.mailDigest} onChange={(v) => void setPrefs({ mailDigest: v })} label="Tägliche Erinnerung per E-Mail" description="Höchstens eine am Tag und nur, wenn etwas auf dich wartet. Ohne Namen und Inhalte." />}
+          {statistics && <Toggle id="pref-statistics" checked={prefs.statistics} onChange={(v) => void setPrefs({ statistics: v })} label="In der Statistik mitzählen" description="Nur Summen, ohne Namen, Verlauf oder Inhalte. Keine Dienste von Dritten." />}
+          {mail && <p className="hint">Nachrichten zu Passwort, Sicherheit und Löschung deines Kontos bekommst du immer.</p>}
+        </Section>
+      )}
+    </>
   );
 }
 

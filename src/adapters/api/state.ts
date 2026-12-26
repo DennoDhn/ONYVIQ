@@ -24,6 +24,8 @@ export interface Account {
   welcome: boolean;
   /** The terms changed since this person agreed. */
   termsDue: boolean;
+  /** Mail to this address came back or was refused. */
+  mailProblem?: boolean;
 }
 
 export interface ServerFeatures extends Features {

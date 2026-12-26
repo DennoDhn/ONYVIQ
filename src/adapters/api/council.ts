@@ -160,7 +160,7 @@ export const council = {
   appeals: async () => (await withPeople<{ appeals: Appeal[]; people: PublicProfile[] }>('/council/appeals'))?.appeals,
   decideAppeal: (id: Id, overturn: boolean, answer: string) => ok(() => api('POST', `/council/appeals/${id}`, { overturn, answer })),
   invites: () => attempt(() => api<Invite[]>('GET', '/council/invites')),
-  createInvite: (label: string, maxUses: number, days: number) => attempt(() => api<{ id: Id; code: string }>('POST', '/council/invites', { label, maxUses, days })),
+  createInvite: (label: string, maxUses: number, days: number, email?: string) => attempt(() => api<{ id: Id; code: string }>('POST', '/council/invites', { label, maxUses, days, email })),
   revokeInvite: (id: Id) => ok(() => api('DELETE', `/council/invites/${id}`)),
   proposals: async () => (await withPeople<{ proposals: Proposal[]; people: PublicProfile[] }>('/council/proposals'))?.proposals,
   decideProposal: (id: Id, approve: boolean, o: Pick<NewRoom, 'topicId' | 'templateId'>, answer: string) => ok(() => api('POST', `/council/proposals/${id}`, { approve, ...o, answer })),

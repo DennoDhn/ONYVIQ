@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react';
 import { Globe2, Layers, MessageCircle, Radio, Shield, UserRound } from 'lucide-react';
 import { entry as start, navigate, useRoute } from './router';
-import { platform, useInstall } from './pwa';
+import { useInstall } from './pwa';
 import { hasCouncil, useApp, useMe } from '../state/store';
 import { ui, useUi } from '../state/ui';
 import { Brand } from '../design/Logo';
@@ -11,7 +11,7 @@ import { Avatar, Button } from '../design/components/primitives';
 import { Sheet } from '../design/components/Sheet';
 import { Toasts } from '../design/components/Toasts';
 import { GlobalScreen } from '../modules/global/GlobalScreen';
-import { Entry, Extras, InstallNote, NoticeBell, RailExtra, SCREENS, TopBar } from '#adapter/ui';
+import { Entry, Extras, NoticeBell, RailExtra, SCREENS, TopBar } from '#adapter/ui';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConnectionBar } from './ConnectionBar';
 
@@ -23,6 +23,7 @@ const RoomsScreen = lazy(() => rooms().then((m) => ({ default: m.RoomsScreen }))
 const PrivateScreen = lazy(() => privat().then((m) => ({ default: m.PrivateScreen })));
 const ProfileScreen = lazy(() => profile().then((m) => ({ default: m.ProfileScreen })));
 const GlobalOverlays = lazy(() => import('../modules/identity/Overlays').then((m) => ({ default: m.GlobalOverlays })));
+const InstallGuide = lazy(() => import('./InstallGuide').then((m) => ({ default: m.InstallGuide })));
 /** Only the team sees it, so nobody else loads it. */
 const CouncilScreen = lazy(() => import('../modules/council/CouncilScreen').then((m) => ({ default: m.CouncilScreen })));
 
@@ -92,13 +93,13 @@ export function App() {
   const route = useRoute();
   const phase = useApp((s) => s.phase);
   // Links from an e-mail work whether or not someone is signed in.
-  const linked = route.parts[0] === 'verify' || route.parts[0] === 'reset';
+  const linked = ['verify', 'reset', 'email'].includes(route.parts[0] ?? '') || (route.parts[0] === 'newsletter' && !!route.parts[1]);
 
   useEffect(() => {
     if (linked) return;
     const entry = route.parts[0] === 'welcome' || route.parts[0] === 'join';
     if (phase === 'guest' && !entry) {
-      if (route.parts[0] === 'rooms') start.target = route.path;
+      if (['rooms', 'support', 'wishes', 'newsletter', 'notices'].includes(route.parts[0] ?? '')) start.target = route.path;
       navigate('/welcome');
     } else if (phase === 'in' && (route.parts.length === 0 || entry)) {
       navigate(start.target);
@@ -136,7 +137,7 @@ function Shell() {
   const NAV = signal ? NAV_ALL : NAV_WITHOUT_SIGNAL;
 
   // Give unavailable routes an explicit way back.
-  const off = (section === 'signal' && !signal) || (section === 'safe-zone' && !features.safeZone);
+  const off = (section === 'signal' && !signal) || (section === 'safe-zone' && !features.safeZone) || (section === 'support' && !features.support) || (section === 'wishes' && !features.wishes) || (section === 'newsletter' && !features.newsletter);
   const Extra = off ? undefined : SCREENS[section];
   const Access = SCREENS.access;
 
@@ -164,9 +165,10 @@ function Shell() {
   }
   const nested = (section === 'rooms' || section === 'private') && !!detail;
   const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section) && !Extra;
+  const underProfile = ['council', 'support', 'wishes', 'newsletter'].includes(section);
   const navIndex = Math.max(
     0,
-    NAV.findIndex((n) => section === n.id || (n.id === 'profile' && section === 'council') || (n.id === 'rooms' && section === 'safe-zone')),
+    NAV.findIndex((n) => section === n.id || (n.id === 'profile' && underProfile) || (n.id === 'rooms' && section === 'safe-zone')),
   );
 
   return (
@@ -227,7 +229,7 @@ function Shell() {
         <span className="tabbar__glow" aria-hidden="true" />
         {NAV.map((n) => {
           const Icon = n.icon;
-          const active = section === n.id || (n.id === 'profile' && section === 'council') || (n.id === 'global' && isGlobal) || (n.id === 'rooms' && section === 'safe-zone');
+          const active = section === n.id || (n.id === 'profile' && underProfile) || (n.id === 'global' && isGlobal) || (n.id === 'rooms' && section === 'safe-zone');
           return (
             <button key={n.id} className={`tabbar__item ${active ? 'is-active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(n.path)}>
               <span className="tabbar__icon">
@@ -253,25 +255,10 @@ function Shell() {
 function InstallHelp() {
   const open = useUi((s) => s.installHelp);
   return (
-    <Sheet open={open} onClose={() => ui.setInstallHelp(false)} title="ONYVIQ als App" subtitle="So legst du ONYVIQ auf deinen Home-Bildschirm.">
-      {platform === 'ios' ? (
-        <ol className="steps">
-          <li>Öffne diese Seite in Safari.</li>
-          <li>Tippe auf „Teilen“ (Quadrat mit Pfeil).</li>
-          <li>Wähle „Zum Home-Bildschirm“ und bestätige.</li>
-        </ol>
-      ) : platform === 'android' ? (
-        <ol className="steps">
-          <li>Öffne das Browser-Menü (⋮).</li>
-          <li>Wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.</li>
-        </ol>
-      ) : (
-        <ol className="steps">
-          <li>In Chrome oder Edge: Installieren-Symbol in der Adressleiste.</li>
-          <li>Alternativ: Browser-Menü → „ONYVIQ installieren“.</li>
-        </ol>
-      )}
-      <InstallNote />
+    <Sheet open={open} onClose={() => ui.setInstallHelp(false)} title="ONYVIQ als App" subtitle="Eigenes Symbol, eigenes Fenster, ohne App-Store.">
+      <Suspense fallback={null}>
+        <InstallGuide />
+      </Suspense>
     </Sheet>
   );
 }

@@ -201,6 +201,7 @@ export interface Room {
   /** Only present when this person cannot read here (yet). */
   gate?: RoomGate;
   notify?: RoomNotify;
+  createdAt?: Millis;
   /** The pseudonym this person writes under in a protected area. */
   self?: { id: Id; nick: string; on: boolean };
   /** False = the settings for the protected area are still open; no writing until then. */

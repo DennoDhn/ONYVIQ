@@ -13,7 +13,7 @@ import { Nick, ReasonSheet } from './councilParts';
 import { dateTime } from './form';
 import { SANCTION_LABEL } from './parts';
 
-const TEAM_ROLES: Role[] = ['supporter', 'host', 'eventmanager', 'communitymanager', 'reporter', 'factchecker', 'editor', 'moderator', 'senior-moderator', 'trustreviewer', 'administrator'];
+const TEAM_ROLES: Role[] = ['supporter', 'host', 'eventmanager', 'communitymanager', 'reporter', 'factchecker', 'editor', 'moderator', 'senior-moderator', 'trustreviewer', 'mailagent', 'privacyofficer', 'securityofficer', 'newseditor', 'analyst', 'administrator'];
 /** Roles that can be limited to one room or one protected area. */
 const PLACES: Partial<Record<Role, { rooms: boolean; areas: boolean; whole: boolean }>> = {
   host: { rooms: true, areas: false, whole: false },

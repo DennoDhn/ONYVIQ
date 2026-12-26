@@ -111,7 +111,7 @@ export async function decide(c: Ctx, me: Me, id: Id, d: { status: Exclude<WishSt
     await q.run('update wishes set status = $2, answer = $3, priority = coalesce($4, priority), title = coalesce($5, title), handled_by = $6, updated_at = now() where id = $1', [id, d.status, text, d.priority ?? null, d.title ? cleanLine(d.title, 100) : null, me.id]);
     await audit(q, me, { permission: 'wish.manage', action: 'wish.decide', objectType: 'wish', objectId: String(w.number), diff: [{ field: 'status', before: w.status, after: d.status }] });
     if (d.status === w.status && text === w.answer) return [];
-    return tellAll(q, w, `Dein Vorschlag „${w.title}“: ${d.status === w.status ? 'neue Antwort vom Team' : WISH_STATUS[d.status]}`, d.status !== 'open');
+    return tellAll(q, w, `Vorschlag „${w.title}“: ${d.status === w.status ? 'neue Antwort vom Team' : WISH_STATUS[d.status]}`, d.status !== 'open');
   });
   for (const u of told) ring(c, u);
 }
@@ -125,7 +125,7 @@ export async function merge(c: Ctx, me: Me, id: Id, into: Id) {
     const [from, to] = [both.find((x) => x.id === id), both.find((x) => x.id === into)];
     if (!from || !to || from.status === 'merged' || ![...OPEN, 'new'].includes(to.status)) throw notFound('Diesen Vorschlag gibt es nicht.');
     await q.run('insert into wish_votes (wish_id, user_id, created_at) select $2, user_id, created_at from wish_votes where wish_id = $1 on conflict do nothing', [id, into]);
-    const t = await tellAll(q, from, `Dein Vorschlag „${from.title}“ wurde mit „${to.title}“ zusammengeführt`, false);
+    const t = await tellAll(q, from, `Vorschlag „${from.title}“ wurde mit „${to.title}“ zusammengeführt`, false);
     await q.run('delete from wish_votes where wish_id = $1', [id]);
     await q.run(`update wishes set status = 'merged', merged_into = $2, handled_by = $3, updated_at = now() where id = $1`, [id, into, me.id]);
     await audit(q, me, { permission: 'wish.manage', action: 'wish.merge', objectType: 'wish', objectId: String(from.number), reason: `In ${to.number}` });

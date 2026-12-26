@@ -153,7 +153,7 @@ async function inform(c: Ctx, t: Row, entryKey: string) {
   await note(c.db, t.user_id, { kind: 'ticket', text: `Neue Antwort zu deiner Anfrage ONY-${t.number}`, url: '/support' });
   ring(c, t.user_id);
   void c.push.notify(t.user_id, 'support', undefined, '#/support').catch((e: Error) => c.log.warn({ err: e.message }, 'push failed'));
-  const u = await c.db.one(`select u.email, p.prefs from users u join profiles p on p.user_id = u.id where u.id = $1 and u.status = 'active' and u.email_verified_at is not null`, [t.user_id]);
+  const u = await c.db.one(`select u.email, p.prefs from users u join profiles p on p.user_id = u.id where u.id = $1 and u.status <> 'deleted' and u.email_verified_at is not null`, [t.user_id]);
   if (u && sanitizePrefs(u.prefs).mailTickets) await c.mail.post({ key: `ticket:${t.id}:${entryKey}`, kind: 'ticket', to: u.email, userId: t.user_id, content: templates.ticket(t.number, c.cfg.APP_ORIGIN) });
 }
 

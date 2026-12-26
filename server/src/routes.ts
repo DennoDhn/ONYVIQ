@@ -88,10 +88,10 @@ export function extraRoutes({ server, ctx, open, route, module }: Wiring) {
 
   module('support');
   const text = z.string().trim().min(10, 'Bitte beschreibe es etwas genauer.').max(5000);
-  route('GET', '/tickets', {}, (me) => support.mine(ctx, me));
+  route('GET', '/tickets', { evenIfLocked: true }, (me) => support.mine(ctx, me));
   route('POST', '/tickets', { body: z.object({ category, subject: z.string().trim().min(3, 'Bitte gib einen Betreff an.').max(120), body: text }), evenIfLocked: true }, (me, { body }) => support.create(ctx, me, body));
-  route('GET', '/tickets/:ticket', {}, (me, { p }) => support.read(ctx, me, p.ticket!));
-  route('POST', '/tickets/:ticket', { body: z.object({ body: z.string().trim().min(1).max(5000) }) }, (me, { p, body }) => support.add(ctx, me, p.ticket!, body.body));
+  route('GET', '/tickets/:ticket', { evenIfLocked: true }, (me, { p }) => support.read(ctx, me, p.ticket!));
+  route('POST', '/tickets/:ticket', { body: z.object({ body: z.string().trim().min(1).max(5000) }), evenIfLocked: true }, (me, { p, body }) => support.add(ctx, me, p.ticket!, body.body));
   route('POST', '/tickets/:ticket/close', {}, (me, { p }) => support.close(ctx, me, p.ticket!));
   route('GET', '/council/tickets', { query: z.object({ status: z.enum(['active', 'open', 'waiting', 'closed']).default('active'), category: category.optional(), assigned: z.enum(['me', 'nobody']).optional(), q: search, before: time }) }, (me, { query }) => support.queue(ctx, me, query));
   route('GET', '/council/tickets/figures', {}, (me) => support.figures(ctx, me));

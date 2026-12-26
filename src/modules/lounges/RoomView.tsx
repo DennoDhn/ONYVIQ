@@ -6,6 +6,7 @@ import { REQUIREMENT_LABEL } from '../../domain/trust';
 import { permit, slowModeFor, useApp, writeBlock } from '../../state/store';
 import { setMembership, toggleFavoriteRoom } from '#adapter/later';
 import { inviteToRoom, removeFromRoom, requestRoom, roomMembers, setRoomNotify, type RoomMembers } from '#adapter/communities';
+import { visited } from '../../state/recent';
 import { navigate } from '../../app/router';
 import { RoomAdmin } from '#adapter/ui';
 import { Sheet } from '../../design/components/Sheet';
@@ -16,7 +17,12 @@ import { RoomEmblem, Subline } from '../global/parts';
 const dateFmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' });
 const home = (room: Room) => (room.areaId ? `/${room.areaId}` : '/rooms');
 
-export const RoomView = ({ room }: { room: Room }) => (room.gate ? <RoomGate room={room} /> : <RoomChat room={room} />);
+export function RoomView({ room }: { room: Room }) {
+  useEffect(() => {
+    if (!room.gate && !room.areaId) visited(room.id);
+  }, [room.id, room.gate, room.areaId]);
+  return room.gate ? <RoomGate room={room} /> : <RoomChat room={room} />;
+}
 
 /* -------------------------------------------------------------------- gate */
 

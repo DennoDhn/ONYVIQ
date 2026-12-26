@@ -13,7 +13,8 @@ const patch = (id: Id, p: Partial<Room>) => useApp.setState((s) => ({ rooms: s.r
 
 export async function loadCommunities(): Promise<void> {
   if (!useApp.getState().features.communities) return useCommunities.setState({ loaded: true, topics: [], follows: [] });
-  const r = await attempt(() => api<{ topics: Topic[]; follows: Id[] }>('GET', '/communities'));
+  void api<{ id: Id; level: 1 | 2 | 3 }[]>('GET', '/rooms/activity').then((l) => useCommunities.setState({ activity: Object.fromEntries(l.map((x) => [x.id, x.level])) }), () => {});
+  const r = await attempt(() => api<{ topics: Topic[]; follows: Id[]; near: Id[] }>('GET', '/communities'));
   if (r) useCommunities.setState({ ...r, loaded: true });
 }
 window.addEventListener('onyviq:structure', () => useCommunities.getState().loaded && void loadCommunities());

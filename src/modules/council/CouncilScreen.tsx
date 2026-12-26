@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CheckCircle2, ScrollText, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { AuditEvent, ModerationActionKind, ModerationCase, Role } from '../../domain/types';
 import { REPORT_CATEGORIES } from '../../domain/types';
@@ -13,15 +13,23 @@ import { TEXT, useNeedsMfa } from '#adapter/ui';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, EmptyState, Segmented } from '../../design/components/primitives';
 
+interface Tab {
+  group: string;
+  value: string;
+  label: string;
+  on: boolean;
+  render: () => ReactNode;
+}
+
 export function CouncilScreen({ tab = 'cases' }: { tab?: string }) {
   const me = useMe();
   const actor = useApp((s) => s.actor);
   const access = useApp(hasCouncil);
-  const tabs = [
-    { value: 'cases', label: 'Meldungen', on: !!actor && canSomewhere(actor, 'report.read'), render: () => <Cases /> },
+  const tabs: Tab[] = [
+    { group: 'Team', value: 'cases', label: 'Meldungen', on: !!actor && canSomewhere(actor, 'report.read'), render: () => <Cases /> },
     ...councilTabs(),
-    { value: 'audit', label: 'Audit', on: permit('audit.read').allowed, render: () => <Audit /> },
-    { value: 'rights', label: 'Rechte', on: true, render: () => <Rights /> },
+    { group: 'Betrieb', value: 'audit', label: 'Audit', on: permit('audit.read').allowed, render: () => <Audit /> },
+    { group: 'Team', value: 'rights', label: 'Rechte', on: true, render: () => <Rights /> },
   ].filter((t) => t.on);
   const needsMfa = useNeedsMfa();
   if (needsMfa) {
@@ -43,6 +51,10 @@ export function CouncilScreen({ tab = 'cases' }: { tab?: string }) {
     );
   }
   const t = tabs.find((x) => x.value === tab) ?? tabs[0]!;
+  // With many parts the areas come first, then the parts of the chosen area. A small team sees one row.
+  const groups = [...new Set(tabs.map((x) => x.group))];
+  const grouped = tabs.length > 7 && groups.length > 1;
+  const row = grouped ? tabs.filter((x) => x.group === t.group) : tabs;
   return (
     <div className="screen screen--page">
       <div className="page page--wide">
@@ -55,10 +67,35 @@ export function CouncilScreen({ tab = 'cases' }: { tab?: string }) {
           </div>
         </header>
         <select className="council-picker" aria-label="Council-Bereich" value={t.value} onChange={(event) => navigate('/council/' + event.target.value)}>
-          {tabs.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+          {grouped
+            ? groups.map((g) => (
+                <optgroup key={g} label={g}>
+                  {tabs
+                    .filter((x) => x.group === g)
+                    .map((x) => (
+                      <option key={x.value} value={x.value}>
+                        {x.label}
+                      </option>
+                    ))}
+                </optgroup>
+              ))
+            : tabs.map((x) => (
+                <option key={x.value} value={x.value}>
+                  {x.label}
+                </option>
+              ))}
         </select>
         <div className="council-tabs">
-          <Segmented label="Bereich" value={t.value} onChange={(v) => navigate(`/council/${v}`)} options={tabs.map((x) => ({ value: x.value, label: x.label }))} />
+          {grouped && (
+            <nav className="council-groups" aria-label="Council-Gruppen">
+              {groups.map((g) => (
+                <button key={g} className={`chip ${g === t.group ? 'is-on' : ''}`} aria-pressed={g === t.group} onClick={() => navigate(`/council/${tabs.find((x) => x.group === g)!.value}`)}>
+                  {g}
+                </button>
+              ))}
+            </nav>
+          )}
+          <Segmented label="Bereich" value={t.value} onChange={(v) => navigate(`/council/${v}`)} options={row.map((x) => ({ value: x.value, label: x.label }))} />
         </div>
         <div className="council-body">
           {t.render()}

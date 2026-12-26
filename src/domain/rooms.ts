@@ -34,9 +34,9 @@ export interface Suggestion {
 
 /**
  * Suggestions use only what somebody has stated on purpose: topics they follow, then interests from
- * the profile. Never what they read or write.
+ * the profile. the region if they entered one. Never what they read or write.
  */
-export function recommend(rooms: Room[], topics: Topic[], follows: Id[], interests: Interest[], max = 3): Suggestion[] {
+export function recommend(rooms: Room[], topics: Topic[], follows: Id[], interests: Interest[], max = 3, near: Id[] = []): Suggestion[] {
   const byId = new Map(topics.map((t) => [t.id, t]));
   const liked = new Set(interests.flatMap((i) => INTEREST_TOPICS[i] ?? []));
   const out: (Suggestion & { score: number })[] = [];
@@ -47,14 +47,32 @@ export function recommend(rooms: Room[], topics: Topic[], follows: Id[], interes
     const parent = topic.parentId ? byId.get(topic.parentId) : undefined;
     const followed = follows.includes(topic.id) ? topic : parent && follows.includes(parent.id) ? parent : undefined;
     if (followed) out.push({ room, because: `Du folgst „${followed.name}“`, score: followed === topic ? 3 : 2 });
+    else if (near.includes(topic.id)) out.push({ room, because: 'Aus deiner Region', score: 2 - near.indexOf(topic.id) / 10 });
     else if (liked.has(topic.id) || (parent && liked.has(parent.id))) out.push({ room, because: 'Passt zu deinen Interessen', score: 1 });
   }
   return out.sort((a, b) => b.score - a.score || (a.room.position ?? 0) - (b.room.position ?? 0)).slice(0, max).map(({ room, because }) => ({ room, because }));
 }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ß/g, 'ss');
-/** Every word has to occur somewhere in the name, the description or the topic. */
+/** One letter wrong, missing, too many or two swapped. */
+function near(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y.slice(1) || x === y.slice(1) || x.slice(1) === y || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+/** Every word has to occur somewhere in the name, the description or the topic. Longer words may contain one typing error. */
 export function matches(query: string, ...texts: (string | undefined)[]): boolean {
   const hay = fold(texts.filter(Boolean).join(' '));
-  return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+  let words: string[] | undefined;
+  return fold(query)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => hay.includes(w) || (w.length >= 5 && (words ??= hay.split(/[^\p{L}\p{N}]+/u)).some((h) => near(w, h) || near(w, h.slice(0, w.length)))));
 }
+/** Best hits first: the name begins with it, contains it, then everything else. */
+export const relevance = (query: string, name: string): number => {
+  const [q, n] = [fold(query.trim()), fold(name)];
+  return n.startsWith(q) ? 0 : n.includes(q) ? 1 : 2;
+};

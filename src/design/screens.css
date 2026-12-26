@@ -1704,3 +1704,7 @@
   text-align: center;
   margin-bottom: var(--s-3);
 }
+
+/* Areas of the Council above their parts. On phones the list to choose from does both. */
+.council-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+@media (max-width: 899px) { .council-tabs { display: none; } }

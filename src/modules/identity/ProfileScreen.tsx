@@ -4,7 +4,7 @@ import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceSt
 import { INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 import { RANK_ORDER } from '../../domain/types';
-import { useNeedsMfa, AccountSection, NotifyExtra, PersonNote, RankBasis, SCREENS, TEXT } from '#adapter/ui';
+import { useNeedsMfa, AccountSection, MoreSection, NotifyExtra, PersonNote, RankBasis, SCREENS, TEXT } from '#adapter/ui';
 import { hasCouncil, toast, useApp, useMe } from '../../state/store';
 import { checkNick, loadProfile, setMe, setPrefs, toggleBlock } from '#adapter/later';
 import { ui } from '../../state/ui';
@@ -24,6 +24,7 @@ const JUMPS: [string, string][] = [
   ['sec-notify', 'Hinweise'],
   ['sec-reputation', 'Ranks'],
   ['sec-app', 'App'],
+  ...(SCREENS.access ? ([['sec-region', 'Region'], ['sec-help', 'Hilfe']] as [string, string][]) : []),
 ];
 
 function jumpTo(id: string) {
@@ -342,6 +343,8 @@ export function ProfileScreen() {
 
         <AppSection />
 
+        {MoreSection && <MoreSection />}
+
         <AccountSection />
       </div>
       <NickSheet open={editNick} onClose={() => setEditNick(false)} current={me.nick} />
@@ -354,18 +357,15 @@ function AppSection() {
   return (
     <Section title="App" id="sec-app">
       {install.installed ? (
-        <p className="hint">ONYVIQ läuft als installierte App.</p>
+        <p className="hint">ONYVIQ ist auf diesem Gerät als App eingerichtet.</p>
       ) : install.canPrompt ? (
         <Button variant="primary" icon={<Download size={16} />} onClick={install.prompt}>
           Als App installieren
         </Button>
       ) : (
-        <>
-          <Button icon={<Download size={16} />} onClick={() => ui.setInstallHelp(true)}>
-            Zum Home-Bildschirm hinzufügen
-          </Button>
-          <p className="hint">Dein Browser bietet keine direkte Installation an – die Anleitung zeigt den Weg.</p>
-        </>
+        <Button icon={<Download size={16} />} onClick={() => ui.setInstallHelp(true)}>
+          Zum Home-Bildschirm hinzufügen
+        </Button>
       )}
       {install.updateReady && (
         <Button variant="secondary" icon={<RotateCcw size={16} />} onClick={install.update} disabled={install.updating}>

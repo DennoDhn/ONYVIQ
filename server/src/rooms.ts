@@ -9,6 +9,7 @@ import { note, ring } from './notices';
 import { contribution } from './reputation';
 import { assertMayWrite, may, type Me } from './session';
 import { throttle } from './throttle';
+import { regionTopics } from '../../src/domain/regions';
 import { accessChanged, decision, grantRoom, tellAccess } from './trust';
 
 /* ---------------------------------------------------------------- mapping */
@@ -35,6 +36,7 @@ const base = (r: Row): Room => ({
   consent: r.consent || undefined,
   opensAt: r.opens_at ?? undefined,
   closesAt: r.closes_at ?? undefined,
+  createdAt: r.created_at,
 });
 
 export interface OwnState {
@@ -74,8 +76,8 @@ const toTopic = (r: Row): Topic => ({ id: r.id, parentId: r.parent_id ?? undefin
 
 /** Topics for the rooms page, loaded when somebody opens it. */
 export async function communities(c: Ctx, me: Me) {
-  if (!c.modules.on('communities')) return { topics: [], follows: [] };
-  const [topics, follows] = await Promise.all([
+  if (!c.modules.on('communities')) return { topics: [], follows: [], near: [] };
+  const [topics, follows, region] = await Promise.all([
     c.db.rows(
       `select t.* from topics t left join topics p on p.id = t.parent_id where t.status = 'active' and coalesce(p.status, 'active') = 'active'
          and (t.area_id is null or ($2 and exists (select 1 from area_members m join areas a on a.id = m.area_id and a.status = 'open' where m.area_id = t.area_id and m.user_id = $1 and m.status = 'active' and (m.expires_at is null or m.expires_at > now()))))
@@ -83,8 +85,9 @@ export async function communities(c: Ctx, me: Me) {
       [me.id, me.view.areas],
     ),
     c.db.rows('select topic_id from topic_follows where user_id = $1', [me.id]),
+    c.db.one('select country, region from user_regions where user_id = $1', [me.id]),
   ]);
-  return { topics: topics.map(toTopic), follows: follows.map((f) => f.topic_id as Id) };
+  return { topics: topics.map(toTopic), follows: follows.map((f) => f.topic_id as Id), near: regionTopics(region && { country: region.country, region: region.region ?? undefined }) };
 }
 
 /** Following is a voluntary statement of interest. It steers suggestions and tells the team where rooms are wanted. */

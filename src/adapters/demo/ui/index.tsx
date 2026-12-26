@@ -58,7 +58,6 @@ export function TopBar() {
 }
 
 export const Extras = () => <DemoStudio />;
-export const InstallNote = () => <p className="hint">Die App startet danach auch offline. Die Demo-Inhalte bleiben lokal.</p>;
 
 export const RailExtra = () => (
   <button className="rail__studio" onClick={openStudio}>
@@ -97,6 +96,7 @@ export const SCREENS: Record<string, ComponentType<{ detail?: string }>> = {};
 export const NoticeBell = null as null | ((p: { rail?: boolean; active?: boolean }) => ReactNode);
 /** Protected areas and checks of age or identity exist only with a server. */
 export const AreaEntry = null as null | (() => ReactNode);
+export const MoreSection = null as null | (() => ReactNode);
 export const RankBasis = null as null | (() => ReactNode);
 export const Games = null as null | ((p: { conversationId: Id; open: boolean; onOpen: () => void; onClose: () => void }) => ReactNode);
 

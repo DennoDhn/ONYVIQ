@@ -10,6 +10,7 @@ import { Button, Chip } from '../../../design/components/primitives';
 import { Highlights } from '../../../modules/start/Highlights';
 import { INTEREST_LABEL } from '../../../modules/identity/labels';
 import { AppVersion } from '../../../app/AppVersion';
+import { counted } from '../../../app/pwa';
 import { api } from '../client';
 import { boot, refresh } from '../live';
 import { checkNick } from '../later';
@@ -24,7 +25,7 @@ type Mode = 'start' | 'login' | 'register' | 'forgot' | 'refused';
 export function Entry() {
   const phase = useApp((s) => s.phase);
   const route = useRoute();
-  const [action, token] = route.parts;
+  const [action, token, letter] = route.parts;
   // An invitation link leads straight to the form.
   const invited = action === 'join' ? token : undefined;
   const mode: Mode = invited ? 'register' : action === 'welcome' && (token === 'login' || token === 'register' || token === 'forgot' || token === 'refused') ? token : 'start';
@@ -35,6 +36,14 @@ export function Entry() {
   let body: ReactNode;
   if (action === 'verify' && token) body = <Verify token={token} />;
   else if (action === 'reset' && token) body = <Reset token={token} />;
+  else if (action === 'email' && token) body = <ByLink title="Neue E-Mail-Adresse" text="Bestätige, dass diese Adresse künftig zu deinem Konto gehört." button="Adresse übernehmen" done="E-Mail-Adresse geändert" path="/email/confirm" token={token} />;
+  else if (action === 'newsletter' && token && letter)
+    body =
+      token === 'confirm' ? (
+        <ByLink title="Newsletter bestätigen" text="Danach bekommst du den Newsletter zu den gewählten Themen. Abbestellen geht jederzeit." button="Newsletter bestätigen" done="Newsletter bestellt" path="/newsletter/confirm" token={letter} />
+      ) : (
+        <ByLink title="Newsletter abbestellen" text="Danach senden wir dir keinen Newsletter mehr. Nachrichten zu deinem Konto bekommst du weiterhin." button="Abbestellen" done="Newsletter abbestellt" path="/newsletter/leave" token={letter} />
+      );
   else if (phase === 'loading') return <div className="welcome grain" aria-busy="true" />;
   else if (phase === 'unreachable') body = <Unreachable />;
   else if (phase === 'locked') body = <Locked />;
@@ -217,11 +226,13 @@ function Reset({ token }: { token: string }) {
   );
 }
 
-function Verify({ token }: { token: string }) {
+const Verify = ({ token }: { token: string }) => <ByLink title="E-Mail bestätigen" button="Adresse bestätigen" done="E-Mail-Adresse bestätigt" path="/verify" token={token} />;
+
+/** Page behind a link in a mail. A button instead of an automatic request: mail scanners open links too. */
+function ByLink({ title, text, button, done, path, token }: { title: string; text?: string; button: string; done: string; path: string; token: string }) {
   const { busy, failure, run } = useSubmit();
-  // A button instead of an automatic request: mail scanners open links too.
   return (
-    <Panel title="E-Mail bestätigen">
+    <Panel title={title} text={text}>
       <Problem failure={failure} />
       <Button
         variant="primary"
@@ -229,13 +240,14 @@ function Verify({ token }: { token: string }) {
         block
         disabled={busy}
         onClick={async () => {
-          if (await run(() => api('POST', '/verify', { token }))) {
-            toast('E-Mail-Adresse bestätigt', 'positive');
+          if (await run(() => api('POST', path, { token }))) {
+            toast(done, 'positive');
             leave();
+            if (useApp.getState().phase === 'in') void refresh();
           }
         }}
       >
-        Adresse bestätigen
+        {button}
       </Button>
       <Button variant="ghost" block onClick={leave}>
         Zur App
@@ -257,6 +269,7 @@ function Register({ code, onBack, onRefused }: { code?: string; onBack: () => vo
     const r = await api<{ valid: boolean }>('POST', '/invite', { code: value.trim() }).catch(() => null);
     setInviteState(r && (r.valid ? 'ok' : 'bad'));
   };
+  useEffect(() => counted('register-open'), []);
   useEffect(() => {
     if (code) void checkInvite(code);
   }, [code]);

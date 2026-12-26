@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BellPlus, ChevronRight, Lightbulb, Lock, Search, Star, X } from 'lucide-react';
 import type { Room, Topic } from '../../domain/types';
-import { kindOf, matches, recommend, ROOM_KIND } from '../../domain/rooms';
+import { kindOf, matches, recommend, relevance, ROOM_KIND } from '../../domain/rooms';
 import { useApp, useRoom } from '../../state/store';
 import { useCommunities } from '../../state/communities';
+import { useRecent } from '../../state/recent';
 import { loadCommunities } from '#adapter/communities';
 import { navigate } from '../../app/router';
 import { AreaEntry, NoticeBell } from '#adapter/ui';
@@ -17,6 +18,10 @@ import { WorldView } from './WorldView';
 import './rooms.css';
 
 type Tab = 'discover' | 'mine' | 'favorites';
+type Order = 'topic' | 'active' | 'new' | 'name';
+type Only = 'all' | 'open' | 'joined' | 'free';
+/** More rooms are drawn on request: several hundred at once would be slow and nobody reads them. */
+const STEP = 30;
 
 /** `/rooms/<room>` shows a room, `/rooms/t-<world>` a theme world. */
 export function RoomsScreen({ roomId }: { roomId?: string }) {
@@ -55,7 +60,11 @@ function RoomList({ activeId }: { activeId?: string }) {
   const favorites = useApp((s) => s.favoritesRooms);
   const interests = useApp((s) => s.me?.interests);
   const all = useApp((s) => s.rooms);
-  const { topics, follows } = useCommunities();
+  const { topics, follows, activity, near } = useCommunities();
+  const recentIds = useRecent((s) => s.ids);
+  const [order, setOrder] = useState<Order>('topic');
+  const [only, setOnly] = useState<Only>('all');
+  const [shown, setShown] = useState(STEP);
   const [tab, setTab] = useState<Tab>('discover');
   const [query, setQuery] = useState('');
   const [applying, setApplying] = useState(false);
@@ -70,7 +79,7 @@ function RoomList({ activeId }: { activeId?: string }) {
     }
     return topics.filter((t) => !t.parentId && !t.areaId).map((t) => ({ topic: t, rooms: count.get(t.id) ?? 0 }));
   }, [topics, rooms, byTopic]);
-  const suggestions = useMemo(() => recommend(rooms, topics, follows, interests ?? []), [rooms, topics, follows, interests]);
+  const suggestions = useMemo(() => recommend(rooms, topics, follows, interests ?? [], 3, near), [rooms, topics, follows, interests, near]);
 
   const q = query.trim();
   const found = useMemo(() => {
@@ -80,19 +89,34 @@ function RoomList({ activeId }: { activeId?: string }) {
       return [t?.name, t?.parentId && byTopic.get(t.parentId)?.name].filter(Boolean).join(' ');
     };
     return {
-      rooms: rooms.filter((r) => matches(q, r.name, r.description, path(r), ROOM_KIND[kindOf(r)].label)),
+      rooms: rooms.filter((r) => matches(q, r.name, r.description, path(r), ROOM_KIND[kindOf(r)].label)).sort((a, b) => relevance(q, a.name) - relevance(q, b.name)),
       topics: topics.filter((t) => !t.areaId && matches(q, t.name, t.description)),
     };
   }, [q, rooms, topics, byTopic]);
 
-  const list = (rs: Room[]) => (
+  const busy = useMemo(() => rooms.filter((r) => r.status === 'active' && (activity[r.id] ?? 0) >= 2).sort((a, b) => activity[b.id]! - activity[a.id]!).slice(0, 4), [rooms, activity]);
+  const recent = recentIds.map((id) => rooms.find((r) => r.id === id)).filter((r): r is Room => !!r && !r.gate && r.id !== activeId).slice(0, 4);
+  const overview = useMemo(() => {
+    const pass = rooms.filter((r) => (only === 'all' ? true : only === 'joined' ? r.joined : only === 'open' ? kindOf(r) === 'open' && r.status === 'active' : !r.joined && !r.gate && r.status === 'active'));
+    const by: Record<Order, (a: Room, b: Room) => number> = {
+      topic: () => 0,
+      active: (a, b) => (activity[b.id] ?? 0) - (activity[a.id] ?? 0),
+      new: (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0),
+      name: (a, b) => a.name.localeCompare(b.name, 'de'),
+    };
+    return pass.sort(by[order]);
+  }, [rooms, only, order, activity]);
+
+  const list = (rs: Room[], note?: (r: Room) => string | undefined) => (
     <ul className="room-list">
       {rs.map((r) => (
-        <RoomItem key={r.id} room={r} active={r.id === activeId} favorite={favorites.includes(r.id)} />
+        <RoomItem key={r.id} room={r} active={r.id === activeId} favorite={favorites.includes(r.id)} note={note?.(r)} />
       ))}
     </ul>
   );
-  const mine = rooms.filter((r) => r.joined || r.gate?.request?.status === 'open');
+  const joined = rooms.filter((r) => r.joined || r.gate?.request?.status === 'open');
+  const mine = joined.filter((r) => r.notify !== 'none');
+  const quiet = joined.filter((r) => r.notify === 'none');
   const starred = rooms.filter((r) => favorites.includes(r.id));
 
   return (
@@ -125,7 +149,8 @@ function RoomList({ activeId }: { activeId?: string }) {
           ) : (
             <>
               {found.rooms.length > 0 && <h2 className="caps list-label">Räume</h2>}
-              {list(found.rooms)}
+              {list(found.rooms.slice(0, STEP))}
+              {found.rooms.length > STEP && <p className="hint list-label">{found.rooms.length - STEP} weitere Treffer. Gib noch ein Wort ein.</p>}
               {found.topics.length > 0 && <h2 className="caps list-label">Themen</h2>}
               <ul className="room-list">
                 {found.topics.map((t) => (
@@ -158,8 +183,16 @@ function RoomList({ activeId }: { activeId?: string }) {
               </EmptyState>
             )
           ) : tab === 'mine' ? (
-            mine.length ? (
-              list(mine)
+            joined.length ? (
+              <>
+                {list(mine)}
+                {quiet.length > 0 && (
+                  <>
+                    <h2 className="caps list-label">Stummgeschaltet</h2>
+                    {list(quiet)}
+                  </>
+                )}
+              </>
             ) : (
               <EmptyState icon={<BellPlus size={22} />} title="Noch kein Raum" action={<Button onClick={() => setTab('discover')}>Räume entdecken</Button>}>
                 Hier stehen die Räume, denen du beigetreten bist.
@@ -167,6 +200,18 @@ function RoomList({ activeId }: { activeId?: string }) {
             )
           ) : (
             <>
+              {recent.length > 0 && rooms.length > 6 && (
+                <nav className="room-recent" aria-label="Zuletzt besucht">
+                  <h2 className="caps list-label">Zuletzt besucht</h2>
+                  <div className="room-recent__row">
+                    {recent.map((r) => (
+                      <button key={r.id} className="chip" onClick={() => navigate(`/rooms/${r.id}`)}>
+                        {r.name}
+                      </button>
+                    ))}
+                  </div>
+                </nav>
+              )}
               {suggestions.length > 0 && (
                 <>
                   <h2 className="caps list-label">Für dich</h2>
@@ -175,6 +220,12 @@ function RoomList({ activeId }: { activeId?: string }) {
                       <RoomItem key={s.room.id} room={s.room} active={s.room.id === activeId} favorite={favorites.includes(s.room.id)} note={s.because} />
                     ))}
                   </ul>
+                </>
+              )}
+              {busy.length > 0 && (
+                <>
+                  <h2 className="caps list-label">Gerade aktiv</h2>
+                  {list(busy, (r) => (activity[r.id] === 3 ? 'Heute wird hier viel geschrieben' : 'Heute wird hier geschrieben'))}
                 </>
               )}
               {AreaEntry && <AreaEntry />}
@@ -211,7 +262,30 @@ function RoomList({ activeId }: { activeId?: string }) {
                 </>
               )}
               <h2 className="caps list-label">Alle Räume</h2>
-              {rooms.length ? list(rooms) : <p className="hint list-label">Es gibt noch keine Räume.</p>}
+              {rooms.length > 6 && (
+                <div className="room-filter">
+                  <select className="input input--sm" aria-label="Räume filtern" value={only} onChange={(e) => (setOnly(e.target.value as Only), setShown(STEP))}>
+                    <option value="all">Alle</option>
+                    <option value="free">Noch nicht dabei</option>
+                    <option value="joined">Beigetreten</option>
+                    <option value="open">Offene Räume</option>
+                  </select>
+                  <select className="input input--sm" aria-label="Räume sortieren" value={order} onChange={(e) => (setOrder(e.target.value as Order), setShown(STEP))}>
+                    <option value="topic">Empfohlene Reihenfolge</option>
+                    <option value="active">Aktivste zuerst</option>
+                    {rooms.some((r) => r.createdAt) && <option value="new">Neueste zuerst</option>}
+                    <option value="name">Von A bis Z</option>
+                  </select>
+                </div>
+              )}
+              {!rooms.length ? <p className="hint list-label">Es gibt noch keine Räume.</p> : !overview.length ? <p className="hint list-label">Kein Raum passt zu diesem Filter.</p> : list(overview.slice(0, shown))}
+              {overview.length > shown && (
+                <div className="room-more">
+                  <Button variant="ghost" onClick={() => setShown(shown + STEP)}>
+                    Weitere {Math.min(STEP, overview.length - shown)} von {overview.length - shown} anzeigen
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </>

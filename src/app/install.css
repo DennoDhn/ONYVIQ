@@ -1,0 +1,12 @@
+/* Installing the app: drawn, so it fits every theme and loads nothing. */
+.install { display: grid; gap: var(--s-4); }
+.install h4 { margin: 0; }
+.install-steps { display: grid; gap: var(--s-3); list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.install-steps li { counter-increment: s; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; min-height: 48px; }
+.install-steps li::before { content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--accent-line); color: var(--accent); font-weight: var(--fw-semibold); }
+.install-steps__sign { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line-3); background: var(--surface-3); color: var(--text-1); font-size: var(--fs-sm); }
+.install-facts { margin: 0; padding-inline-start: 18px; color: var(--text-3); font-size: var(--fs-sm); display: grid; gap: 4px; }
+@media (max-width: 460px) {
+  .install-steps li { grid-template-columns: 30px minmax(0, 1fr); }
+  .install-steps__sign { grid-column: 2; justify-self: start; }
+}

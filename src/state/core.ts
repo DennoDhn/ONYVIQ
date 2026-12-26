@@ -80,6 +80,11 @@ export interface Features {
   /** There is a service that can check age or identity. */
   trust: boolean;
   safeZone: boolean;
+  /** Requests to the team, proposals, newsletter, statistics. Absent in the demo. */
+  support?: boolean;
+  wishes?: boolean;
+  newsletter?: boolean;
+  statistics?: boolean;
   pushKey: string | null;
   imprint: string | null;
   privacy: string | null;
@@ -214,6 +219,13 @@ const ROLE_LABEL: Record<Role, string> = {
   moderator: 'Moderation',
   'senior-moderator': 'Senior-Moderation',
   trustreviewer: 'Zugangsprüfung',
+  communitymanager: 'Community-Management',
+  factchecker: 'Faktenprüfung',
+  mailagent: 'Postbearbeitung',
+  privacyofficer: 'Datenschutz',
+  securityofficer: 'Sicherheit',
+  newseditor: 'Newsletter-Redaktion',
+  analyst: 'Auswertung',
   administrator: 'Administration',
   owner: 'Owner',
 } as Record<Role, string>;
