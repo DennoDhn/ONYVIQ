@@ -1,6 +1,7 @@
 // Starts the real server with the live app on a real PostgreSQL.
 //   node scripts/dev-live.mjs          development: keeps its database (onyviq_dev), http://localhost:3000
 //   node scripts/dev-live.mjs --e2e    browser tests: new database every time, http://localhost:4180
+//   node scripts/dev-live.mjs --launch the same with every release approved, http://localhost:4190
 // Needs: npm run build:live && npm run build:server, and PG_ADMIN_URL (a role that may create databases).
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,12 +9,14 @@ import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { SECRET, fakeResend } from './fake-resend.mjs';
 
-const e2e = process.argv.includes('--e2e');
+// Tests of the way to the start (tests/launch): own server, because opening, closing and maintenance concern everybody on it.
+const launch = process.argv.includes('--launch');
+const e2e = launch || process.argv.includes('--e2e');
 const admin = process.env.PG_ADMIN_URL ?? process.env.TEST_DATABASE_URL ?? 'postgres://onyviq_test:test@127.0.0.1:5432/postgres';
-const name = e2e ? 'onyviq_e2e' : 'onyviq_dev';
+const name = launch ? 'onyviq_launch' : e2e ? 'onyviq_e2e' : 'onyviq_dev';
 const role = 'onyviq_test_app';
-const port = e2e ? 4180 : 3000;
-const tmp = new URL(e2e ? '../node_modules/.tmp/e2e/' : '../node_modules/.tmp/dev/', import.meta.url).pathname;
+const port = launch ? 4190 : e2e ? 4180 : 3000;
+const tmp = new URL(launch ? '../node_modules/.tmp/launch/' : e2e ? '../node_modules/.tmp/e2e/' : '../node_modules/.tmp/dev/', import.meta.url).pathname;
 for (const d of ['media', 'exports']) mkdirSync(`${tmp}${d}`, { recursive: true });
 
 const url = (user, password) => {
@@ -56,9 +59,10 @@ const env = {
   EXPORT_DIR: `${tmp}exports`,
   FEATURE_NEWSLETTER: 'true',
   // Browser tests: mail goes to a stand-in on this machine, never to anybody.
-  ...(e2e ? { MAIL_FROM: 'ONYVIQ <noreply@example.org>', MAIL_DOMAIN: 'onyviq.de', RESEND_API_KEY: 're_synthetic_key_0001', RESEND_API_URL: 'http://127.0.0.1:4181', RESEND_WEBHOOK_SECRET: SECRET, MAIL_DAILY_LIMIT: '0', MAIL_PER_SECOND: '10' } : {}),
+  ...(e2e ? { MAIL_FROM: 'ONYVIQ <noreply@example.org>', MAIL_DOMAIN: 'onyviq.de', RESEND_API_KEY: 're_synthetic_key_0001', RESEND_API_URL: `http://127.0.0.1:${port + 1}`, RESEND_WEBHOOK_SECRET: SECRET, MAIL_DAILY_LIMIT: '0', MAIL_PER_SECOND: '10' } : {}),
+  ...(launch ? { MAIL_MODE: 'live', IMPRINT_URL: 'https://example.org/impressum', PRIVACY_URL: 'https://example.org/datenschutz', TERMS_URL: 'https://example.org/bedingungen', PREREGISTRATION_APPROVED: 'true', PUBLIC_RELEASE_APPROVED: 'true' } : {}),
 };
-if (e2e) fakeResend(4181, `http://127.0.0.1:${port}`);
+if (e2e) fakeResend(port + 1, `http://127.0.0.1:${port}`);
 execFileSync(process.execPath, ['dist-server/cli.mjs', 'migrate'], { env: { ...env, MIGRATE_DATABASE_URL: url(), APP_DB_ROLE: role }, stdio: ['ignore', 'inherit', 'inherit'] });
 // The browser tests use the command line tool with the same settings.
 writeFileSync(`${tmp}env.json`, JSON.stringify({ env, ownerUrl: url(), pid: process.pid }), { mode: 0o600 });

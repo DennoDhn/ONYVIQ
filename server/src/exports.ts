@@ -10,6 +10,7 @@ import { current } from './advice';
 import { audit, requirePermission } from './audit';
 import { newToken, sha256 } from './crypto';
 import type { Ctx } from './ctx';
+import { checks, figures } from './launch';
 import type { Row } from './db';
 import { AppError, conflict, invalid, notFound } from './errors';
 import { collect, few, operation } from './insights';
@@ -88,6 +89,13 @@ async function build(c: Ctx, areas: ExportArea[], from: string, to: string): Pro
     devices: () => ({ json: f.devices, tables: { geraete: [...f.devices.device.map((x) => ({ art: 'Gerät', ...x })), ...f.devices.os.items.map((x) => ({ art: 'System', ...x })), ...f.devices.browser.items.map((x) => ({ art: 'Browser', ...x })), ...f.devices.screen.map((x) => ({ art: 'Bildschirm', ...x }))] }, summary: f.devices.browser.items.slice(0, 5).map((x) => `${x.name}: ${n(x.n)} Starts`) }),
     regions: () => ({ json: f.regions, tables: { regionen: [...f.regions.countries.items.map((x) => ({ art: 'Land', ...x })), ...f.regions.states.items.map((x) => ({ art: 'Bundesland', ...x })), ...f.regions.cities.items.map((x) => ({ art: 'Ort', name: freeText(x.name, 60), n: x.n }))] } }),
     registrations: () => ({ json: f.registration, summary: [`Formular geöffnet: ${n(f.registration.opened)}, abgeschlossen: ${n(f.registration.done)}`] }),
+    launch: async () => {
+      const x = await figures(c);
+      const v = c.launch.view();
+      // Who confirmed a point and the note to it stay in the audit log.
+      const list = checks(c).map(({ id, level, label, ok, manual }) => ({ id, stufe: level, punkt: label, erfuellt: ok, vonHand: manual }));
+      return { json: { state: { ...v, maintenance: v.maintenance !== null }, dayLimit: c.launch.dayLimit, totalLimit: c.launch.state.limitTotal, checks: list, figures: x }, tables: { voraussetzungen: list, vorregistrierungen: x.course }, summary: [`Stand: ${v.mode}, Vorregistrierung: ${v.registration}`, `Vorregistriert: ${n(x.registered)}, bestätigt: ${n(x.confirmed)}, warten: ${n(x.waiting)}`, `Offene Voraussetzungen: ${list.filter((y) => !y.erfuellt).map((y) => y.punkt).join('; ') || 'keine'}`] };
+    },
     onboarding: () => ({ json: f.onboarding, summary: [`Begonnen ${n(f.onboarding.started)}, beendet ${n(f.onboarding.finished)}, übersprungen ${n(f.onboarding.skipped)}`] }),
     rooms: () => {
       // Rooms founded by members have random ids. Outside they are only numbered.

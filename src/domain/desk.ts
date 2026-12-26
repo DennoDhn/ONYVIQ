@@ -192,6 +192,8 @@ export interface Grouped {
 /** null = there are some, but fewer than the smallest group that is shown. */
 export type Few = number | null;
 export interface Insights {
+  /** Public pre-registration, since its beginning. */
+  launch: { registered: number; confirmed: number; waiting: number; founders: number };
   range: { from: string; to: string; days: number };
   minGroup: number;
   visitors: { visits: number; guests: number; members: number; day: Few; week: Few; month: Few; course: { day: string; visits: number; active: Few; fresh: Few; registered: Few; messages: number }[]; hours: number[] };

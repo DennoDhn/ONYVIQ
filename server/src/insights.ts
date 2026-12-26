@@ -3,6 +3,7 @@ import { COUNTRIES, REGIONS } from '../../src/domain/regions';
 import { similarity } from '../../src/domain/support';
 import { audit, requirePermission } from './audit';
 import { companionFigures } from './companionFigures';
+import { figures } from './launch';
 import type { Ctx } from './ctx';
 import { limits, limitsShape, problems, readHost, readReport, trend, type Limits } from './host';
 import { mailFigures } from './outbox';
@@ -108,7 +109,8 @@ export const rangeOf = (days: number) => ({ from: berlinDay(Date.now() - (days -
 
 export async function insights(c: Ctx, me: Me, days: number) {
   await requirePermission(c.db, me, 'insights.read', { action: 'insights.read', objectType: 'insights', objectId: '*' });
-  return collect(c, rangeOf(days));
+  const [all, launch] = await Promise.all([collect(c, rangeOf(days)), figures(c)]);
+  return { ...all, launch: { registered: launch.registered, confirmed: launch.confirmed, waiting: launch.waiting, founders: launch.founders } };
 }
 
 /* --------------------------------------------------------------- operation */

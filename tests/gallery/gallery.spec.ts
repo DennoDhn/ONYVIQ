@@ -10,6 +10,8 @@ import { liveEnv, team } from '../live/helpers';
 const OUT = process.env.OUT ?? 'out/gallery';
 const ONLY = process.env.ONLY?.split(',');
 const later = process.env.LATER === 'yes';
+/** Pictures for the start page and advertising: sharp, without the label of the stage, without reports or ads that only an official or a paying source could give. */
+const promo = process.env.PROMO === 'yes';
 const PEOPLE = ['Mira', 'Jonas', 'Aylin', 'Tomke', 'Ruben', 'Elif', 'Kjell', 'Nadja'];
 const LINES: [number, string][] = [
   [0, 'Moin zusammen! Wer ist heute noch am Hafen unterwegs?'],
@@ -34,11 +36,12 @@ async function seed(ownerNick: string) {
     ids.push(rows[0].id);
     await db.query('insert into profiles (user_id, nick, nick_key, rank, hue, bio, title) values ($1, $2, lower($2), $3, $4, $5, $6)', [rows[0].id, nick, ranks[i], (i * 47) % 360, i === 0 ? 'Fotografiert am liebsten morgens am Wasser.' : '', i === 0 ? 'top-helper' : i === 3 ? 'veteran' : null]);
   }
+  const { rows: owner } = await db.query('select user_id from profiles where nick = $1', [ownerNick]);
   const say = async (room: string, list: [number, string][]) => {
     const { rows } = await db.query('select last_seq, last_rev from channels where id = $1', [room]);
     let [seq, rev] = [Number(rows[0].last_seq), Number(rows[0].last_rev)];
     for (const [n, [who, text]] of list.entries())
-      await db.query(`insert into messages (channel_id, seq, rev, author_id, client_id, text, created_at) values ($1, $2, $3, $4, $5, $6, now() - make_interval(mins => $7))`, [room, ++seq, ++rev, ids[who], `seed-${room}-${n}-xxxx`, text, (list.length - n) * 3]);
+      await db.query(`insert into messages (channel_id, seq, rev, author_id, client_id, text, created_at) values ($1, $2, $3, $4, $5, $6, now() - make_interval(mins => $7))`, [room, ++seq, ++rev, who === 8 ? owner[0].user_id : ids[who], `seed-${room}-${n}-xxxx`, text, (list.length - n) * 3]);
     await db.query('update channels set last_seq = $2, last_rev = $3 where id = $1', [room, seq, rev]);
   };
   await say('global', LINES);
@@ -72,6 +75,18 @@ async function seed(ownerNick: string) {
     await db.query(`insert into user_awards (user_id, award_id) values ($1, 'danke') on conflict do nothing`, [ids[0]]);
     await db.query(`insert into user_dashboards (user_id, layout) values ($1, '{"tiles":["global","progress","rooms","events","traffic","modbot","market","suggested"],"links":["/private","/termine","/verkehr","/rooms/r-stammtisch","/markt"]}')`, [me[0].user_id]);
   }
+  if (promo) {
+    await db.query(`delete from traffic_reports where source = 'official'`);
+    await db.query(`delete from listings where kind = 'ad'`);
+    const [a, b] = [ids[0]!, me[0].user_id as string].sort() as [string, string];
+    await db.query('begin');
+    const { rows: conv } = await db.query(`insert into conversations (channel_id, user_a, user_b, state, requested_by) values ('dm:' || gen_random_uuid(), $1, $2, 'accepted', $3) returning id`, [a, b, ids[0]]);
+    await db.query(`update conversations set channel_id = 'dm:' || id where id = $1`, [conv[0].id]);
+    await db.query(`insert into channels (id, kind) values ('dm:' || $1::text, 'direct')`, [conv[0].id]);
+    await db.query('insert into conversation_members (conversation_id, user_id) values ($1, $2), ($1, $3)', [conv[0].id, a, b]);
+    await db.query('commit');
+    await say(`dm:${conv[0].id}`, [[0, 'Danke noch mal für den Tipp mit dem Café!'], [8, 'Gern! War es so ruhig, wie ich es in Erinnerung hatte?'], [0, 'Noch ruhiger. Ich habe den halben Nachmittag gelesen.'], [8, 'Klingt gut. Kommst du am Mittwoch zur Kniffelrunde?'], [0, 'Bin dabei. Ich bringe eine Freundin mit, wenn das passt.'], [8, 'Na klar, je mehr, desto besser.']]);
+  }
   await db.end();
   return ids;
 }
@@ -82,6 +97,7 @@ const VIEWS: View[] = [
   ['raeume', '/rooms'],
   ['raum', '/rooms/r-stammtisch'],
   ['privat', '/private'],
+  ...(process.env.PROMO === 'yes' ? ([['gespraech', '/private', async (p) => p.locator('main').getByText('Mira').first().click()]] as View[]) : []),
   ['profil', '/profile'],
   ['aktionen', '/global', async (p) => (await p.locator('[data-id] [data-focus]').nth(2).press('Enter'), p.getByRole('dialog').waitFor())],
   ['profilkarte', '/global', async (p) => (await p.locator('[data-id] [data-focus]').nth(2).press('Enter'), p.getByRole('button', { name: 'Profil ansehen' }).click())],
@@ -132,7 +148,7 @@ const LATER: View[] = [
 
 async function shoot(browser: Browser, state: Awaited<ReturnType<ReturnType<Page['context']>['storageState']>>, theme: string, size: 'phone' | 'desktop') {
   const phone = size === 'phone';
-  const ctx = await browser.newContext({ storageState: state, viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce', locale: 'de-DE' });
+  const ctx = await browser.newContext({ storageState: state, viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce', locale: 'de-DE', deviceScaleFactor: promo ? 2 : 1 });
   const p = await ctx.newPage();
   await p.goto('./#/global');
   await p.locator('.composer__input').first().waitFor();
@@ -143,6 +159,7 @@ async function shoot(browser: Browser, state: Awaited<ReturnType<ReturnType<Page
   for (const [name, hash, act] of views) {
     if (theme !== 'obsidian' && ['mitteilungen', 'hilfe', 'council-ops', 'council-insights', 'raum'].includes(name)) continue;
     await p.goto(`./#${hash}`);
+    if (promo) await p.addStyleTag({ content: '.demobar { display: none }' });
     await p.waitForTimeout(500);
     try {
       if (act) await act(p);

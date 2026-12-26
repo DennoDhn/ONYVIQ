@@ -50,6 +50,7 @@ const DashDesk = part(() => import('./councilIdentity'), 'DashDesk');
 const TrafficDesk = part(() => import('./councilLive'), 'TrafficDesk');
 const MarketDesk = part(() => import('./councilLive'), 'MarketDesk');
 const EventsDesk = part(() => import('./councilLive'), 'EventsDesk');
+const LaunchDesk = part(() => import('./councilLaunch'), 'LaunchDesk');
 const ServerDesk = part(() => import('./councilServer'), 'ServerDesk');
 
 export const councilTabs = () => {
@@ -78,6 +79,7 @@ export const councilTabs = () => {
     tab('Auswertung', 'insights', 'Insights', !!f.statistics && permit('insights.read').allowed, () => <InsightsDesk />),
     tab('Auswertung', 'advice', 'Empfehlungen', !!f.statistics && permit('insights.read').allowed, () => <AdviceDesk />),
     tab('Auswertung', 'export', 'Export', !!f.statistics && permit('insights.export').allowed, () => <ExportDesk />),
+    tab('Betrieb', 'launch', 'Start', !!f.launch && permit('insights.read').allowed, () => <LaunchDesk />),
     tab('Betrieb', 'ops', 'Betrieb', permit('audit.read').allowed, () => <Ops />),
     tab('Betrieb', 'dashboard', 'Mein ONYVIQ', permit('flags.manage').allowed, () => <DashDesk />),
     tab('Betrieb', 'server', 'Server', permit('user.suspend').allowed || permit('insights.read').allowed, () => <ServerDesk />),

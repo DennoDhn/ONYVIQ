@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { CommunityEvent, Conversation, GameMatch, Id, PermissionGrant, PublicProfile, Room, Sanction, SavedMessage, TitleId, UserPreferences } from '../../domain/types';
+import type { WaitingInfo } from '../../domain/launch';
 import type { AreaView } from '../../domain/areas';
 import type { Features } from '../../state/core';
 
@@ -38,6 +39,9 @@ export interface Bootstrap {
   profile: PublicProfile & { titles: TitleId[] };
   serverTime: number;
   locked: boolean;
+  /** Why the community is closed for this account, although nothing is wrong with it. */
+  gate?: 'waiting' | 'maintenance';
+  waiting?: WaitingInfo;
   rooms?: Room[];
   areas?: AreaView[];
   bannedRooms?: Id[];
@@ -56,6 +60,8 @@ export interface Bootstrap {
 interface LiveState {
   account: Account | null;
   env: string;
+  gate: Bootstrap['gate'] | null;
+  waiting: WaitingInfo | null;
   serverVersion: string | null;
   /** Current game per private conversation (module `games`). */
   games: Record<Id, GameMatch>;
@@ -63,4 +69,4 @@ interface LiveState {
   areas: AreaView[];
 }
 
-export const useAccount = create<LiveState>(() => ({ account: null, env: '', serverVersion: null, games: {}, areas: [] }));
+export const useAccount = create<LiveState>(() => ({ account: null, env: '', gate: null, waiting: null, serverVersion: null, games: {}, areas: [] }));

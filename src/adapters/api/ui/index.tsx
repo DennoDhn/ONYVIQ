@@ -98,7 +98,10 @@ export function useNeedsMfa() {
 }
 
 export function TopBar() {
-  const env = useAccount((s) => ENV[s.env]);
+  const stage = useAccount((s) => ENV[s.env]);
+  const mode = useApp((s) => s.features.launch?.mode);
+  // The first stage has a name of its own; afterwards the team still sees that the public page is running ahead.
+  const env = stage === ENV.alpha && mode && mode !== 'alpha' ? (mode === 'open' ? undefined : 'Pre-Release') : stage;
   const mfa = useAccount((s) => s.account?.mfaNeeded);
   if (!env && !mfa) return null;
   return (

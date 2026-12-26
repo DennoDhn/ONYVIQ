@@ -10,7 +10,7 @@ import { SanctionCard } from './parts';
 import { Overview, TicketView } from './Support';
 
 /** Requests stay possible, for example about data protection, and the answers can be read here. */
-function LockedHelp() {
+export function LockedHelp() {
   const [open, setOpen] = useState<string | null>(null);
   if (open === null)
     return (

@@ -69,16 +69,16 @@ const ROLE_NAME: Record<string, string> = { owner: 'Owner', administrator: 'Admi
 export function applyBootstrap(b: Bootstrap) {
   const a = b.me;
   const roles = a.grants.map((g) => g.role as string);
-  useAccount.setState({ account: a, env: b.features?.env ?? useAccount.getState().env, areas: b.areas ?? [] });
+  useAccount.setState({ account: a, env: b.features?.env ?? useAccount.getState().env, areas: b.areas ?? [], gate: b.gate ?? null, waiting: b.waiting ?? null });
   const base = {
     phase: b.locked ? ('locked' as const) : ('in' as const),
     me: b.profile,
-    actor: { id: a.id, grants: a.grants, roleChecked: a.roleChecked, suspended: b.locked || undefined, restricted: a.restricted || undefined },
+    actor: { id: a.id, grants: a.grants, roleChecked: a.roleChecked, suspended: (b.locked && !b.gate) || undefined, restricted: a.restricted || undefined },
     roleLabel: ROLE_NAME[ROLE_ORDER.find((r) => roles.includes(r)) ?? ''] ?? 'Mitglied',
     prefs: a.prefs,
     pausedUntil: a.timeoutUntil,
   };
-  if (b.locked) return set(base);
+  if (b.locked) return set(b.features ? { ...base, features: b.features } : base);
   // Whatever is no longer readable leaves this device as well.
   for (const c of [...streams.keys()]) if (!isDirect(c) && !b.rooms!.some((r) => r.id === c && !r.gate)) dropStream(c);
   set({
@@ -158,7 +158,7 @@ export function forget() {
   readUpTo.clear();
   outbox = [];
   saveOutbox();
-  useAccount.setState({ account: null, games: {}, areas: [] });
+  useAccount.setState({ account: null, gate: null, waiting: null, games: {}, areas: [] });
   set({ ...signedOutState(), rooms: [], online: {}, events: [] });
   window.dispatchEvent(new Event('onyviq:forget'));
 }

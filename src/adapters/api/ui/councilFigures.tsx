@@ -54,6 +54,7 @@ export function InsightsDesk() {
         <Card label="Aktiv in 7 Tagen" value={few(v.week)} />
         <Card label="Aktiv in 30 Tagen" value={few(v.month)} />
         <Card label="Neue Konten" value={num(r.done)} note={`${num(r.opened)} haben das Formular geöffnet, ${num(r.refused)} abgewiesen`} />
+        {data.launch.registered > 0 && <Card label="Vorregistriert" value={num(data.launch.registered)} note={`${num(data.launch.confirmed)} bestätigt, ${num(data.launch.waiting)} warten. Seit Beginn, Einzelheiten unter „Start“`} />}
       </div>
       <div className="figure-grid">
         <Panel title="Besuche">

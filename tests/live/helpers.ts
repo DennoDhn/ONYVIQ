@@ -11,7 +11,10 @@ interface Env {
   ownerUrl: string;
   pid: number;
 }
-export const liveEnv = () => JSON.parse(readFileSync('node_modules/.tmp/e2e/env.json', 'utf8')) as Env;
+/** tests/launch has a server of its own (playwright.launch.config.ts). */
+const own = process.env.E2E === 'launch';
+export const MAILBOX = `http://127.0.0.1:${own ? 4191 : 4181}`;
+export const liveEnv = () => JSON.parse(readFileSync(`node_modules/.tmp/${own ? 'launch' : 'e2e'}/env.json`, 'utf8')) as Env;
 export const cli = (args: string[], input?: string) => execFileSync(process.execPath, ['dist-server/cli.mjs', ...args], { env: liveEnv().env, input, encoding: 'utf8' }).trim();
 export const code = (secret: string, at = Date.now()) => totp(secret, Math.floor(at / 30_000));
 
@@ -118,12 +121,12 @@ interface Mail {
 export async function mailTo(address: string, subject: RegExp): Promise<Mail> {
   let found: Mail | undefined;
   await expect
-    .poll(async () => (found = ((await (await fetch('http://127.0.0.1:4181/sent')).json()) as Mail[]).filter((m) => m.to.includes(address.toLowerCase()) && subject.test(m.subject)).at(-1)) !== undefined, { timeout: 15_000, message: `mail to ${address}` })
+    .poll(async () => (found = ((await (await fetch(`${MAILBOX}/sent`)).json()) as Mail[]).filter((m) => m.to.includes(address.toLowerCase()) && subject.test(m.subject)).at(-1)) !== undefined, { timeout: 15_000, message: `mail to ${address}` })
     .toBe(true);
   return found!;
 }
 export const arrive = async (mail: { from: string; to: string; subject: string; text?: string; html?: string }) =>
-  expect((await fetch('http://127.0.0.1:4181/arrive', { method: 'POST', body: JSON.stringify(mail) })).status).toBe(200);
+  expect((await fetch(`${MAILBOX}/arrive`, { method: 'POST', body: JSON.stringify(mail) })).status).toBe(200);
 /** Address of the app from a mail, for the host of this test run. */
 export const linkIn = (m: Mail, part: string) => new RegExp(`https?://\\S+?(/#/${part}/[^\\s"<]+)`).exec(m.text)![1]!;
 

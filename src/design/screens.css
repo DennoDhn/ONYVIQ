@@ -171,6 +171,21 @@
   gap: 14px;
   padding-top: 8px;
 }
+.reg-group > .field + .field {
+  margin-top: 6px;
+}
+.reg-trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.reg-trap :is(label, input) {
+  display: block;
+  width: 1px;
+  font-size: 16px;
+}
 .register__back {
   display: inline-flex;
   align-items: center;

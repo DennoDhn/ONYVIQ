@@ -6,6 +6,6 @@ export default defineConfig({
   timeout: 240_000,
   workers: 1,
   reporter: 'list',
-  use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4180/', trace: 'off', serviceWorkers: 'block' },
+  use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4180/', trace: 'off', serviceWorkers: 'block', actionTimeout: 4000 },
   webServer: { command: 'node scripts/dev-live.mjs --e2e', url: 'http://localhost:4180/readyz', reuseExistingServer: false, timeout: 20_000 },
 });

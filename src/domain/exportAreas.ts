@@ -3,6 +3,7 @@ export const EXPORT_AREAS = {
   devices: 'Geräte und Browser',
   regions: 'Regionale Auswertung',
   registrations: 'Registrierungen',
+  launch: 'Vorregistrierung und Start',
   onboarding: 'Einstieg',
   rooms: 'Räume und Themen',
   wishes: 'Wünsche und Abstimmungen',
