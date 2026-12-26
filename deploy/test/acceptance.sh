@@ -9,7 +9,8 @@ archive=$(readlink -f "$1")
 variant() {
   local dir=$W/$1
   mkdir -p "$dir" && tar -xzf "$archive" -C "$dir" --strip-components=1
-  sed -i "s/$V1/$1/" "$dir/server/package.json" "$dir/server/main.mjs"
+  # As a quoted text only: a bare 0.8.3 is a pattern that also fits the number 67108863.
+  sed -i "s/\"${V1//./\\.}\"/\"$1\"/" "$dir/server/package.json" "$dir/server/main.mjs"
   echo "$1-test" >"$dir/RELEASE"
   [ -z "${2:-}" ] || echo "$2" >"$dir/server/main.mjs"
   (cd "$dir" && find . -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs sha256sum >../sums && mv ../sums SHA256SUMS)
