@@ -16,9 +16,10 @@ export default defineConfig({
     { name: 'restart', testMatch: /restart/, dependencies: process.env.ALL_ENGINES ? ['live', 'webkit', 'firefox'] : ['live'], use: { ...devices['Pixel 7'] } },
     // The engines of Safari and Firefox (not installed everywhere): conversation, private chats, connection loss, layout, updates.
     // One after the other: they share one chat, and WebKit draws slowly on machines without a graphics card.
+    // Its pictures are therefore no finer than needed; sizes and positions stay those of the phone.
     ...(process.env.ALL_ENGINES
       ? [
-          { name: 'webkit', testMatch: /talk|private|mobile|update/, timeout: 120_000, workers: 2, expect: { timeout: 15_000 }, dependencies: ['live'], use: { ...devices['iPhone 11'], actionTimeout: 25_000 } },
+          { name: 'webkit', testMatch: /talk|private|mobile|update/, timeout: 180_000, workers: 2, expect: { timeout: 15_000 }, dependencies: ['live'], use: { ...devices['iPhone 11'], deviceScaleFactor: 1, actionTimeout: 40_000 } },
           { name: 'firefox', testMatch: /talk|private|mobile|update/, expect: { timeout: 10_000 }, dependencies: ['webkit'], use: { ...devices['Desktop Firefox'] } },
         ]
       : []),
