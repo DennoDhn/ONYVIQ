@@ -111,7 +111,6 @@ test('a protected room: ask, be let in, be removed while reading, complain', asy
 
 test('the Safe Zone: closed until released, admission, pseudonym, no trace outside', async ({ browser }) => {
   // Five people and the whole procedure: slower machines need more than the usual minute.
-  test.setTimeout(150_000);
   test.setTimeout(170_000);
   const outsider = await person(browser, uniqueNick('Aussen'));
   await outsider.goto('./#/rooms');

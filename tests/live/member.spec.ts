@@ -137,7 +137,9 @@ test('rooms are found with a typing error, and what was visited stays on the dev
   await page.getByRole('searchbox').or(page.getByPlaceholder(/suchen/i)).first().fill(swapped);
   await expect(page.locator('.room-item').first()).toContainText(name);
   await page.locator('.room-item__main').first().click();
+  // The address changes before the room is there. Only a room that was shown counts as visited.
   await expect(page).toHaveURL(/#\/rooms\/.+/);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('onyviq.recent'))).not.toBeNull();
   await page.goto('./#/rooms');
   // The row "Zuletzt besucht" itself appears from the seventh room on.
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('onyviq.recent')!) as string[]).length)).toBe(1);
@@ -145,5 +147,5 @@ test('rooms are found with a typing error, and what was visited stays on the dev
   await page.goto('./#/profile');
   await button(page, 'Abmelden').click();
   await expect(page.locator('.welcome__brand')).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('onyviq.recent'))).toBeNull();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('onyviq.recent'))).toBeNull();
 });

@@ -21,74 +21,550 @@
     "qa": "Prüfung und Übergabe"
   },
   "tasks": [
-    {"id": "G-01", "area": "base", "prio": 1, "title": "Bestandsaufnahme und zentrale Aufgabenmatrix", "status": "Implementiert", "note": "diese Datei"},
-    {"id": "G-02", "area": "base", "prio": 1, "title": "Migration 004, vorwärts, 0.8.3 bleibt darauf lauffähig", "status": "Offen"},
-    {"id": "G-03", "area": "base", "prio": 1, "title": "Rollen und Rechte für Post, Datenschutz, Sicherheit, Newsletter, Auswertung", "status": "Offen"},
-    {"id": "G-04", "area": "base", "prio": 1, "title": "Auskunft und Löschung für alle neuen personenbezogenen Tabellen", "status": "Offen"},
-    {"id": "G-05", "area": "base", "prio": 1, "title": "Startgröße der App unter 120 kB, neue Bereiche nur bei Bedarf", "status": "Offen"},
-    {"id": "G-06", "area": "base", "prio": 1, "title": "Korrekturen aus 0.8.3 an Service Worker, Cache und Safari erhalten", "status": "Offen"},
-    {"id": "M-01", "area": "mail", "prio": 1, "title": "Versand über Resend mit dauerhafter Warteschlange, Wiederholung, ohne Doppelversand", "status": "Offen"},
-    {"id": "M-02", "area": "mail", "prio": 1, "title": "HTML- und Textvorlagen im Design von ONYVIQ", "status": "Offen"},
-    {"id": "M-03", "area": "mail", "prio": 1, "title": "Signierte Webhooks: Zustellung, Rückläufer, Beschwerden", "status": "Offen"},
-    {"id": "M-04", "area": "mail", "prio": 1, "title": "Änderung der E-Mail-Adresse und Sicherheitsmails", "status": "Offen"},
-    {"id": "M-05", "area": "mail", "prio": 1, "title": "Testbetrieb ohne Versand an echte Personen", "status": "Offen"},
-    {"id": "M-06", "area": "mail", "prio": 1, "title": "Einladung per E-Mail, Betriebswarnungen, freiwillige Zusammenfassung", "status": "Offen"},
-    {"id": "M-07", "area": "mail", "prio": 1, "title": "Resend-Konto: API-Schlüssel, DNS, Webhook, Empfang", "status": "Extern blockiert", "note": "Betreiber und Codex, siehe RESEND.md"},
-    {"id": "C-01", "area": "desk", "prio": 1, "title": "Posteingang im Council: Empfang, Antworten, Entwürfe, Suche, Archiv, Spam", "status": "Offen"},
-    {"id": "C-02", "area": "desk", "prio": 1, "title": "Postfächer mit eigenen Rechten, vertrauliche Postfächer mit Protokoll", "status": "Offen"},
-    {"id": "C-03", "area": "desk", "prio": 1, "title": "Sichere Anzeige und kontrollierte Anhänge", "status": "Offen"},
-    {"id": "C-04", "area": "desk", "prio": 1, "title": "Zuweisung, interne Notizen, Status, Eingangsbestätigung, Statistik", "status": "Offen"},
-    {"id": "C-05", "area": "desk", "prio": 1, "title": "Support-Tickets für Mitglieder und aus E-Mails", "status": "Offen"},
-    {"id": "C-06", "area": "desk", "prio": 2, "title": "Bearbeitungszeiten und wiederkehrende Probleme", "status": "Offen"},
-    {"id": "N-01", "area": "news", "prio": 2, "title": "Newsletter: Einwilligung mit Double-Opt-in und Nachweis, Abmeldung", "status": "Offen"},
-    {"id": "N-02", "area": "news", "prio": 2, "title": "Newsletter: Entwurf, Vorschau, Testversand, Freigabe, Planung, Statistik", "status": "Offen"},
-    {"id": "N-03", "area": "news", "prio": 2, "title": "Ankündigungen in der App, getrennt vom Newsletter", "status": "Offen"},
-    {"id": "N-04", "area": "news", "prio": 2, "title": "Rechtliche Prüfung von Einwilligungstext und Impressum", "status": "Extern blockiert", "note": "fachliche Prüfung"},
-    {"id": "U-01", "area": "user", "prio": 1, "title": "Assistent nach der Registrierung, überspringbar und wieder aufrufbar", "status": "Offen"},
-    {"id": "U-02", "area": "user", "prio": 1, "title": "Räume: aktiv, zuletzt besucht, stumm, Filter, auch bei mehreren hundert Räumen", "status": "Offen"},
-    {"id": "U-03", "area": "user", "prio": 2, "title": "Themenwelten vervollständigt ohne doppelte Räume", "status": "Offen"},
-    {"id": "U-04", "area": "user", "prio": 2, "title": "Freiwillige regionale Angaben, nie öffentlich", "status": "Offen"},
-    {"id": "U-05", "area": "user", "prio": 1, "title": "Installationsassistent je Gerät und Browser", "status": "Offen"},
-    {"id": "U-06", "area": "user", "prio": 2, "title": "Wünsche: vorschlagen, abstimmen, verfolgen; Prüfung im Council", "status": "Offen"},
-    {"id": "U-07", "area": "user", "prio": 3, "title": "Weitere Sprachen", "status": "Zurückgestellt", "note": "nur sinnvoll mit übersetzten Rechtstexten und mehrsprachiger Moderation; Oberfläche liegt vollständig im Quelltext vor"},
-    {"id": "I-01", "area": "insight", "prio": 1, "title": "Insights: Besuche, aktive Konten, Rückkehr, Registrierung, Einstieg", "status": "Offen"},
-    {"id": "I-02", "area": "insight", "prio": 1, "title": "Insights: Geräte, Browser, Versionen, App-Nutzung, Technik", "status": "Offen"},
-    {"id": "I-03", "area": "insight", "prio": 1, "title": "Insights: Räume, Themen und Regionen, nur zusammengefasst", "status": "Offen"},
-    {"id": "I-04", "area": "insight", "prio": 2, "title": "Begründete Empfehlungen, Entscheidung bleibt beim Team", "status": "Offen"},
-    {"id": "I-05", "area": "insight", "prio": 1, "title": "Intelligence Export: ZIP, JSON, CSV, Bericht, Zeitplan, Aufbewahrung", "status": "Offen"},
-    {"id": "I-06", "area": "insight", "prio": 1, "title": "Intelligence Export: Datenschutzfilter und Prüfung vor der Freigabe", "status": "Offen"},
-    {"id": "I-07", "area": "insight", "prio": 1, "title": "Intelligence Export: widerrufbarer Lesezugang mit Frist und Protokoll", "status": "Offen"},
-    {"id": "I-08", "area": "insight", "prio": 1, "title": "Betriebsübersicht: Server, Datenbank, Backup, Dienste, Schwellen, Verlauf", "status": "Offen"},
-    {"id": "I-09", "area": "insight", "prio": 2, "title": "Rechtliche Prüfung der Nutzungsstatistik", "status": "Extern blockiert", "note": "fachliche Prüfung, Datenschutzerklärung"},
-    {"id": "B-01", "area": "old", "prio": 1, "title": "Mobile Darstellung nach 0.8.3 (BUG-001)", "status": "Getestet", "note": "in drei Browser-Engines nachgestellt; Abnahme auf dem iPhone des Betreibers offen"},
-    {"id": "B-02", "area": "old", "prio": 2, "title": "Safe Zone: Technik", "status": "Getestet", "note": "abgeschaltet"},
-    {"id": "B-03", "area": "old", "prio": 2, "title": "Safe Zone: Aufnahmeverfahren, Personen, Recht", "status": "Extern blockiert", "note": "[Liste zur Freigabe](PROTECTED_SPACES.md#freigabe)"},
-    {"id": "B-04", "area": "old", "prio": 2, "title": "Nachweise von Alter und Identität: Anbieter", "status": "Extern blockiert", "note": "Auswahl, Vertrag, rechtliche Prüfung; Schnittstelle vorhanden, abgeschaltet"},
-    {"id": "B-05", "area": "old", "prio": 2, "title": "Schutz sensibler Räume", "status": "Getestet", "note": "serverseitig, auch vor dem Team"},
-    {"id": "B-06", "area": "old", "prio": 2, "title": "Council, Meldungen, Widersprüche, Beschwerden", "status": "Getestet"},
-    {"id": "B-07", "area": "old", "prio": 2, "title": "Moderationsteam und Probelauf", "status": "Extern blockiert", "note": "Personen"},
-    {"id": "B-08", "area": "old", "prio": 2, "title": "Rollen, Ranks, Anerkennung", "status": "Getestet", "note": "Aufstieg nur durch geprüfte Beiträge"},
-    {"id": "B-09", "area": "old", "prio": 3, "title": "Signal mit Verkehrsmeldungen", "status": "Getestet", "note": "abgeschaltet bis zur redaktionellen Freigabe"},
-    {"id": "B-10", "area": "old", "prio": 3, "title": "Mini-Spiele in privaten Chats", "status": "Getestet", "note": "abgeschaltet bis zur Erprobung"},
-    {"id": "B-11", "area": "old", "prio": 2, "title": "Termine und Erinnerungen", "status": "Getestet"},
-    {"id": "B-12", "area": "old", "prio": 2, "title": "Mitteilungen und Push", "status": "Implementiert", "note": "Push auf echten Geräten offen"},
-    {"id": "B-13", "area": "old", "prio": 2, "title": "Passkeys und zweiter Faktor", "status": "Getestet", "note": "echte Geräte offen"},
-    {"id": "B-14", "area": "old", "prio": 3, "title": "Private Bilder", "status": "Getestet", "note": "abgeschaltet bis zur Freigabe"},
-    {"id": "B-15", "area": "old", "prio": 2, "title": "Barrierefreiheit", "status": "In Bearbeitung", "note": "axe und Tastatur ohne Befund; Screenreader auf echten Geräten offen"},
-    {"id": "B-16", "area": "old", "prio": 3, "title": "CSS zusammenführen", "status": "In Bearbeitung"},
-    {"id": "B-17", "area": "old", "prio": 2, "title": "Suche im gesamten Verlauf", "status": "Getestet", "note": "p95 65 ms bei 1 Mio. Nachrichten; Wortteile nur in den letzten 5.000"},
-    {"id": "B-18", "area": "old", "prio": 1, "title": "Backup, Wiederherstellung, Rollback", "status": "Getestet", "note": "in der CI; Probe auf dem VPS offen"},
-    {"id": "B-19", "area": "old", "prio": 1, "title": "Alarm nach außen", "status": "Implementiert", "note": "Rest auf dem VPS: ALERT_URL"},
-    {"id": "B-20", "area": "old", "prio": 1, "title": "Rechtstexte", "status": "Extern blockiert", "note": "Entwürfe liegen vor"},
-    {"id": "B-21", "area": "old", "prio": 1, "title": "Unabhängige Sicherheitsprüfung", "status": "Extern blockiert"},
-    {"id": "B-22", "area": "old", "prio": 1, "title": "Leistung auf dem VPS", "status": "Extern blockiert", "note": "in nachgebildeten Grenzen gemessen, nicht auf dem Server"},
-    {"id": "B-23", "area": "old", "prio": 2, "title": "Vereinzelter Zeitablauf im Browsertest der Safe Zone", "status": "Offen", "note": "einmal lokal gesehen"},
-    {"id": "B-24", "area": "old", "prio": 3, "title": "Mehrere Server", "status": "Zurückgestellt", "note": "derzeit nicht nötig"},
-    {"id": "B-25", "area": "old", "prio": 3, "title": "Store-Apps", "status": "Zurückgestellt", "note": "derzeit nicht nötig"},
-    {"id": "B-26", "area": "old", "prio": 2, "title": "Test mit fünf Personen, Probe des Handbuchs durch eine zweite Person", "status": "Extern blockiert", "note": "Personen"},
-    {"id": "Q-01", "area": "qa", "prio": 1, "title": "Server-, Browser- und Oberflächentests für alle neuen Bereiche", "status": "Offen"},
-    {"id": "Q-02", "area": "qa", "prio": 1, "title": "Update 0.8.3 auf 0.9.0, Rollback, Wiederherstellung", "status": "Offen"},
-    {"id": "Q-03", "area": "qa", "prio": 1, "title": "Last, Dauerlauf und Speicher unter Grenzen des VPS", "status": "Offen"},
-    {"id": "Q-04", "area": "qa", "prio": 1, "title": "Übergabe an Codex, Betriebsunterlagen, Paket mit Prüfsumme", "status": "Offen"}
+    {
+      "id": "G-01",
+      "area": "base",
+      "prio": 1,
+      "title": "Bestandsaufnahme und zentrale Aufgabenmatrix",
+      "status": "Getestet",
+      "note": "diese Datei; `npm run tasks -- --check` in der CI"
+    },
+    {
+      "id": "G-02",
+      "area": "base",
+      "prio": 1,
+      "title": "Migration 004, vorwärts, 0.8.3 bleibt darauf lauffähig",
+      "status": "Getestet",
+      "note": "Servertests und Update-Job der CI mit dem echten Release 0.8.3"
+    },
+    {
+      "id": "G-03",
+      "area": "base",
+      "prio": 1,
+      "title": "Rollen und Rechte für Post, Datenschutz, Sicherheit, Newsletter, Auswertung",
+      "status": "Getestet",
+      "note": "Tabelle wird gegen den Code geprüft: permission-matrix.md"
+    },
+    {
+      "id": "G-04",
+      "area": "base",
+      "prio": 1,
+      "title": "Auskunft und Löschung für alle neuen personenbezogenen Tabellen",
+      "status": "Getestet",
+      "note": "Servertest über alle neuen Tabellen; Widerspruch löscht gezählte Tage"
+    },
+    {
+      "id": "G-05",
+      "area": "base",
+      "prio": 1,
+      "title": "Startgröße der App unter 120 kB, neue Bereiche nur bei Bedarf",
+      "status": "Getestet",
+      "note": "117,2 kB, Grenze im Build geprüft"
+    },
+    {
+      "id": "G-06",
+      "area": "base",
+      "prio": 1,
+      "title": "Korrekturen aus 0.8.3 an Service Worker, Cache und Safari erhalten",
+      "status": "Getestet",
+      "note": "update.spec, mobile.spec in drei Engines"
+    },
+    {
+      "id": "M-01",
+      "area": "mail",
+      "prio": 1,
+      "title": "Versand über Resend mit dauerhafter Warteschlange, Wiederholung, ohne Doppelversand",
+      "status": "Getestet",
+      "note": "gegen nachgebautes Resend geprüft; echter Versand offen (M-07)"
+    },
+    {
+      "id": "M-02",
+      "area": "mail",
+      "prio": 1,
+      "title": "HTML- und Textvorlagen im Design von ONYVIQ",
+      "status": "Getestet",
+      "note": "Darstellung in echten Mailprogrammen offen"
+    },
+    {
+      "id": "M-03",
+      "area": "mail",
+      "prio": 1,
+      "title": "Signierte Webhooks: Zustellung, Rückläufer, Beschwerden",
+      "status": "Getestet",
+      "note": "gegen nachgebautes Resend geprüft; echter Versand offen (M-07); Sperren im Council aufhebbar"
+    },
+    {
+      "id": "M-04",
+      "area": "mail",
+      "prio": 1,
+      "title": "Änderung der E-Mail-Adresse und Sicherheitsmails",
+      "status": "Getestet",
+      "note": "gegen nachgebautes Resend geprüft; echter Versand offen (M-07)"
+    },
+    {
+      "id": "M-05",
+      "area": "mail",
+      "prio": 1,
+      "title": "Testbetrieb ohne Versand an echte Personen",
+      "status": "Getestet",
+      "note": "MAIL_MODE=test"
+    },
+    {
+      "id": "M-06",
+      "area": "mail",
+      "prio": 1,
+      "title": "Einladung per E-Mail, Betriebswarnungen, freiwillige Zusammenfassung",
+      "status": "Getestet",
+      "note": "gegen nachgebautes Resend geprüft; echter Versand offen (M-07)"
+    },
+    {
+      "id": "M-07",
+      "area": "mail",
+      "prio": 1,
+      "title": "Resend-Konto: API-Schlüssel, DNS, Webhook, Empfang",
+      "status": "Extern blockiert",
+      "note": "Betreiber und Codex, siehe RESEND.md"
+    },
+    {
+      "id": "C-01",
+      "area": "desk",
+      "prio": 1,
+      "title": "Posteingang im Council: Empfang, Antworten, Entwürfe, Suche, Archiv, Spam",
+      "status": "Getestet",
+      "note": "gegen nachgebautes Resend geprüft; echter Empfang offen (M-07)"
+    },
+    {
+      "id": "C-02",
+      "area": "desk",
+      "prio": 1,
+      "title": "Postfächer mit eigenen Rechten, vertrauliche Postfächer mit Protokoll",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "C-03",
+      "area": "desk",
+      "prio": 1,
+      "title": "Sichere Anzeige und kontrollierte Anhänge",
+      "status": "Getestet",
+      "note": "nur Text, feste Dateitypen; keine Virenprüfung"
+    },
+    {
+      "id": "C-04",
+      "area": "desk",
+      "prio": 1,
+      "title": "Zuweisung, interne Notizen, Status, Eingangsbestätigung, Statistik",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "C-05",
+      "area": "desk",
+      "prio": 1,
+      "title": "Support-Tickets für Mitglieder und aus E-Mails",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "C-06",
+      "area": "desk",
+      "prio": 2,
+      "title": "Bearbeitungszeiten und wiederkehrende Probleme",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "N-01",
+      "area": "news",
+      "prio": 2,
+      "title": "Newsletter: Einwilligung mit Double-Opt-in und Nachweis, Abmeldung",
+      "status": "Getestet",
+      "note": "abgeschaltet bis N-04"
+    },
+    {
+      "id": "N-02",
+      "area": "news",
+      "prio": 2,
+      "title": "Newsletter: Entwurf, Vorschau, Testversand, Freigabe, Planung, Statistik",
+      "status": "Getestet",
+      "note": "abgeschaltet bis N-04"
+    },
+    {
+      "id": "N-03",
+      "area": "news",
+      "prio": 2,
+      "title": "Ankündigungen in der App, getrennt vom Newsletter",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "N-04",
+      "area": "news",
+      "prio": 2,
+      "title": "Rechtliche Prüfung von Einwilligungstext und Impressum",
+      "status": "Extern blockiert",
+      "note": "fachliche Prüfung"
+    },
+    {
+      "id": "U-01",
+      "area": "user",
+      "prio": 1,
+      "title": "Assistent nach der Registrierung, überspringbar und wieder aufrufbar",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "U-02",
+      "area": "user",
+      "prio": 1,
+      "title": "Räume: aktiv, zuletzt besucht, stumm, Filter, auch bei mehreren hundert Räumen",
+      "status": "Getestet",
+      "note": "mit 300 künstlichen Räumen geprüft"
+    },
+    {
+      "id": "U-03",
+      "area": "user",
+      "prio": 2,
+      "title": "Themenwelten vervollständigt ohne doppelte Räume",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "U-04",
+      "area": "user",
+      "prio": 2,
+      "title": "Freiwillige regionale Angaben, nie öffentlich",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "U-05",
+      "area": "user",
+      "prio": 1,
+      "title": "Installationsassistent je Gerät und Browser",
+      "status": "Implementiert",
+      "note": "Erkennung für 15 Geräte und Browser geprüft; Schritte auf echten Geräten offen"
+    },
+    {
+      "id": "U-06",
+      "area": "user",
+      "prio": 2,
+      "title": "Wünsche: vorschlagen, abstimmen, verfolgen; Prüfung im Council",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "U-07",
+      "area": "user",
+      "prio": 3,
+      "title": "Weitere Sprachen",
+      "status": "Zurückgestellt",
+      "note": "nur sinnvoll mit übersetzten Rechtstexten und mehrsprachiger Moderation; Oberfläche liegt vollständig im Quelltext vor"
+    },
+    {
+      "id": "I-01",
+      "area": "insight",
+      "prio": 1,
+      "title": "Insights: Besuche, aktive Konten, Rückkehr, Registrierung, Einstieg",
+      "status": "Getestet",
+      "note": "Bedeutung und Grenzen: INSIGHTS.md"
+    },
+    {
+      "id": "I-02",
+      "area": "insight",
+      "prio": 1,
+      "title": "Insights: Geräte, Browser, Versionen, App-Nutzung, Technik",
+      "status": "Getestet",
+      "note": "Bedeutung und Grenzen: INSIGHTS.md"
+    },
+    {
+      "id": "I-03",
+      "area": "insight",
+      "prio": 1,
+      "title": "Insights: Räume, Themen und Regionen, nur zusammengefasst",
+      "status": "Getestet",
+      "note": "Bedeutung und Grenzen: INSIGHTS.md"
+    },
+    {
+      "id": "I-04",
+      "area": "insight",
+      "prio": 2,
+      "title": "Begründete Empfehlungen, Entscheidung bleibt beim Team",
+      "status": "Getestet",
+      "note": "Bedeutung und Grenzen: INSIGHTS.md"
+    },
+    {
+      "id": "I-05",
+      "area": "insight",
+      "prio": 1,
+      "title": "Intelligence Export: ZIP, JSON, CSV, Bericht, Zeitplan, Aufbewahrung",
+      "status": "Getestet",
+      "note": "INTELLIGENCE_EXPORT.md"
+    },
+    {
+      "id": "I-06",
+      "area": "insight",
+      "prio": 1,
+      "title": "Intelligence Export: Datenschutzfilter und Prüfung vor der Freigabe",
+      "status": "Getestet",
+      "note": "Namen in freien Titeln sind technisch nicht sicher erkennbar"
+    },
+    {
+      "id": "I-07",
+      "area": "insight",
+      "prio": 1,
+      "title": "Intelligence Export: widerrufbarer Lesezugang mit Frist und Protokoll",
+      "status": "Getestet",
+      "note": "–"
+    },
+    {
+      "id": "I-08",
+      "area": "insight",
+      "prio": 1,
+      "title": "Betriebsübersicht: Server, Datenbank, Backup, Dienste, Schwellen, Verlauf",
+      "status": "Getestet",
+      "note": "Werte des echten Servers offen"
+    },
+    {
+      "id": "I-09",
+      "area": "insight",
+      "prio": 2,
+      "title": "Rechtliche Prüfung der Nutzungsstatistik",
+      "status": "Extern blockiert",
+      "note": "fachliche Prüfung, Datenschutzerklärung"
+    },
+    {
+      "id": "B-01",
+      "area": "old",
+      "prio": 1,
+      "title": "Mobile Darstellung nach 0.8.3 (BUG-001)",
+      "status": "Getestet",
+      "note": "in drei Browser-Engines nachgestellt; Abnahme auf dem iPhone des Betreibers offen"
+    },
+    {
+      "id": "B-02",
+      "area": "old",
+      "prio": 2,
+      "title": "Safe Zone: Technik",
+      "status": "Getestet",
+      "note": "abgeschaltet"
+    },
+    {
+      "id": "B-03",
+      "area": "old",
+      "prio": 2,
+      "title": "Safe Zone: Aufnahmeverfahren, Personen, Recht",
+      "status": "Extern blockiert",
+      "note": "[Liste zur Freigabe](PROTECTED_SPACES.md#freigabe)"
+    },
+    {
+      "id": "B-04",
+      "area": "old",
+      "prio": 2,
+      "title": "Nachweise von Alter und Identität: Anbieter",
+      "status": "Extern blockiert",
+      "note": "Auswahl, Vertrag, rechtliche Prüfung; Schnittstelle vorhanden, abgeschaltet"
+    },
+    {
+      "id": "B-05",
+      "area": "old",
+      "prio": 2,
+      "title": "Schutz sensibler Räume",
+      "status": "Getestet",
+      "note": "serverseitig, auch vor dem Team"
+    },
+    {
+      "id": "B-06",
+      "area": "old",
+      "prio": 2,
+      "title": "Council, Meldungen, Widersprüche, Beschwerden",
+      "status": "Getestet"
+    },
+    {
+      "id": "B-07",
+      "area": "old",
+      "prio": 2,
+      "title": "Moderationsteam und Probelauf",
+      "status": "Extern blockiert",
+      "note": "Personen"
+    },
+    {
+      "id": "B-08",
+      "area": "old",
+      "prio": 2,
+      "title": "Rollen, Ranks, Anerkennung",
+      "status": "Getestet",
+      "note": "Aufstieg nur durch geprüfte Beiträge"
+    },
+    {
+      "id": "B-09",
+      "area": "old",
+      "prio": 3,
+      "title": "Signal mit Verkehrsmeldungen",
+      "status": "Getestet",
+      "note": "abgeschaltet bis zur redaktionellen Freigabe"
+    },
+    {
+      "id": "B-10",
+      "area": "old",
+      "prio": 3,
+      "title": "Mini-Spiele in privaten Chats",
+      "status": "Getestet",
+      "note": "abgeschaltet bis zur Erprobung"
+    },
+    {
+      "id": "B-11",
+      "area": "old",
+      "prio": 2,
+      "title": "Termine und Erinnerungen",
+      "status": "Getestet"
+    },
+    {
+      "id": "B-12",
+      "area": "old",
+      "prio": 2,
+      "title": "Mitteilungen und Push",
+      "status": "Implementiert",
+      "note": "Push auf echten Geräten offen"
+    },
+    {
+      "id": "B-13",
+      "area": "old",
+      "prio": 2,
+      "title": "Passkeys und zweiter Faktor",
+      "status": "Getestet",
+      "note": "echte Geräte offen"
+    },
+    {
+      "id": "B-14",
+      "area": "old",
+      "prio": 3,
+      "title": "Private Bilder",
+      "status": "Getestet",
+      "note": "abgeschaltet bis zur Freigabe"
+    },
+    {
+      "id": "B-15",
+      "area": "old",
+      "prio": 2,
+      "title": "Barrierefreiheit",
+      "status": "In Bearbeitung",
+      "note": "axe und Tastatur ohne Befund; Screenreader auf echten Geräten offen"
+    },
+    {
+      "id": "B-16",
+      "area": "old",
+      "prio": 3,
+      "title": "CSS zusammenführen",
+      "status": "Getestet",
+      "note": "keine ungenutzten Klassen mehr; weiteres Zusammenlegen ohne erkennbaren Nutzen"
+    },
+    {
+      "id": "B-17",
+      "area": "old",
+      "prio": 2,
+      "title": "Suche im gesamten Verlauf",
+      "status": "Getestet",
+      "note": "p95 65 ms bei 1 Mio. Nachrichten; Wortteile nur in den letzten 5.000"
+    },
+    {
+      "id": "B-18",
+      "area": "old",
+      "prio": 1,
+      "title": "Backup, Wiederherstellung, Rollback",
+      "status": "Getestet",
+      "note": "in der CI; Probe auf dem VPS offen"
+    },
+    {
+      "id": "B-19",
+      "area": "old",
+      "prio": 1,
+      "title": "Alarm nach außen",
+      "status": "Implementiert",
+      "note": "Rest auf dem VPS: ALERT_URL"
+    },
+    {
+      "id": "B-20",
+      "area": "old",
+      "prio": 1,
+      "title": "Rechtstexte",
+      "status": "Extern blockiert",
+      "note": "Entwürfe liegen vor"
+    },
+    {
+      "id": "B-21",
+      "area": "old",
+      "prio": 1,
+      "title": "Unabhängige Sicherheitsprüfung",
+      "status": "Extern blockiert"
+    },
+    {
+      "id": "B-22",
+      "area": "old",
+      "prio": 1,
+      "title": "Leistung auf dem VPS",
+      "status": "Extern blockiert",
+      "note": "in nachgebildeten Grenzen gemessen, nicht auf dem Server"
+    },
+    {
+      "id": "B-23",
+      "area": "old",
+      "prio": 2,
+      "title": "Vereinzelter Zeitablauf im Browsertest der Safe Zone",
+      "status": "Offen",
+      "note": "einmal lokal gesehen"
+    },
+    {
+      "id": "B-24",
+      "area": "old",
+      "prio": 3,
+      "title": "Mehrere Server",
+      "status": "Zurückgestellt",
+      "note": "derzeit nicht nötig"
+    },
+    {
+      "id": "B-25",
+      "area": "old",
+      "prio": 3,
+      "title": "Store-Apps",
+      "status": "Zurückgestellt",
+      "note": "derzeit nicht nötig"
+    },
+    {
+      "id": "B-26",
+      "area": "old",
+      "prio": 2,
+      "title": "Test mit fünf Personen, Probe des Handbuchs durch eine zweite Person",
+      "status": "Extern blockiert",
+      "note": "Personen"
+    },
+    {
+      "id": "Q-01",
+      "area": "qa",
+      "prio": 1,
+      "title": "Server-, Browser- und Oberflächentests für alle neuen Bereiche",
+      "status": "Offen"
+    },
+    {
+      "id": "Q-02",
+      "area": "qa",
+      "prio": 1,
+      "title": "Update 0.8.3 auf 0.9.0, Rollback, Wiederherstellung",
+      "status": "Offen"
+    },
+    {
+      "id": "Q-03",
+      "area": "qa",
+      "prio": 1,
+      "title": "Last, Dauerlauf und Speicher unter Grenzen des VPS",
+      "status": "Offen"
+    },
+    {
+      "id": "Q-04",
+      "area": "qa",
+      "prio": 1,
+      "title": "Übergabe an Codex, Betriebsunterlagen, Paket mit Prüfsumme",
+      "status": "Offen"
+    }
   ]
 }
