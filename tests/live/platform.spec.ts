@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import pg from 'pg';
-import { arrive, linkIn, liveEnv, mailTo, person, team, uniqueNick } from './helpers';
+import { arrive, linkIn, liveEnv, mailTo, person, team, test, uniqueNick } from './helpers';
 import { sideways } from './sideways';
 
 /** The new parts of the Council against the real server. Resend is replaced by a stand-in. */

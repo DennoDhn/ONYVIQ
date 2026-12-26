@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
-import { chromium, expect, type Browser, type Page } from '@playwright/test';
+import { chromium, expect, test as base, type Browser, type Page } from '@playwright/test';
 import { totp } from '../../server/src/crypto';
 
 export const PASSWORD = 'kupfer-regen-tasse';
@@ -16,6 +16,18 @@ export const cli = (args: string[], input?: string) => execFileSync(process.exec
 export const code = (secret: string, at = Date.now()) => totp(secret, Math.floor(at / 30_000));
 
 let desk: Promise<Browser> | undefined;
+
+/** The people of the test before leave first: their pages would go on working, and a report would show one of them. */
+export const test = base.extend<{ room: void }>({
+  room: [
+    async ({ browser }, use) => {
+      const left = [...browser.contexts(), ...((await desk)?.contexts() ?? [])];
+      await Promise.all(left.map((c) => c.close()));
+      await use();
+    },
+    { auto: true },
+  ],
+});
 let n = 0;
 export const uniqueNick = (base: string) => `${base}${process.pid % 1000}${n++}`;
 

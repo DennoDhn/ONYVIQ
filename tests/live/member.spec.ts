@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, linkIn, mailTo, newPerson, person, register, uniqueNick } from './helpers';
+import { expect, type Page } from '@playwright/test';
+import { linkIn, mailTo, newPerson, PASSWORD, person, register, test, uniqueNick } from './helpers';
 import { sideways } from './sideways';
 
 /** What members use since 0.9, in all three engines. Mail goes to a stand-in on this machine. */

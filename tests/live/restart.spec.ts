@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { liveEnv, person, row, send, uniqueNick } from './helpers';
+import { expect } from '@playwright/test';
+import { liveEnv, person, row, send, test, uniqueNick } from './helpers';
 
 test('a restart of the server is announced and survived without loss', async ({ browser }) => {
   const an = uniqueNick('Eiche');

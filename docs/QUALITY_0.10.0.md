@@ -9,8 +9,8 @@ Stand 26.12.2026. Alle Ergebnisse stammen aus Entwicklungsumgebung und CI, mit k
 | Lint, TypeScript strict, Aufgabenmatrix | ohne Befund |
 | Unit-Tests | 141 von 141 |
 | Server, API und Datenbank an PostgreSQL 16 | 207 von 207 |
-| Demo im Browser, Telefon und Desktop | @DEMO@ |
-| Live-App, Chromium | @CR@ |
+| Demo im Browser, Telefon und Desktop | 95 bestanden, 3 übersprungen (nur für die andere Bildschirmgröße) |
+| Live-App, Chromium | 57 von 57 |
 | Live-App, WebKit (Engine von Safari) | @WK@ |
 | Live-App, Firefox | @FF@ |
 | CI | @CI@ |

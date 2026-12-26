@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
-import { fileReport, PASSWORD, actions, cli, code, newPerson, person, row, send, uniqueNick } from './helpers';
+import { expect } from '@playwright/test';
+import { actions, cli, code, fileReport, newPerson, PASSWORD, person, row, send, test, uniqueNick } from './helpers';
 
 test('registration needs a valid invitation and refuses minors without storing anything', async ({ browser }) => {
   const page = await newPerson(browser);

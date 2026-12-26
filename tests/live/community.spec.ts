@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import pg from 'pg';
-import { PASSWORD, addPasskey, liveEnv, mailTo, newPerson, person, register, row, send, team, uniqueNick, virtualDevice } from './helpers';
+import { addPasskey, liveEnv, mailTo, newPerson, PASSWORD, person, register, row, send, team, test, uniqueNick, virtualDevice } from './helpers';
 
 const clean = async (page: Page, where: string) => {
   await page.waitForTimeout(350);

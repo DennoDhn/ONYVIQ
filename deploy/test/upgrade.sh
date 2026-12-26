@@ -19,7 +19,7 @@ post anna "vor dem Update" >/dev/null
 printf 'kupfer-regen-tasse\n' | onyviq create-owner --email owner@example.org --nick Leuchtturm >/dev/null
 req anna PATCH /prefs '{"theme":"platin","notifyMentions":false}' >/dev/null
 # Settings of the person, roles of the team and the file of the operator: the same before and after.
-prefs() { req anna GET /bootstrap | jq -c '[.prefs.theme, .prefs.notifyMentions, .prefs.fontScale]'; }
+prefs() { req anna GET /bootstrap | jq -c '[.me.prefs.theme, .me.prefs.notifyMentions, .me.prefs.fontScale]'; }
 roles() { (cd / && runuser -u postgres -- psql -qtA onyviq -c "select p.nick, g.role from role_grants g join profiles p on p.user_id = g.user_id where g.revoked_at is null order by 1, 2"); }
 equal "Einstellung vor dem Update" "$(prefs)" '["platin",false,1]'
 settings=$(sha256sum </etc/onyviq/onyviq.env)

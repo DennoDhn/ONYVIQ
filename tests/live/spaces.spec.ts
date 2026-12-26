@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import pg from 'pg';
-import { expect, test, type Page } from '@playwright/test';
-import { liveEnv, newPerson, person, row, send, team, uniqueNick } from './helpers';
+import { expect, type Page } from '@playwright/test';
+import { liveEnv, newPerson, person, row, send, team, test, uniqueNick } from './helpers';
 
 const clean = async (page: Page, where: string) => {
   await page.waitForTimeout(400);

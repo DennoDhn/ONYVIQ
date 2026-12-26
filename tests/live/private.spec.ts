@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { person, row, send, uniqueNick } from './helpers';
+import { expect } from '@playwright/test';
+import { person, row, send, test, uniqueNick } from './helpers';
 
 test('private messages need consent, and a block ends them', async ({ browser }) => {
   const [an, bn] = [uniqueNick('Fjord'), uniqueNick('Ginster')];

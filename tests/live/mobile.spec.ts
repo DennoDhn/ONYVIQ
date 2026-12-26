@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import pg from 'pg';
-import { PASSWORD, code, liveEnv, newInvite, register, row, send, uniqueNick } from './helpers';
+import { code, liveEnv, newInvite, PASSWORD, register, row, send, test, uniqueNick } from './helpers';
 import { SIZES, pushStart, sideways, watchSideways } from './sideways';
 
 /** Phones: nothing can be pushed sideways, nothing stands outside the screen, no field makes iOS zoom. */

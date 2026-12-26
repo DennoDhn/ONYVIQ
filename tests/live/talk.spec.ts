@@ -1,5 +1,5 @@
-import { expect, test, type Browser } from '@playwright/test';
-import { actions, person, row, send, uniqueNick } from './helpers';
+import { expect, type Browser } from '@playwright/test';
+import { actions, person, row, send, test, uniqueNick } from './helpers';
 
 test('two people talk in the global chat: send, reply, react, edit, delete, search', async ({ browser }) => {
   const [an, bn] = [uniqueNick('Anker'), uniqueNick('Birke')];

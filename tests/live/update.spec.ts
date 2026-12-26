@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
-import { register, uniqueNick } from './helpers';
+import { expect, type Page } from '@playwright/test';
+import { register, test, uniqueNick } from './helpers';
 import { Site, nextRelease } from './release';
 
 /**

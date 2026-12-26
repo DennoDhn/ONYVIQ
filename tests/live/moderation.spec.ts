@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
-import { actions, fileReport, person, row, send, team, uniqueNick } from './helpers';
+import { expect } from '@playwright/test';
+import { actions, fileReport, person, row, send, team, test, uniqueNick } from './helpers';
 
 test('a moderator works a report off, the person concerned objects, somebody else decides', async ({ browser }) => {
   test.setTimeout(150_000);
