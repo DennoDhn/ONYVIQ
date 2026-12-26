@@ -120,6 +120,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (c.RESEND_API_KEY && c.SMTP_URL) problems.push('Entweder RESEND_API_KEY oder SMTP_URL, nicht beides');
   if ((c.RESEND_API_KEY || c.SMTP_URL) && !/^([^<>\r\n]{1,60}<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/.test(c.MAIL_FROM)) problems.push('MAIL_FROM fehlt oder ist keine Adresse');
   if (c.MAIL_MODE === 'test' && (c.RESEND_API_KEY || c.SMTP_URL) && !c.MAIL_TEST_TO) problems.push('MAIL_MODE=test braucht MAIL_TEST_TO');
+  // A forgotten line must not mean real recipients.
+  if (live && c.RESEND_API_KEY && !cleaned.MAIL_MODE) problems.push('MAIL_MODE fehlt: test oder live angeben');
   if (live && c.RESEND_API_URL !== 'https://api.resend.com') problems.push('RESEND_API_URL ist nur für Tests');
   if (c.VAPID_PUBLIC_KEY && (!c.VAPID_PRIVATE_KEY || !c.VAPID_SUBJECT)) problems.push('VAPID_PRIVATE_KEY und VAPID_SUBJECT fehlen');
   if (problems.length) throw new Error(`Konfiguration abgelehnt: ${problems.join('; ')}`);

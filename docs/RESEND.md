@@ -58,7 +58,7 @@ sudo onyviq check-config && sudo systemctl restart onyviq
 |---|---|
 | `MAIL_FROM` | Absender der Kontomails, in Anführungszeichen |
 | `MAIL_DOMAIN` | Domain der Postfächer; leer: die von `MAIL_FROM` |
-| `MAIL_MODE` | `test`: **jede** E-Mail geht an `MAIL_TEST_TO`, Betreff beginnt mit „[Test]“. `live`: echte Empfänger. **Fehlt die Zeile, gilt `live`** |
+| `MAIL_MODE` | `test`: **jede** E-Mail geht an `MAIL_TEST_TO`, Betreff beginnt mit „[Test]“. `live`: echte Empfänger. Mit Resend-Schlüssel Pflicht, ohne die Zeile startet der Server nicht |
 | `MAIL_DAILY_LIMIT` | Tagesgrenze des Tarifs, 0 = keine. Newsletter dürfen höchstens 60 Prozent davon nutzen |
 | `MAIL_PER_SECOND` | Tempo der Übergabe, voreingestellt 2 |
 | `OPS_MAIL_TO` | Empfänger von Betriebswarnungen, höchstens eine je Ursache in sechs Stunden |

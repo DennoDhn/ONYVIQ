@@ -22,6 +22,12 @@ describe('configuration', () => {
     ['production without legal pages', { APP_ENV: 'production' }],
     ['short secret', { APP_SECRET: 'short' }],
   ])('refuses %s', (_n, patch) => expect(() => loadConfig({ ...base, ...patch })).toThrow());
+  it('wants to be told whether mail goes to real people', () => {
+    const resend = { ...base, RESEND_API_KEY: 're_synthetic_key_0001', MAIL_FROM: 'a@example.org' };
+    expect(() => loadConfig(resend)).toThrow('MAIL_MODE fehlt');
+    expect(loadConfig({ ...resend, MAIL_MODE: 'live' }).MAIL_MODE).toBe('live');
+    expect(() => loadConfig({ ...resend, MAIL_MODE: 'test' })).toThrow('MAIL_TEST_TO');
+  });
   it('never prints values', () => {
     try {
       loadConfig({ ...base, APP_SECRET: 'geheim-123' });

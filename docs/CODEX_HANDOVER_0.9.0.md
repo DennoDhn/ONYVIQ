@@ -55,7 +55,7 @@ Bestehende Einstellungsdateien bleiben unverändert, fehlende Zeilen haben Vorei
 | `FEATURE_NEWSLETTER` | `false`, **so lassen** bis zur rechtlichen Prüfung |
 | `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` | leer, keine E-Mail |
 | `MAIL_FROM`, `MAIL_DOMAIN` | leer |
-| `MAIL_MODE`, `MAIL_TEST_TO` | **`live`**, deshalb beim ersten Eintragen des Schlüssels `MAIL_MODE=test` mitsetzen |
+| `MAIL_MODE`, `MAIL_TEST_TO` | keine; mit Resend-Schlüssel Pflicht, zuerst `MAIL_MODE=test` |
 | `MAIL_DAILY_LIMIT`, `MAIL_PER_SECOND` | 100, 2 |
 | `OPS_MAIL_TO` | leer |
 | `MAIL_RETENTION_DAYS`, `TICKET_RETENTION_DAYS` | 365 |
