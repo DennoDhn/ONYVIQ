@@ -18,6 +18,6 @@ test('moderator resolves a case and the audit records it', async ({ page }) => {
   await dialog.getByRole('button', { name: /und abschließen/ }).click();
   await expect(dialog).toContainText('Gelöst');
   await page.keyboard.press('Escape');
-  await page.getByRole('radio', { name: 'Audit' }).or(page.getByRole('button', { name: 'Audit' })).first().click();
+  await page.goto('./#/council/audit');
   await expect(page.getByText(/Werbung im Global Chat, erste Verwarnung/).first()).toBeVisible();
 });

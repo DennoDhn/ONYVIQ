@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The way from the release before to this one on a throw-away Ubuntu 24.04 machine, with the two real packages:
+# The way from an earlier release to this one on a throw-away Ubuntu 24.04 machine, with the two real packages:
 # update, rollback, update again, then the loss of the whole server and a new start from the backup.
 # NEVER run it on a server with real data.   sudo deploy/test/upgrade.sh <old.tar.gz> <new.tar.gz>
 # shellcheck source=helpers.sh
@@ -16,15 +16,30 @@ equal "Vorherige Version läuft" "$(version)" "$V0"
 A=$(register anna Anna)
 B=$(register bela Bela)
 post anna "vor dem Update" >/dev/null
+printf 'kupfer-regen-tasse\n' | onyviq create-owner --email owner@example.org --nick Leuchtturm >/dev/null
+req anna PATCH /prefs '{"theme":"platin","notifyMentions":false}' >/dev/null
+# Settings of the person, roles of the team and the file of the operator: the same before and after.
+prefs() { req anna GET /bootstrap | jq -c '[.prefs.theme, .prefs.notifyMentions, .prefs.fontScale]'; }
+roles() { (cd / && runuser -u postgres -- psql -qtA onyviq -c "select p.nick, g.role from role_grants g join profiles p on p.user_id = g.user_id where g.revoked_at is null order by 1, 2"); }
+equal "Einstellung vor dem Update" "$(prefs)" '["platin",false,1]'
+settings=$(sha256sum </etc/onyviq/onyviq.env)
 
 step "Update auf $V1"
 onyviq deploy "$after"
 equal "Neue Version" "$(version)" "$V1"
 equal "Sitzung und Daten bleiben" "$(texts anna)" "vor dem Update"
+equal "Persönliche Einstellungen bleiben" "$(prefs)" '["platin",false,1]'
+equal "Rechte bleiben" "$(roles)" "Leuchtturm|owner"
+equal "Einstellungen des Servers bleiben" "$(sha256sum </etc/onyviq/onyviq.env)" "$settings"
 cmp /etc/systemd/system/onyviq.service "$W/new/deploy/systemd/onyviq.service" && pass "Dienst nach Vorlage des neuen Releases"
 post bela "nach dem Update" >/dev/null
 # The settings of the server were written by the version before: everything new has to work with them.
 equal "Neue Bereiche ohne Handgriff" "$(req anna GET /config | jq -c '[.support, .wishes, .statistics, .newsletter, .mail]')" "[true,true,true,false,false]"
+equal "ModBOT an, Verkehr, Markt und Anzeigen aus" "$(req anna GET /config | jq -c '[.modbot, .traffic, .market, .ads]')" "[true,false,false,false]"
+equal "Offen bleibt geschlossen" "$(req anna GET /config | jq -c '[.signal, .games, .privateImages, .trust, .safeZone]')" "[false,false,false,false,false]"
+links() { req anna GET /dashboard | jq -c .layout.links; }
+req anna PUT /dashboard '{"tiles":["global","progress"],"links":["/notices"]}' >/dev/null
+equal "Mein ONYVIQ gespeichert" "$(links)" '["/notices"]'
 tickets() { req anna GET /tickets | jq -r '[.[].subject] | join("|")'; }
 req anna POST /tickets '{"category":"account","subject":"Frage nach dem Update","body":"Bleibt diese Anfrage auch erhalten?"}' >/dev/null
 equal "Anfrage an das Team" "$(tickets)" "Frage nach dem Update"
@@ -35,6 +50,7 @@ step "Zurück auf $V0"
 onyviq rollback
 equal "Vorherige Version" "$(version)" "$V0"
 equal "Auch neue Nachrichten bleiben" "$(texts anna)" "vor dem Update|nach dem Update"
+equal "Einstellungen und Rechte in der alten Version" "$(prefs) $(roles)" '["platin",false,1] Leuchtturm|owner'
 post anna "nach dem Rollback" >/dev/null
 
 step "Erneut auf $V1"
@@ -44,6 +60,7 @@ equal "Alle Daten" "$(texts bela)" "vor dem Update|nach dem Update|nach dem Roll
 systemctl is-active --quiet onyviq-backup.timer onyviq-health.timer && pass "Backup und Überwachung aktiv"
 
 equal "Anfragen überstehen den Rückweg" "$(tickets)" "Frage nach dem Update"
+equal "Mein ONYVIQ auch" "$(links)" '["/notices"]'
 
 step "Backup und Verlust des ganzen Servers"
 age-keygen -o "$W/key.txt" 2>/dev/null
@@ -66,6 +83,7 @@ equal "Rechte der Einstellungen" "$(stat -c '%U:%G %a' /etc/onyviq/onyviq.env)" 
 equal "Alle Daten" "$(texts bela)" "vor dem Update|nach dem Update|nach dem Rollback"
 equal "Dieselben Konten" "$(req anna GET /bootstrap | jq -r .profile.id) $(req bela GET /bootstrap | jq -r .profile.id)" "$A $B"
 equal "Anfragen aus dem Backup" "$(tickets)" "Frage nach dem Update"
+equal "Einstellungen, Rechte und Mein ONYVIQ aus dem Backup" "$(prefs) $(roles) $(links)" '["platin",false,1] Leuchtturm|owner ["/notices"]'
 post anna "auf dem neuen Server" >/dev/null
 equal "Schreiben geht weiter" "$(texts bela)" "vor dem Update|nach dem Update|nach dem Rollback|auf dem neuen Server"
 printf '\n\033[1;32mUpdate, Rollback und Neuanfang bestanden: %s → %s\033[0m\n' "$V0" "$V1"

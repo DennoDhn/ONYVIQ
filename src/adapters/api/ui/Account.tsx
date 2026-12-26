@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { ModBotIcon } from '../../../design/icons';
 import { BellRing, CompassIcon, Devices, Download, Fingerprint, IdeaIcon, Key, LogOut, Mail, NewsIcon, ShieldCheck, SupportIcon, Trash } from '../../../design/icons/more';
 import { PASSWORD_MIN } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';
@@ -135,7 +136,7 @@ function EmailSheet({ onClose }: { onClose: () => void }) {
 /** Region, help, taking part, mails, statistics. Between the settings and the account. */
 export function MoreSection() {
   const prefs = useApp((s) => s.prefs);
-  const { mail, support, wishes, newsletter, statistics } = useApp((s) => s.features);
+  const { mail, support, wishes, newsletter, statistics, modbot } = useApp((s) => s.features);
   const [region, setRegion] = useState(false);
   return (
     <>
@@ -145,6 +146,11 @@ export function MoreSection() {
       </Section>
       <Section title="Hilfe und Mitgestalten" id="sec-help">
         <div className="row-wrap">
+          {modbot && (
+            <Button icon={<ModBotIcon size={16} />} aria-haspopup="dialog" onClick={() => ui.askBot({ command: 'hilfe' })}>
+              ModBOT fragen
+            </Button>
+          )}
           {support && (
             <Button icon={<SupportIcon size={16} />} onClick={() => navigate('/support')}>
               Hilfe und Support

@@ -52,6 +52,10 @@ Einstellungen in `/etc/onyviq/onyviq.env`, danach `sudo onyviq check-config` und
 | `FEATURE_SIGNAL` | ONYVIQ Signal, voreingestellt aus, braucht `PUBLIC_RELEASE_APPROVED=true` |
 | `FEATURE_COMMUNITIES` | Themenwelten, Folgen, Raumanträge, voreingestellt an |
 | `FEATURE_SUPPORT`, `FEATURE_WISHES`, `FEATURE_INSIGHTS` | Anfragen, Wünsche, [Statistik](INSIGHTS.md), voreingestellt an |
+| `FEATURE_MODBOT` | ModBOT: Hilfe, Schutz und geführtes Melden, voreingestellt an. Aus: das Melden selbst bleibt |
+| `FEATURE_TRAFFIC` | Verkehrsmeldungen von Mitgliedern, voreingestellt aus |
+| `FEATURE_MARKET` | Marktplatz ohne Bezahlung, voreingestellt aus |
+| `FEATURE_ADS` | gekennzeichnete Anzeigen, voreingestellt aus, braucht `FEATURE_MARKET` und `PUBLIC_RELEASE_APPROVED=true` |
 | `FEATURE_NEWSLETTER` | Newsletter, voreingestellt aus |
 | `RESEND_…`, `MAIL_…`, `OPS_MAIL_TO` | E-Mail, siehe [RESEND.md](RESEND.md) |
 | `EXPORT_DIR`, `EXPORT_RETENTION_DAYS` | [Intelligence Export](INTELLIGENCE_EXPORT.md) |

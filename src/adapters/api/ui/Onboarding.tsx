@@ -125,7 +125,7 @@ function Interests({ onRegion }: { onRegion: (r: UserRegion | null) => void }) {
   const main = topics.filter((t) => !t.parentId && !t.areaId && !t.sensitive);
   return (
     <>
-      <p className="hint">Alles freiwillig. Themen, denen du folgst, sieht nur du. Sie bestimmen deine Vorschläge.</p>
+      <p className="hint">Alles freiwillig. Themen, denen du folgst, sieht nur du. Sie bestimmen deine Vorschläge, auch auf „Mein ONYVIQ“.</p>
       <div className="chips chips--lg">
         {main.map((t) => (
           <Chip key={t.id} selected={follows.includes(t.id)} onClick={() => void followTopic(t.id, !follows.includes(t.id))}>

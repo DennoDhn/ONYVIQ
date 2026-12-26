@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
-import { expect, type Browser, type Page } from '@playwright/test';
+import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { totp } from '../../server/src/crypto';
 
 export const PASSWORD = 'kupfer-regen-tasse';
@@ -15,6 +15,7 @@ export const liveEnv = () => JSON.parse(readFileSync('node_modules/.tmp/e2e/env.
 export const cli = (args: string[], input?: string) => execFileSync(process.execPath, ['dist-server/cli.mjs', ...args], { env: liveEnv().env, input, encoding: 'utf8' }).trim();
 export const code = (secret: string, at = Date.now()) => totp(secret, Math.floor(at / 30_000));
 
+let desk: Promise<Browser> | undefined;
 let n = 0;
 export const uniqueNick = (base: string) => `${base}${process.pid % 1000}${n++}`;
 
@@ -54,7 +55,8 @@ export async function person(browser: Browser, nick: string) {
 
 /** A person with a team role and a passkey as second factor. The role is set directly in the test database. */
 export async function team(browser: Browser, nick: string, role: string) {
-  const page = await newPerson(browser, { width: 1280, height: 900 });
+  // Only Chromium has a simulated authenticator. In the other engines the members are tested, the team works beside them.
+  const page = await newPerson(browser.browserType().name() === 'chromium' ? browser : await (desk ??= chromium.launch()), { width: 1280, height: 900 });
   const device = await virtualDevice(page);
   await register(page, nick);
   const db = new pg.Client(liveEnv().ownerUrl);

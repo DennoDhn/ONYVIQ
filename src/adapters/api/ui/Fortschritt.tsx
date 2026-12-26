@@ -131,11 +131,14 @@ function Awards({ r }: { r: Recognition }) {
 
 const how = (x: { level?: number; rank?: keyof typeof RANK_META }) => [x.level && `ab Level ${x.level}`, x.rank && `als ${RANK_META[x.rank].label}`].filter(Boolean).join(' oder ');
 
+/** The database keeps the fields in its own order. */
+const plain = (l: Look) => JSON.stringify(Object.entries(l).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 function Wear({ r, onSaved }: { r: Recognition; onSaved: () => void }) {
   const me = useApp((s) => s.me)!;
   const [look, setLook] = useState<Look>(r.look);
   const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(look) !== JSON.stringify(r.look);
+  const dirty = plain(look) !== plain(r.look);
   const titles = r.awards.filter((a) => a.at && a.kind === 'title');
   const badges = r.awards.filter((a) => a.at && a.kind === 'badge');
   const chosen = look.badges ?? [];
