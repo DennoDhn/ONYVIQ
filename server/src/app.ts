@@ -608,7 +608,11 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
       }
       const cmd = command.safeParse(raw);
       if (!cmd.success) return ws.close(4400, 'bad message');
-      onCommand(conn, cmd.data).catch((e: Error) => log.warn({ err: e.message }, 'socket command failed'));
+      onCommand(conn, cmd.data).catch((e: Error) => {
+        log.warn({ err: e.message }, 'socket command failed');
+        // An open line without its stream would stay silent for good: the app connects again and asks anew.
+        if (cmd.data.t === 'sub') ws.close(1013, 'try again');
+      });
     });
     hub.sendTo(conn, { t: 'ready', version: opts.version ?? 'dev', at: Date.now() });
   }
@@ -634,7 +638,9 @@ export async function buildApp(cfg: Config, opts: { log?: Log; mailer?: Mailer; 
     if (cmd.t === 'sub') {
       if (target.room && conn.subs.size < 5) {
         if (conn.ws.readyState === conn.ws.OPEN) hub.subscribe(conn, cmd.c, target.until);
-        hub.sendTo(conn, { t: 'subscribed', c: cmd.c });
+        // Read after subscribing: up to here the app asks for what is missing, everything later arrives by itself.
+        const { last_rev } = (await db.one('select last_rev from channels where id = $1', [cmd.c]))!;
+        hub.sendTo(conn, { t: 'subscribed', c: cmd.c, rev: last_rev });
       }
       return;
     }

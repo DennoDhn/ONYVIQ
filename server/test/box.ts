@@ -72,6 +72,15 @@ export async function openBox(memoryMb: number, o: { flags?: (dir: string) => st
       old.kill(signal);
       await new Promise((r) => old.once('exit', r));
     },
+    /** The database stands still for a while, as on a disk or a host that does not answer. */
+    async freezeDatabase(ms: number) {
+      const inside = readFileSync(`${groups.memory}/cgroup.procs`, 'utf8').trim().split('\n').map(Number);
+      const own = inside.filter((p) => { try { return readFileSync(`/proc/${p}/comm`, 'utf8').trim() === 'postgres'; } catch { return false; } }); // prettier-ignore
+      const signal = (s: NodeJS.Signals) => { for (const p of own) try { process.kill(p, s); } catch { /* has ended */ } }; // prettier-ignore
+      signal('SIGSTOP');
+      await sleep(ms);
+      signal('SIGCONT');
+    },
     async close() {
       const stop = async (p?: ChildProcess, s: NodeJS.Signals = 'SIGTERM') => { if (!p || p.exitCode !== null || p.signalCode) return; p.kill(s); await Promise.race([new Promise((r) => p.once('exit', r)), sleep(8000)]); }; // prettier-ignore
       await stop(server);

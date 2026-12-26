@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Message } from '../../src/domain/types';
 import { housekeeping } from '../src/housekeeping';
 import { admin, befriend, pause, setup, type Client, type Harness } from './harness';
@@ -140,6 +140,13 @@ describe('history, search and resuming', () => {
     expect(await find('Zeile')).toHaveLength(50);
     await t.sql("delete from messages where channel_id = 'global' and seq = 900001");
   });
+  it('gives up a line whose stream could not be opened, instead of leaving it silent', async () => {
+    const live = await bela.live();
+    const failing = vi.spyOn(t.ctx.db, 'one').mockRejectedValue(new Error('timeout exceeded when trying to connect'));
+    live.send({ t: 'sub', c: 'global' });
+    await live.until(() => live.closed !== null).finally(() => failing.mockRestore());
+    expect(live.closed).toBe(1013);
+  });
   it('closes the gap after a connection loss, including edits and deletions', async () => {
     const anna = await t.member('Karla');
     const live = await bela.live('global');
@@ -147,6 +154,10 @@ describe('history, search and resuming', () => {
     const drop = (await anna.say('global', 'vorher B')).body;
     await live.waitText('vorher B');
     const rev = Math.max(...live.messages().map((m) => m.rev));
+    // Subscribing says how far the stream is, so that nothing is missed in between.
+    const second = await bela.live('global');
+    expect(second.events.find((e) => e.t === 'subscribed')).toMatchObject({ c: 'global', rev });
+    second.close();
     live.ws.terminate();
     await anna.patch(`messages/${keep.id}`, { text: 'geändert während offline' });
     await anna.del(`messages/${drop.id}`);

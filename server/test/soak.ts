@@ -1,7 +1,7 @@
 /**
  * A long, mixed day in the life of ONYVIQ inside the limits of the small server (see box.ts): people sign in with
  * password or passkey, write, change rooms, react, search, report, lose their connection, sign out and come back;
- * the team decides, new accounts arrive, some leave for good, the service restarts and is killed in turn.
+ * the team decides, new accounts arrive, some leave for good, the service restarts, is killed, and the database stands still in turn.
  *   npm run soak -- [minutes] [accounts] [memory MB] [out.json] [interruptions]
  * It checks that nobody misses a message and nothing confirmed gets lost, and records how everything develops.
  */
@@ -65,9 +65,11 @@ try {
     line = () => new https.Agent({ keepAlive: true, maxSockets: 4, localAddress: address(this.i), rejectUnauthorized: false, servername: HOST });
     call(kind: string, method: string, path: string, body?: unknown): Promise<Answer> {
       return new Promise((done) => {
+        const line = this.agent;
         const t = performance.now();
         const end = (status: number, text = '') => {
           if (status === 200) (times[serverDown ? `${kind} (Neustart)` : kind] ??= []).push(performance.now() - t);
+          else if (!status && line !== this.agent) inc(statuses, `${kind} mit der Leitung abgerissen`);
           else inc(statuses, `${kind} ${status}${serverDown || status === 0 || status >= 500 ? (serverDown ? ' (Neustart)' : ' AUSSERHALB') : ''}`);
           let parsed = {};
           try { parsed = JSON.parse(text); } catch { /* page or empty */ } // prettier-ignore
@@ -118,6 +120,7 @@ try {
   const delays: number[] = [];
   let checked = 0;
   let missed = 0;
+  const lost: object[] = [];
   let twice = 0;
   let online = 0;
   const assets = readdirSync('dist-live/assets').filter((f) => /^index.*\.(js|css)$/.test(f)).map((f) => `/assets/${f}`);
@@ -134,6 +137,10 @@ try {
     inc(total, 'Besuche');
     const got = new Set<string>();
     let rev = 0;
+    let seen = 0; // like the app: the highest counter heard of; above `rev` something is missing
+    let busy = false;
+    let gap: ReturnType<typeof setTimeout> | undefined;
+    const ahead = new Set<number>();
     let room = '';
     let lastSeen = '';
     let ws: WebSocket | undefined;
@@ -147,12 +154,30 @@ try {
         if (live && m.text.startsWith('G ') && chance(0.05)) { const c = Number(m.text.split(' ')[1]); if (c) delays.push(Date.now() - c); } // prettier-ignore
       }
     };
+    const upToDate = () => ws?.readyState === 1 && !busy && seen <= rev;
+    const settle = (wait = 500) => {
+      clearTimeout(gap);
+      if (seen > rev && !busy && ws && !left) gap = setTimeout(() => void page(), wait);
+    };
     const page = async () => {
+      if (busy) return;
+      busy = true;
+      clearTimeout(gap);
+      const before = seen;
       const r = rev ? await me.call('changes', 'GET', `/api/channels/global/changes?since=${rev}`) : await me.call('history', 'GET', '/api/channels/global/messages');
-      if (r.status !== 200) return false;
+      busy = false;
+      if (r.status !== 200) {
+        if (ws && !left) gap = setTimeout(() => void page(), 3000);
+        seen = Math.max(seen, rev + 1);
+        return;
+      }
       take(r.body.items, false);
+      if (seen === before) seen = r.body.rev;
+      if (r.body.reset) inc(total, 'Neu geladen statt nachgeholt');
       rev = Math.max(rev, r.body.rev);
-      return true;
+      for (const x of [...ahead]) if (x <= rev) ahead.delete(x);
+      while (ahead.delete(rev + 1)) rev++;
+      settle(r.body.reset ? 0 : 500);
     };
     const connect = async () => {
       for (let k = 0; !left && !over; k++) {
@@ -169,13 +194,17 @@ try {
           s.on('message', (raw) => {
             const e = JSON.parse(String(raw));
             if (e.t === 'ready') for (const c of ['global', room].filter(Boolean)) s.send(JSON.stringify({ t: 'sub', c }));
-            else if (e.t === 'subscribed' && e.c === 'global') { ws = s; done(true); } // prettier-ignore
-            else if (e.t === 'msgs' && e.c === 'global') { take(e.items, true); for (const m of e.items) if (m.rev === rev + 1) rev = m.rev; } // prettier-ignore
+            else if (e.t === 'subscribed' && e.c === 'global') { ws = s; seen = Math.max(seen, e.rev, rev + 1); done(true); } // prettier-ignore
+            else if (e.t === 'msgs' && e.c === 'global') {
+              take(e.items, true);
+              for (const m of e.items) { seen = Math.max(seen, m.rev); if (m.rev > rev) ahead.add(m.rev); } // prettier-ignore
+              if (rev) while (ahead.delete(rev + 1)) rev++;
+              settle();
+            }
           });
         });
         // Like the app: after every connection ask for what was missed meanwhile.
-        if (ok && (await page())) return;
-        if (ok) ws?.terminate();
+        if (ok) return page();
         await sleep(between(300, Math.min(8000, 1000 * 2 ** k)));
       }
     };
@@ -224,21 +253,35 @@ try {
       else { if (ws) ws.close(); await sleep(between(1000, 20_000)); } // the phone sleeps for a moment
     }
     // Leaving: catch up first, then compare with everything confirmed during the visit.
-    for (let k = 0; k < 40 && ws?.readyState !== 1; k++) await sleep(500);
     const until = Date.now() - 3000;
     await sleep(1500);
-    if (ws?.readyState === 1 && !serverDown) {
-      const lost = confirmed.filter((m) => m.at > present && m.at < until && !got.has(m.text));
-      checked += confirmed.filter((m) => m.at > present && m.at < until).length;
-      // Behind the last 200 changes the app reloads the newest page; the rest is then in the history.
-      for (const m of lost) if (!(await db.query('select 1 from messages where text = $1', [m.text])).rowCount) inc(total, 'nicht gespeichert'); else missed++; // prettier-ignore
+    const due = confirmed.filter((m) => m.at > present && m.at < until);
+    const lacking = () => due.filter((m) => !got.has(m.text));
+    inc(total, 'Beim Gehen noch unterwegs', lacking().length);
+    for (let k = 0; k < 120 && !upToDate(); k++) await sleep(500);
+    if (!upToDate()) inc(total, 'Besuche ohne Abgleich');
+    else {
+      checked += due.length;
+      // Far behind, the app reloads the newest page; the rest is found by scrolling back.
+      for (let before = 0, k = 0; lacking().length && k < 40; k++) {
+        const n = lacking().length;
+        const r = await me.call('history', 'GET', `/api/channels/global/messages${before ? `?before=${before}` : ''}`);
+        if (r.status !== 200) { await sleep(2000); continue; } // prettier-ignore
+        take(r.body.items, false);
+        inc(total, 'Durch Zurückblättern gefunden', n - lacking().length);
+        before = r.body.items[0]?.seq;
+        if (!r.body.more || r.body.items[0].createdAt < (lacking()[0]?.at ?? 0) - 60_000) break;
+      }
+      for (const m of lacking()) { missed++; if (lost.length < 50) lost.push({ ...m, noticed: Date.now(), rev, seen }); } // prettier-ignore
     }
     left = true;
+    clearTimeout(gap);
     online--;
     if (chance(0.4)) await me.signOut();
     if (chance(0.5)) ws?.close();
     else ws?.terminate();
     me.agent.destroy();
+    me.agent = me.line();
     me.agent = me.line();
   }
 
@@ -297,23 +340,29 @@ try {
   let cpu = box.cpuSeconds();
   let seenTimes: Record<string, number> = {};
   let clock = Date.now();
+  // Time the host gave to others: tells a slow machine from a slow program.
+  const stolen = () => Number(readFileSync('/proc/stat', 'utf8').split('\n')[0]!.trim().split(/\s+/)[8]) * 10;
+  let steal = stolen();
+  let waited = box.throttled().throttled_time ?? 0;
   let life = 0;
   const restarts: { minute: number; kind: string; backMs: number; people: number }[] = [];
   const held = () => { try { return readFileSync(`${box.dir}/held`, 'utf8').trim().split('\n').map((l) => l.split(' ').map(Number)); } catch { return []; } }; // prettier-ignore
   const every = Math.max(20_000, (minutes * 60_000) / 90);
   const stopAt = begin + minutes * 60_000;
-  // Spread over the run, in turn: an ordinary restart and a kill without warning.
-  const plan = Array.from({ length: interruptions }, (_, k) => ({ at: begin + ((k + 1) / (interruptions + 1)) * minutes * 60_000, kill: k % 2 === 1 }));
+  // Spread over the run, in turn: an ordinary restart, a kill without warning, a database that stands still.
+  const plan = Array.from({ length: interruptions }, (_, k) => ({ at: begin + ((k + 1) / (interruptions + 1)) * minutes * 60_000, kind: ['Neustart', 'Absturz', 'Stillstand der Datenbank'][k % 3]! }));
   while (Date.now() < stopAt) {
     await sleep(Math.min(every, Math.max(100, stopAt - Date.now())));
     const m = await box.metrics().catch(() => ({}) as Record<string, number>);
     const s = await size();
     const now = box.cpuSeconds();
     const p95 = (k: string) => q((times[k] ?? []).slice(seenTimes[k] ?? 0), 95);
-    course.push({ minute: Math.round((Date.now() - begin) / 6000) / 10, life, serverMb: m.rssMb, heldMb: Math.round((held().at(-1)?.[2] ?? 0) / 104857.6) / 10, ...box.memory(), cpu: Math.round(((now - cpu) / (Date.now() - clock)) * 1e5), people: online, sockets: m.connections, db: Number(s.connections), sessions: Number(s.sessions), dbMb: Math.round(Number(s.db) / 104857.6) / 10, loopP99: m.loopP99Ms, sendP95: p95('send'), bootstrapP95: p95('bootstrap'), loginP95: p95('login') });
+    course.push({ minute: Math.round((Date.now() - begin) / 6000) / 10, life, serverMb: m.rssMb, heldMb: Math.round((held().at(-1)?.[2] ?? 0) / 104857.6) / 10, ...box.memory(), cpu: Math.round(((now - cpu) / (Date.now() - clock)) * 1e5), steal: Math.round(((stolen() - steal) / (Date.now() - clock)) * 100), throttled: Math.round(((box.throttled().throttled_time ?? 0) - waited) / 1e4 / (Date.now() - clock)), people: online, sockets: m.connections, db: Number(s.connections), sessions: Number(s.sessions), dbMb: Math.round(Number(s.db) / 104857.6) / 10, loopP99: m.loopP99Ms, sendP95: p95('send'), bootstrapP95: p95('bootstrap'), loginP95: p95('login') });
     seenTimes = Object.fromEntries(Object.entries(times).map(([k, v]) => [k, v.length]));
     cpu = now;
     clock = Date.now();
+    steal = stolen();
+    waited = box.throttled().throttled_time ?? 0;
     if (process.stdout.isTTY || course.length % 5 === 0) console.log(JSON.stringify(course.at(-1)));
     if (out) writeFileSync(`${out}.course`, JSON.stringify({ course, total, statuses, missed, checked, restarts }));
     const next = plan[0];
@@ -322,13 +371,18 @@ try {
       serverDown = true;
       const before = online;
       const t = Date.now();
-      await box.stopServer(next.kill ? 'SIGKILL' : 'SIGTERM');
-      if (next.kill) await sleep(2000); // RestartSec of the service
-      box.start();
-      await box.ready();
-      life++;
+      if (next.kind === 'Stillstand der Datenbank') {
+        await box.freezeDatabase(10_000);
+        await box.ready();
+      } else {
+        await box.stopServer(next.kind === 'Absturz' ? 'SIGKILL' : 'SIGTERM');
+        if (next.kind === 'Absturz') await sleep(2000); // RestartSec of the service
+        box.start();
+        await box.ready();
+        life++;
+      }
       while (((await box.metrics().catch(() => ({ connections: 0 }))).connections ?? 0) < before * 0.9 && Date.now() - t < 60_000) await sleep(100);
-      restarts.push({ minute: Math.round((t - begin) / 60_000), kind: next.kill ? 'Absturz' : 'Neustart', backMs: Date.now() - t, people: before });
+      restarts.push({ minute: Math.round((t - begin) / 60_000), kind: next.kind, backMs: Date.now() - t, people: before });
       await sleep(3000);
       serverDown = false;
     }
@@ -347,7 +401,7 @@ try {
   const added = asked.length;
   const result = {
     minutes, accounts, memoryMb, total,
-    delivery: { checked, missed, delayMs: { p50: q(delays, 50), p95: q(delays, 95), p99: q(delays, 99) } },
+    delivery: { checked, missed, lost, delayMs: { p50: q(delays, 50), p95: q(delays, 95), p99: q(delays, 99) } },
     stored: { confirmed: asked.length, found: there.size, absent, twice, confirmedMeanwhile },
     responseMs: Object.fromEntries(Object.entries(times).map(([k, v]) => [k, { n: v.length, p50: q(v, 50), p95: q(v, 95), p99: q(v, 99) }])),
     refusedOrFailed: statuses, restarts, serverLog: loud,

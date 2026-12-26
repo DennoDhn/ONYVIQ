@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Browser } from '@playwright/test';
 import { actions, person, row, send, uniqueNick } from './helpers';
 
 test('two people talk in the global chat: send, reply, react, edit, delete, search', async ({ browser }) => {
@@ -53,4 +53,45 @@ test('messages written offline are sent once, and missed ones arrive', async ({ 
   await expect(row(b, `offline geschrieben ${an}`)).toBeVisible({ timeout: 20_000 });
   await expect(b.locator('.mlist').getByText(`offline geschrieben ${an}`)).toHaveCount(1);
   await expect(a.getByText(/^Offline\./)).toHaveCount(0);
+});
+
+/** Two people, one of them just cut off. */
+async function cutOff(browser: Browser) {
+  const [a, bn] = [await person(browser, uniqueNick('Falke')), uniqueNick('Ginster')];
+  const b = await person(browser, bn);
+  await a.context().setOffline(true);
+  await expect(a.getByText(/^Offline\./)).toBeVisible();
+  return { a, b, bn };
+}
+const CHANGES = /channels\/global\/changes/;
+
+test('a refused answer after a lost connection leaves no gap, even when nobody writes any more', async ({ browser }) => {
+  const { a, b, bn } = await cutOff(browser);
+  const stored = b.waitForResponse((r) => r.url().endsWith('/api/messages') && r.ok());
+  await send(b, `Lücke ${bn}`);
+  await stored;
+  await b.waitForTimeout(500);
+  let asked = 0;
+  await a.route(CHANGES, (route) => (asked++ ? route.continue() : route.fulfill({ status: 503, json: { error: 'busy', message: 'Gleich wieder da.' } })));
+  await a.context().setOffline(false);
+  await expect(row(a, `Lücke ${bn}`)).toBeVisible({ timeout: 20_000 });
+  expect(asked).toBeGreaterThan(1);
+});
+
+test('far behind, the newest page does not hide what arrives while it is on its way', async ({ browser }) => {
+  const { a, b, bn } = await cutOff(browser);
+  let answered = false;
+  let asked = 0;
+  await a.route(CHANGES, async (route) => {
+    if (asked++) return route.continue();
+    const page = await (await route.fetch({ url: route.request().url().replace(/changes.*/, 'messages') })).json();
+    await send(b, `mittendrin ${bn}`);
+    await expect(row(a, `mittendrin ${bn}`)).toBeVisible();
+    await route.fulfill({ json: { ...page, reset: true } });
+    answered = true;
+  });
+  await a.context().setOffline(false);
+  await expect.poll(() => answered, { timeout: 20_000 }).toBe(true);
+  await a.waitForTimeout(3000);
+  await expect(row(a, `mittendrin ${bn}`)).toBeVisible();
 });

@@ -180,7 +180,8 @@ type ServerEvent =
   | { t: 'notices'; n: number }
   | { t: 'game'; match: GameMatch }
   | { t: 'events' | 'signal' }
-  | { t: 'me' | 'case' | 'pong' | 'subscribed' };
+  | { t: 'subscribed'; c: Id; rev?: number }
+  | { t: 'me' | 'case' | 'pong' };
 
 const PING_MS = 25_000;
 const DEAD_MS = 45_000;
@@ -346,6 +347,13 @@ function handle(e: ServerEvent) {
       void flush();
       break;
     }
+    case 'subscribed': {
+      const st = streams.get(e.c);
+      if (!st) break;
+      st.seen = Math.max(st.seen, e.rev ?? 0);
+      settle(e.c, st);
+      break;
+    }
     case 'refused':
       set((s) => ({ channelErrors: { ...s.channelErrors, [e.c]: e.message } }));
       break;
@@ -438,6 +446,8 @@ function handle(e: ServerEvent) {
 interface Stream {
   /** Everything up to this change counter is known. */
   rev: number;
+  /** The highest change counter heard of. Above `rev`, something is missing. */
+  seen: number;
   ahead: Set<number>;
   /** Arrived while the first page was still loading. */
   early: Message[] | null;
@@ -450,7 +460,14 @@ const MAX_STREAMS = 8;
 
 function advance(st: Stream, revs: number[]) {
   for (const r of revs) if (r > st.rev) st.ahead.add(r);
+  st.seen = Math.max(st.seen, ...revs);
   while (st.ahead.delete(st.rev + 1)) st.rev++;
+}
+
+/** Closes a gap a moment later. While a request is under way, its end looks again. */
+function settle(c: Id, st: Stream, wait = 500) {
+  clearTimeout(st.gap);
+  if (st.seen > st.rev && !st.busy) st.gap = setTimeout(() => void catchUp(c), wait);
 }
 
 function dropStream(c: Id, why?: string) {
@@ -488,10 +505,7 @@ export function receive(c: Id, raw: Message[], people: PublicProfile[] = []) {
   if (st?.early) st.early.push(...items);
   else if (st) {
     advance(st, items.map((m) => m.rev ?? 0));
-    if (st.ahead.size) {
-      clearTimeout(st.gap);
-      st.gap = setTimeout(() => void catchUp(c), 500);
-    }
+    settle(c, st);
     mergeMessages(c, items);
   }
   if (isDirect(c)) touchConversation(c, items);
@@ -547,7 +561,7 @@ export function markRead(id: Id) {
 }
 
 async function load(c: Id) {
-  const st: Stream = { rev: 0, ahead: new Set(), early: [], busy: true, used: Date.now() };
+  const st: Stream = { rev: 0, seen: 0, ahead: new Set(), early: [], busy: true, used: Date.now() };
   streams.set(c, st);
   set((s) => ({ channelErrors: Object.fromEntries(Object.entries(s.channelErrors).filter(([k]) => k !== c)) }));
   try {
@@ -561,6 +575,7 @@ async function load(c: Id) {
     st.busy = false;
     showOutbox(c);
     if (early.length) receive(c, early);
+    settle(c, st);
   } catch (e) {
     if (streams.get(c) !== st) return;
     streams.delete(c);
@@ -582,10 +597,13 @@ async function catchUp(c: Id) {
   if (!st || st.busy) return;
   st.busy = true;
   clearTimeout(st.gap);
+  const { seen } = st;
   try {
     const p = await api<Page>('GET', `/channels/${encodeURIComponent(c)}/changes?since=${st.rev}`);
     if (streams.get(c) !== st) return;
     st.busy = false;
+    // The answer is newer than all that was heard of before the question.
+    if (st.seen === seen) st.seen = p.rev;
     if (p.reset) {
       // Too much happened: start again from the newest page. Unsent messages stay.
       upsertProfiles(p.people);
@@ -593,13 +611,20 @@ async function catchUp(c: Id) {
       st.rev = p.rev;
       st.ahead.clear();
       showOutbox(c);
-      return;
+      // What arrived during the request is not on this page.
+      return settle(c, st, 0);
     }
     st.rev = Math.max(st.rev, p.rev);
     for (const r of [...st.ahead]) if (r <= st.rev) st.ahead.delete(r);
     receive(c, p.items, p.people);
   } catch (e) {
     st.busy = false;
+    if (streams.get(c) !== st) return;
+    // The server is there but could not answer: again, or a quiet room would stay behind. Without a connection the next one asks.
+    if (e instanceof ApiError && (e.transient || e.status === 429) && get().link === 'online') {
+      st.gap = setTimeout(() => void catchUp(c), 3000);
+      return;
+    }
     // Access was withdrawn: the stream must not stay readable.
     if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
       dropStream(c, e.message);

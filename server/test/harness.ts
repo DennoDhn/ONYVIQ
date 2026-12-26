@@ -78,6 +78,9 @@ export async function setup(env: Record<string, string> = {}, opts: { push?: Par
       app = await boot(port);
     },
     sql: <R extends Record<string, unknown> = Record<string, any>>(text: string, params: unknown[] = []) => admin(async (c) => (await c.query(text, params)).rows as R[], db.ownerUrl), // eslint-disable-line @typescript-eslint/no-explicit-any
+    get ctx() {
+      return app.ctx;
+    },
     invite: (uses = 100) => app.ctx.db.tx((q) => createInvite(q, null, 'test', uses, 14)),
     client: () => new Client(t),
     /** A registered member with an account older than the newcomer limits. */
