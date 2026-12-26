@@ -52,3 +52,46 @@ button.cut:focus-visible, a.cut:focus-visible { outline: none; background: var(-
 .identity__nick { flex-wrap: nowrap; }
 .identity__nick-text { white-space: normal; overflow-wrap: anywhere; font-size: clamp(22px, calc((100cqi - 190px) / (var(--letters, 10) * 0.56)), calc(34px * var(--font-scale))); }
 .identity { container-type: inline-size; }
+
+/* Views of one page: the same line everywhere, a shade larger in the heads. The metal stays with the send button. */
+.ec-seg { height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--line-2); }
+[data-theme='platin'] .ec-seg { background: none; box-shadow: inset 0 -1px 0 var(--line-2); }
+.ec-seg .ec-seg__plate { inset: auto auto 0 0; width: calc(100% / var(--n)); height: 2px; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.ec-seg .ec-seg__plate::before { content: ''; position: absolute; inset: 0 14%; width: auto; height: auto; background: var(--metal); clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 100%, 0 100%); opacity: 1; transform: none; animation: none; mask: none; }
+.ec-seg .ec-seg__plate::after { content: ''; position: absolute; inset: auto 0 1px; width: auto; height: 26px; background: radial-gradient(50% 100% at 50% 100%, var(--accent-soft), transparent); opacity: 1; transform: none; animation: none; mask: none; }
+.ec-seg .ec-seg__item { font-weight: var(--fw-medium); color: var(--text-3); border-radius: 0; }
+.ec-seg .ec-seg__item:hover { color: var(--text-2); }
+.ec-seg .ec-seg__item.is-on { color: var(--text-1); font-weight: var(--fw-medium); }
+.ec-seg .ec-seg__item::before { display: none; }
+@media (forced-colors: active) { .ec-seg .ec-seg__plate::before { background: Highlight; } }
+
+/* Sections: a heading, a line, the content. */
+.section { margin-block-start: 34px; }
+.section__head { margin: 0; padding-block-end: 8px; border-block-end: 1px solid var(--line-2); }
+.section__title { font-size: var(--fs-lg); font-weight: var(--fw-medium); }
+.section__body { padding: 10px 0 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.section__body::before, .section__body::after { display: none; }
+@media (min-width: 900px) { .profile-jump { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; } }
+
+/* Lists of cases, accounts and notices */
+.case-list { border: 0; border-radius: 0; border-block-start: 1px solid var(--line-2); }
+.case-row, .case-list li:last-child .case-row { padding-inline: 4px; background: none; border-block-end: 1px solid var(--line-1); }
+.case-row:hover { background: var(--surface-2); }
+.case-row__title { font-size: var(--fs-md); }
+.notice.case-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.notice.is-new { background: linear-gradient(90deg, var(--accent-soft), transparent 60%); }
+.council-body > .blocklist { background: none; border: 0; border-block-start: 1px solid var(--line-2); border-radius: 0; box-shadow: none; }
+
+/* Forms: one distance between fields, not two added up */
+.reg-form .field, .council-body .reg-form .field { margin: 0; }
+p + .reg-form { margin-block-start: 16px; }
+.reg-form > .field-label { margin-block-end: -10px; }
+
+/* Theme worlds: the mark of a world is cut into its stone */
+.app .world-card { position: relative; border-radius: 12px 0 12px 12px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); overflow: hidden; background: linear-gradient(200deg, oklch(0.5 0.09 var(--hue) / 0.26), transparent 62%), var(--surface-2); }
+.world-card__mark { position: absolute; inset-block-start: -4px; inset-inline-end: -8px; color: oklch(0.8 0.08 var(--hue)); opacity: 0.34; transition: opacity var(--dur-short); }
+[data-theme='platin'] .world-card__mark { color: oklch(0.45 0.1 var(--hue)); }
+.world-card:hover .world-card__mark, .world-card.is-active .world-card__mark { opacity: 0.6; }
+.app .world-card { min-height: 124px; }
+.app .world-card .world-card__name { margin-block-start: auto; }
+.app .world-card .world-card__count { margin-block-start: 2px; }

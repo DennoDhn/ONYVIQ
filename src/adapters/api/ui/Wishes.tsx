@@ -4,11 +4,12 @@ import { IdeaIcon, Vote } from '../../../design/icons/more';
 import { WISH_KIND, WISH_STATUS, type WishKind } from '../../../domain/support';
 import { toast } from '../../../state/core';
 import { navigate } from '../../../app/router';
-import { Button, EmptyState, IconButton, Segmented } from '../../../design/components/primitives';
+import { Button, EmptyState, IconButton } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
 import { platform, type Wish } from '../platform';
 import { useList } from './councilParts';
 import { Field, Problem, useSubmit } from './form';
+import { Tabs } from './mineParts';
 import './platform.css';
 
 /** Proposals of members. Everybody has one vote for each, and every status is visible with its reason. */
@@ -28,31 +29,24 @@ export function WishesScreen() {
         <Button variant="primary" className="wish__new" icon={<IdeaIcon size={16} />} onClick={() => setWriting(true)}>
           Vorschlag machen
         </Button>
-        <div className="toolbar">
-          <Segmented
-            size="sm"
-            label="Anzeigen"
-            value={show}
-            onChange={setShow}
-            options={[
-              { value: 'open', label: 'Offen' },
-              { value: 'done', label: 'Erledigt' },
-              { value: 'mine', label: 'Meine' },
-            ]}
-          />
-          {show === 'open' && (
-            <Segmented
-              size="sm"
-              label="Sortieren"
-              value={sort}
-              onChange={setSort}
-              options={[
-                { value: 'votes', label: 'Beliebt' },
-                { value: 'new', label: 'Neu' },
-              ]}
-            />
-          )}
-        </div>
+        <Tabs
+          label="Anzeigen"
+          value={show}
+          onChange={setShow}
+          options={[
+            { value: 'open', label: 'Offen' },
+            { value: 'done', label: 'Erledigt' },
+            { value: 'mine', label: 'Meine' },
+          ]}
+        />
+        {show === 'open' && (
+          <p className="hint wish__sort">
+            {sort === 'votes' ? 'Meiste Stimmen zuerst.' : 'Neueste zuerst.'}{' '}
+            <button className="text-link" onClick={() => setSort(sort === 'votes' ? 'new' : 'votes')}>
+              {sort === 'votes' ? 'Neueste zuerst zeigen' : 'Beliebteste zuerst zeigen'}
+            </button>
+          </p>
+        )}
         <WishList key={`${show}${sort}${version}`} show={show} sort={sort} />
       </div>
       {writing && <WishSheet onClose={() => setWriting(false)} onSent={() => (setShow('mine'), setVersion(version + 1))} />}

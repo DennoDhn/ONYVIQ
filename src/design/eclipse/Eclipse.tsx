@@ -352,7 +352,7 @@ export function EclipseSegmented<T extends string>({
   const idx = options.findIndex((o) => o.value === value);
   return (
     <div className="ec-seg" role="radiogroup" aria-label={label} style={{ ['--n' as string]: options.length, ['--i' as string]: Math.max(0, idx) }}>
-      {idx >= 0 && <span className="ec-seg__plate fx-glint fx-sparkle" aria-hidden="true" />}
+      {idx >= 0 && <span className="ec-seg__plate" aria-hidden="true" />}
       {options.map((o, i) => (
         <button
           key={o.value}

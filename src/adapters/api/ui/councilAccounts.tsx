@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { AreaAdmin } from '../../../domain/areas';
-import type { Id, Role, TitleId } from '../../../domain/types';
+import type { Id, Role } from '../../../domain/types';
 import { REPORT_CATEGORIES } from '../../../domain/types';
-import { TITLE_META } from '../../../domain/reputation';
 import { ACTION_LABEL, GLOBAL_ROOM_ID, permit, roleLabel, toast, useApp } from '../../../state/core';
 import { Avatar, Button, EmptyState, Segmented } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
@@ -112,7 +111,7 @@ function AccountSheet({ a, onClose, reload }: { a: CouncilAccount; onClose: () =
   const [place, setPlace] = useState('');
   const [areas, setAreas] = useState<AreaAdmin[]>([]);
   const [hours, setHours] = useState(24);
-  const [title, setTitle] = useState<TitleId | ''>('');
+  const [title, setTitle] = useState('');
   const [link, setLink] = useState<string | null>(null);
   const [history, setHistory] = useState<AccountHistory | null>(null);
   const self = a.id === me;
@@ -212,10 +211,22 @@ function AccountSheet({ a, onClose, reload }: { a: CouncilAccount; onClose: () =
             </p>
           )}
           <h3 className="field-label">Anerkennung</h3>
-          <p className="hint">Ein geprüfter Beitrag zählt für den Rank, ein Titel ist reine Zierde. Beides verleiht keine Rechte.</p>
+          <p className="hint">Ein geprüfter Beitrag zählt für Rang und Level. Titel, Abzeichen und der Rang „Legende“ sind Würdigungen. Nichts davon verleiht Rechte.</p>
+          {!!history?.awards.some((x) => x.at) && (
+            <div className="chips">
+              {history.awards
+                .filter((x) => x.at)
+                .map((x) => (
+                  <button key={x.id} className="chip" aria-label={`${x.name} zurücknehmen`} onClick={() => setStep({ title: `„${x.name}“ zurücknehmen`, action: 'Zurücknehmen', danger: true, hint: 'Nur, wenn die Auszeichnung irrtümlich vergeben wurde.', run: (r) => done(council.correct(a.id, { award: x.id }, r)) })}>
+                    {x.name} <span aria-hidden="true">×</span>
+                  </button>
+                ))}
+            </div>
+          )}
           <div className="row-wrap">
             <Button onClick={() => setStep({ title: 'Beitrag würdigen', action: 'Danken', hint: 'Die Person sieht deine Begründung.', run: (r) => done(council.recognise(a.id, undefined, r)) })}>Beitrag würdigen</Button>
-            <Button onClick={() => (setTitle(''), setStep({ title: 'Titel vergeben', action: 'Vergeben', form: 'title', run: () => Promise.resolve(false) }))}>Titel vergeben</Button>
+            <Button onClick={() => (setTitle(''), setStep({ title: 'Auszeichnung vergeben', action: 'Vergeben', form: 'title', run: () => Promise.resolve(false) }))}>Auszeichnung vergeben</Button>
+            {history && <Button onClick={() => setStep({ title: history.legend ? 'Rang „Legende“ beenden' : 'Als Legende würdigen', action: history.legend ? 'Beenden' : 'Würdigen', hint: history.legend ? 'Der Rang ergibt sich danach wieder aus den Punkten.' : 'Der höchste Rang. Selten, und immer mit Begründung.', run: (r) => done(council.correct(a.id, { legend: !history.legend }, r)) })}>{history.legend ? 'Legende beenden' : 'Legende'}</Button>}
           </div>
         </>
       )}
@@ -292,7 +303,7 @@ function AccountSheet({ a, onClose, reload }: { a: CouncilAccount; onClose: () =
           danger={step.danger}
           onSubmit={(r) => {
             if (step.form === 'hours') return done(council.sanction(a.id, 'timeout', r, hours));
-            if (step.form === 'title') return title ? done(council.recognise(a.id, title, r)) : (toast('Bitte wähle einen Titel.'), Promise.resolve(false));
+            if (step.form === 'title') return title ? done(council.recognise(a.id, title, r)) : (toast('Bitte wähle eine Auszeichnung.'), Promise.resolve(false));
             return step.run(r);
           }}
           onClose={() => setStep(null)}
@@ -301,14 +312,14 @@ function AccountSheet({ a, onClose, reload }: { a: CouncilAccount; onClose: () =
           {step.form === 'hours' && <Hours value={hours} onChange={setHours} />}
           {step.form === 'title' && (
             <label className="field">
-              <span className="field-label">Titel</span>
-              <select className="input" value={title} onChange={(e) => setTitle(e.target.value as TitleId)}>
+              <span className="field-label">Auszeichnung</span>
+              <select className="input" value={title} onChange={(e) => setTitle(e.target.value)}>
                 <option value="">Bitte wählen</option>
-                {(Object.keys(TITLE_META) as TitleId[])
-                  .filter((x) => !TITLE_META[x].restricted && !history?.titles.includes(x))
+                {history?.awards
+                  .filter((x) => !x.at)
                   .map((x) => (
-                    <option key={x} value={x}>
-                      {TITLE_META[x].label}
+                    <option key={x.id} value={x.id}>
+                      {x.name} ({x.kind === 'title' ? 'Titel' : 'Abzeichen'})
                     </option>
                   ))}
               </select>

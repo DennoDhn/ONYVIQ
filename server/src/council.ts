@@ -409,16 +409,19 @@ export async function findAccounts(c: Ctx, me: Me, query: string, filter: Accoun
 export async function accountHistory(c: Ctx, me: Me, userId: Id) {
   await requirePermission(c.db, me, 'user.warn', { action: 'user.history', objectType: 'account', objectId: userId });
   if (userId === me.id) throw forbidden('Über dich selbst entscheidet eine andere Person.');
-  const [sanctions, cases, profile] = await Promise.all([
+  const [sanctions, cases, profile, awards] = await Promise.all([
     c.db.rows('select s.*, a.status as appeal, to_jsonb(rm) as room from sanctions s left join appeals a on a.sanction_id = s.id left join rooms rm on rm.id = s.sealed_room where s.user_id = $1 order by s.created_at desc limit 50', [userId]),
     c.db.rows('select k.number, k.category, k.status, k.action, k.created_at from cases k left join rooms rm on rm.id = k.channel_id where k.subject_id = $1 and k.reporter_id <> $2 and ' + SEALED_SQL + ' is not true order by k.created_at desc limit 50', [userId, me.id]),
-    c.db.one('select titles from profiles where user_id = $1', [userId]),
+    c.db.one('select titles, rank from profiles where user_id = $1', [userId]),
+    c.db.rows(`select a.id, a.name, a.kind, u.granted_at from awards a left join user_awards u on u.award_id = a.id and u.user_id = $1 where u.user_id is not null or (a.active and a.id <> 'founder') order by a.kind desc, a.position, a.name`, [userId]),
   ]);
   if (!profile) throw notFound('Dieses Profil gibt es nicht.');
   return {
     sanctions: sanctions.map((s) => ({ id: s.id as Id, kind: s.kind as string, reason: reasonFor(me, s), by: (s.created_by ?? undefined) as Id | undefined, createdAt: s.created_at as number, expiresAt: (s.expires_at ?? undefined) as number | undefined, revokedAt: (s.revoked_at ?? undefined) as number | undefined, appeal: (s.appeal ?? undefined) as string | undefined })),
     cases: cases.map((r) => ({ number: r.number as number, category: r.category as ReportCategory, status: r.status as string, action: (r.action ?? undefined) as ModerationActionKind | undefined, createdAt: r.created_at as number })),
     titles: profile.titles as string[],
+    legend: profile.rank === 'legacy',
+    awards: awards.map((r) => ({ id: r.id as string, name: r.name as string, kind: r.kind as 'title' | 'badge', at: (r.granted_at ?? undefined) as number | undefined })),
     people: await c.people.views(sanctions.map((s) => s.created_by).filter(Boolean)),
   };
 }

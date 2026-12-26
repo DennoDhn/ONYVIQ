@@ -21,7 +21,7 @@ test('a moderator works a report off, the person concerned objects, somebody els
   // A moderator sees the areas of the role, nothing else, also not by address.
   await mod.goto('./#/council/cases');
   await expect(mod.locator('.case-row').filter({ hasText: bn })).toBeVisible();
-  for (const name of ['Räume', 'Einladungen', 'Betrieb', 'Widersprüche']) await expect(mod.locator('.council-tabs').getByText(name, { exact: true })).toHaveCount(0);
+  for (const name of ['Räume', 'Einladungen', 'Betrieb', 'Widersprüche']) await expect(mod.locator('.council-nav').getByText(name, { exact: true })).toHaveCount(0);
   await mod.goto('./#/council/ops');
   await expect(mod.locator('.ops, .fault')).toHaveCount(0);
   await mod.goto('./#/council/cases');

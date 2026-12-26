@@ -1,3 +1,4 @@
+import { Glyph } from '../../design/icons/glyphs';
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Search, X } from '../../design/icons';
 import { BellPlus, IdeaIcon, Lock, Star } from '../../design/icons/more';
@@ -240,8 +241,10 @@ function RoomList({ activeId }: { activeId?: string }) {
                       .filter((w) => w.rooms)
                       .map(({ topic: t, rooms: n }) => (
                         <li key={t.id}>
-                          <button className={`world-card ${t.id === activeId ? 'is-active' : ''}`} aria-current={t.id === activeId ? 'page' : undefined} onClick={() => navigate(`/rooms/${t.id}`)}>
-                            <RoomEmblem room={{ hue: t.hue, glyph: t.glyph, category: 'topic' }} size={34} />
+                          <button style={{ ['--hue' as string]: t.hue }} className={`world-card ${t.id === activeId ? 'is-active' : ''}`} aria-current={t.id === activeId ? 'page' : undefined} onClick={() => navigate(`/rooms/${t.id}`)}>
+                            <span className="world-card__mark" aria-hidden="true">
+                              <Glyph char={t.glyph} size={84} />
+                            </span>
                             <span className="world-card__name">{t.name}</span>
                             <span className="world-card__count num">{n === 1 ? '1 Raum' : `${n} Räume`}</span>
                           </button>

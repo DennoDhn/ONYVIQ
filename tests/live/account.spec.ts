@@ -74,7 +74,7 @@ test('the owner sets up the second factor; a report leads to a suspension that r
 
   // Without a second factor the role has no rights.
   await owner.goto('./#/council');
-  await expect(owner.locator('.case-list, .council-tabs')).toHaveCount(0);
+  await expect(owner.locator('.case-list, .council-nav')).toHaveCount(0);
   await owner.getByRole('button', { name: 'Einrichtung starten' }).click();
   await owner.getByLabel('Passwort').fill(PASSWORD);
   await owner.getByRole('button', { name: 'Weiter', exact: true }).click();

@@ -1,3 +1,5 @@
+import { Glyph, GLYPHS } from '../../../design/icons/glyphs';
+import './mine.css';
 import { useState } from 'react';
 import { Plus } from '../../../design/icons/more';
 import type { Requirement, Room, RoomKind } from '../../../domain/types';
@@ -436,7 +438,7 @@ function Topics({ s, reload }: { s: Structure; reload: () => Promise<void> }) {
         .map((w) => (
           <section key={w.id} className="sanction">
             <h2>
-              <span aria-hidden="true">{w.glyph}</span> {w.name}
+              <span className="glyph-inline"><Glyph char={w.glyph ?? ''} size={18} /></span> {w.name}
               {w.status === 'hidden' && ' · ausgeblendet'}
             </h2>
             <ul className="blocklist">
@@ -504,10 +506,14 @@ function TopicEditor({ s, t, onClose, onDone }: { s: Structure; t: Partial<Topic
           <span className="field-label">Beschreibung</span>
           <input className="input" value={description} maxLength={280} onChange={(e) => setDescription(e.target.value)} />
         </label>
-        <label className="field">
-          <span className="field-label">Zeichen</span>
-          <input className="input" value={glyph} maxLength={4} onChange={(e) => setGlyph(e.target.value)} placeholder="wie die Themenwelt" />
-        </label>
+        <span className="field-label">Zeichen{t.parentId ? ' (ohne Auswahl wie die Themenwelt)' : ''}</span>
+        <div className="glyphs" role="group" aria-label="Zeichen">
+          {GLYPHS.map((g) => (
+            <button key={g.char} type="button" aria-pressed={glyph === g.char} aria-label={g.name} title={g.name} onClick={() => setGlyph(glyph === g.char && t.parentId ? '' : g.char)}>
+              <Glyph char={g.char} size={24} />
+            </button>
+          ))}
+        </div>
         <label className="field">
           <span className="field-label">Position</span>
           <input className="input" type="number" min={1} max={999} value={position} onChange={(e) => setPosition(Number(e.target.value))} />

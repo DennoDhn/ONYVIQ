@@ -52,7 +52,6 @@
 }
 
 /* Cards / setting sections: dark graphite with a fine top edge and micro grain. */
-.section__body,
 .persona,
 .demo-note {
   background:
@@ -65,7 +64,6 @@
     inset 0 1px 0 rgba(255, 240, 215, 0.12),
     var(--ec-contact);
 }
-[data-theme='platin'] .section__body,
 [data-theme='platin'] .persona,
 [data-theme='platin'] .demo-note {
   background: linear-gradient(180deg, #ffffff, #f4f6f9);

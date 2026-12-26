@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 /** Rows that are meant to be pushed sideways. Everything else that can be is a fault. */
-const ROWS = '.profile-jump, .segmented, .ec-seg, .council-tabs, .split-list__tabs, .emoji-panel__tabs, .table-wrap:has(.table--matrix)';
+const ROWS = '.profile-jump, .segmented, .ec-seg, .council-nav, .split-list__tabs, .emoji-panel__tabs, .table-wrap:has(.table--matrix)';
 
 /** Runs in the page: what can be pushed sideways, what stands outside the screen, which field makes iOS zoom. */
 function measure(rows: string) {

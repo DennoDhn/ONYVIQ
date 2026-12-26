@@ -62,6 +62,9 @@ async function seed(ownerNick: string) {
       ('offer', 'fahrzeuge', 'Damenrad, 28 Zoll', 'Gut gepflegt, neue Reifen, Licht funktioniert. Abholung in der Innenstadt.', '80 €', 'DE-SH', 'Kiel', '', $1, $3, 'active', now() - interval '2 hours', ${h(500)}),
       ('request', 'hilfe', 'Wer hilft beim Tragen eines Regals?', 'Samstagvormittag, dauert eine halbe Stunde. Kaffee gibt es auch.', '', 'DE-SH', 'Kiel', '', $2, $3, 'active', now() - interval '5 hours', ${h(500)}),
       ('ad', 'gastronomie', 'Frühstück mit Blick aufs Wasser', 'Sonntags von 9 bis 13 Uhr. Eine erfundene Anzeige zur Ansicht.', '', 'DE-SH', 'Kiel', 'Beispielcafé, Kiel', $2, $3, 'active', now() - interval '1 hour', ${h(500)})`, [ids[0], ids[3], ids[4]]);
+    await db.query(`insert into mod_signals (rule, step, room_id, user_id, detail, status) values ('repeat', 4, 'global', $1, '4 gleiche Nachrichten oder Links in 10 Minuten', 'open'), ('heated', 4, 'r-stammtisch', $2, 'Viele verletzende Nachrichten verschiedener Personen', 'open')`, [ids[1], ids[2]]);
+    await db.query(`insert into metrics_daily (day, metric, dim, value) values (current_date, 'modbot.open', 'global', 48), (current_date, 'modbot.open', 'room', 21), (current_date, 'modbot.command', 'hilfe', 17), (current_date, 'modbot.command', 'melden', 6), (current_date, 'modbot.command', 'ruhe', 9), (current_date, 'modbot.missed', '', 4) on conflict do nothing`);
+    await db.query(`insert into listings (kind, category, title, body, price, region, city, provider, author_id, status) values ('offer', 'fahrzeuge', 'Fahrradanhänger', 'Für zwei Kinder, ruf an unter 0431 000000.', '60 €', 'DE-SH', 'Kiel', '', $1, 'review'), ('ad', 'gastronomie', 'Mittagstisch im Hafen', 'Werktags von 12 bis 14 Uhr. Eine erfundene Anzeige.', '', 'DE-SH', 'Kiel', 'Beispielküche GmbH, Kai 1, Kiel', $2, 'review')`, [ids[1], ids[3]]);
     await db.query(`insert into user_regions (user_id, country, region) values ($1, 'DE', 'DE-SH')`, [me[0].user_id]);
     await db.query(`insert into user_awards (user_id, award_id) values ($1, 'early-member'), ($1, 'nordlicht'), ($1, 'ideengeber'), ($1, 'danke') on conflict do nothing`, [me[0].user_id]);
     await db.query(`update profiles set level = 9, rank = 'insider', look = '{"frame":"horizont","tint":"see","sheet":"hafen","title":"nordlicht","badges":["ideengeber","danke"],"showLevel":true}' where user_id = $1`, [me[0].user_id]);
@@ -109,7 +112,22 @@ const LATER: View[] = [
   ['termine', '/termine'],
   ['markt', '/markt'],
   ['council-modbot', '/council/modbot'],
+  ['council-modbot-raeume', '/council/modbot', async (p) => p.getByRole('tab', { name: 'Räume' }).click()],
+  ['council-modbot-regeln', '/council/modbot', async (p) => p.getByRole('tab', { name: 'Regeln' }).click()],
+  ['council-modbot-wissen', '/council/modbot', async (p) => p.getByRole('tab', { name: 'Wissen' }).click()],
+  ['council-modbot-nutzung', '/council/modbot', async (p) => p.getByRole('tab', { name: 'Nutzung' }).click()],
+  ['council-identity-neu', '/council/identity', async (p) => p.getByRole('button', { name: 'Neue Auszeichnung' }).click()],
   ['council-identity', '/council/identity'],
+  ['council-events', '/council/events'],
+  ['council-traffic', '/council/traffic'],
+  ['council-market', '/council/market'],
+  ['council-dashboard', '/council/dashboard'],
+  ['council-accounts', '/council/accounts'],
+  ['council-cases', '/council/cases'],
+  ['council-rooms', '/council/rooms'],
+  ['council-tickets', '/council/tickets'],
+  ['council-wishes', '/council/wishes'],
+  ['council-advice', '/council/advice'],
 ];
 
 async function shoot(browser: Browser, state: Awaited<ReturnType<ReturnType<Page['context']>['storageState']>>, theme: string, size: 'phone' | 'desktop') {

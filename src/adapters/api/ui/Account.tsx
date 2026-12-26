@@ -13,8 +13,6 @@ import { RegionForm } from './Region';
 import { ui } from '../../../state/ui';
 import { api, messageOf } from '../client';
 import { refresh, signedOut } from '../live';
-import { RANK_META } from '../../../domain/reputation';
-import type { Rank } from '../../../domain/types';
 import { addPasskey, passkeysSupported } from '../passkey';
 import { currentPush, disablePush, enablePush, pushSupported } from '../push';
 import { useAccount } from '../state';
@@ -279,55 +277,6 @@ function PasskeySheet({ onClose }: { onClose: () => void }) {
       )}
       <p className="hint">Gerät verloren? Melde dich mit deinem Passwort an und entferne den Passkey hier. Dein Fingerabdruck oder Gesicht verlässt dein Gerät nie.</p>
     </Sheet>
-  );
-}
-
-interface Basis {
-  score: number;
-  next: { rank: Rank; at: number } | null;
-  people: number;
-  reviewed: number;
-  hosted: number;
-  sanctions: number;
-  months: number;
-}
-
-/** What the own rank rests on. Only visible to the person. */
-export function RankBasis() {
-  const [b, setB] = useState<Basis | null>(null);
-  useEffect(() => void api<Basis>('GET', '/recognition').then(setB, () => {}), []);
-  if (!b) return null;
-  return (
-    <div className="setting-block">
-      <span className="field-label">Worauf dein Rank beruht</span>
-      <dl className="facts">
-        <div>
-          <dt>Dank von</dt>
-          <dd className="num">{b.people === 1 ? '1 Person' : `${b.people} Personen`}</dd>
-        </div>
-        <div>
-          <dt>Geprüfte Beiträge</dt>
-          <dd className="num">{b.reviewed}</dd>
-        </div>
-        <div>
-          <dt>Veranstaltungen als Host</dt>
-          <dd className="num">{b.hosted}</dd>
-        </div>
-        <div>
-          <dt>Monate dabei</dt>
-          <dd className="num">{b.months}</dd>
-        </div>
-      </dl>
-      {b.next && (
-        <>
-          <progress className="meter" value={Math.min(b.score, b.next.at)} max={b.next.at} aria-label={`Fortschritt bis ${RANK_META[b.next.rank].label}`} />
-          <p className="hint num">
-            {b.score} von {b.next.at} Punkten bis {RANK_META[b.next.rank].label}. Dank erhältst du über „Hilfreich“ und „Respekt“ an deinen Nachrichten. Pro Person zählt er begrenzt, und die Zahl deiner Nachrichten zählt nie.
-          </p>
-        </>
-      )}
-      {b.sanctions > 0 && <p className="hint">Maßnahmen des letzten Jahres verringern die Punkte.</p>}
-    </div>
   );
 }
 

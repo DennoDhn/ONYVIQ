@@ -1,11 +1,11 @@
-import { Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Pencil, Refresh } from '../../design/icons';
 import { Bookmark, Download, ShieldBan } from '../../design/icons/more';
 import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceState, TitleId } from '../../domain/types';
 import { INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 import { RANK_ORDER } from '../../domain/types';
-import { useNeedsMfa, AccountSection, MoreSection, NotifyExtra, PersonNote, RankBasis, SCREENS, TEXT } from '#adapter/ui';
+import { useNeedsMfa, AccountSection, MoreSection, NotifyExtra, PersonNote, SCREENS, TEXT } from '#adapter/ui';
 import { hasCouncil, toast, useApp, useMe } from '../../state/store';
 import { checkNick, loadProfile, setMe, setPrefs, toggleBlock } from '#adapter/later';
 import { ui } from '../../state/ui';
@@ -23,7 +23,7 @@ const JUMPS: [string, string][] = [
   ['sec-appearance', 'Darstellung'],
   ['sec-privacy', 'Privatsphäre'],
   ['sec-notify', 'Hinweise'],
-  ['sec-reputation', 'Ranks'],
+  ['sec-reputation', 'Anerkennung'],
   ['sec-app', 'App'],
   ...(SCREENS.access ? ([['sec-region', 'Region'], ['sec-help', 'Hilfe']] as [string, string][]) : []),
 ];
@@ -39,6 +39,7 @@ export function ProfileScreen() {
   const needsMfa = useNeedsMfa();
   const roleLabel = useApp((s) => s.roleLabel);
   const privateImages = useApp((s) => s.features.privateImages);
+  const traffic = useApp((s) => s.features.traffic);
   const prefs = useApp((s) => s.prefs);
   const saved = useApp((s) => s.saved);
   const blocked = useApp((s) => s.blocked);
@@ -83,7 +84,7 @@ export function ProfileScreen() {
               <RankInsignia rank={me.rank} />
               <p className="identity__rank-desc">
                 {RANK_META[me.rank].description}
-                <span> Ranks würdigen Beteiligung und verleihen keine Rechte.</span>
+                <span> Ränge würdigen Beteiligung und verleihen keine Rechte.</span>
               </p>
             </div>
           )}
@@ -91,7 +92,7 @@ export function ProfileScreen() {
             <dl className="identity__public-list">
               <dt>Öffentlich</dt>
               <dd>
-                Nickname, Bild, Status, Rank, Titel{me.interestsVisible ? ', Interessen' : ''}
+                Nickname, Bild, Status, Rang, Titel{me.interestsVisible ? ', Interessen' : ''}
                 {me.bio ? ', Über mich' : ''}
               </dd>
               <dt className="is-private">Nie öffentlich</dt>
@@ -286,11 +287,23 @@ export function ProfileScreen() {
           <Toggle id="pref-n-mentions" checked={prefs.notifyMentions} onChange={(v) => setPrefs({ notifyMentions: v })} label="Erwähnungen und Antworten" />
           <Toggle id="pref-n-private" checked={prefs.notifyPrivate} onChange={(v) => setPrefs({ notifyPrivate: v })} label="Private Nachrichten" />
           <Toggle id="pref-n-requests" checked={prefs.notifyRequests} onChange={(v) => setPrefs({ notifyRequests: v })} label="Nachrichtenanfragen" />
+          {SCREENS.termine && <Toggle id="pref-n-events" checked={prefs.notifyEvents} onChange={(v) => setPrefs({ notifyEvents: v })} label="Änderungen an Terminen" description="Nur bei Terminen, die du dir gemerkt hast." />}
+          {traffic && <Toggle id="pref-n-traffic" checked={prefs.notifyTraffic} onChange={(v) => setPrefs({ notifyTraffic: v })} label="Verkehr in meiner Region" description="Nur bestätigte oder amtliche Meldungen." />}
+          {SCREENS.fortschritt && <Toggle id="pref-n-progress" checked={prefs.notifyProgress} onChange={(v) => setPrefs({ notifyProgress: v })} label="Neue Ränge und Auszeichnungen" />}
           <Toggle id="pref-quiet" checked={prefs.quietHours} onChange={(v) => setPrefs({ quietHours: v })} label="Ruhemodus 22–7 Uhr" />
         </Section>
 
+        {SCREENS.fortschritt ? (
           <Section title="Anerkennung" id="sec-reputation">
-            <p className="hint">Ranks würdigen konstruktive, hilfreiche Beteiligung über längere Zeit – nicht Nachrichtenmengen. Sie verleihen keine Rechte und es gibt keine Bestenlisten.</p>
+            <p className="hint">Level, Rang, Titel, Abzeichen und dein Aussehen. Nichts davon verleiht Rechte.</p>
+            <div className="row-wrap">
+              <Button onClick={() => navigate('/fortschritt')}>Fortschritt ansehen</Button>
+              <Button onClick={() => navigate('/fortschritt/aussehen')}>Aussehen wählen</Button>
+            </div>
+          </Section>
+        ) : (
+          <Section title="Anerkennung" id="sec-reputation">
+            <p className="hint">Ränge würdigen konstruktive, hilfreiche Beteiligung über längere Zeit – nicht Nachrichtenmengen. Sie verleihen keine Rechte und es gibt keine Bestenlisten.</p>
             <ol className="rank-ladder">
               {RANK_ORDER.map((r) => (
                 <li key={r} className={`rank-step ${me.rank === r ? 'is-current' : ''}`}>
@@ -299,11 +312,6 @@ export function ProfileScreen() {
                 </li>
               ))}
             </ol>
-            {RankBasis && (
-              <Suspense fallback={null}>
-                <RankBasis />
-              </Suspense>
-            )}
             <span className="field-label">Angezeigter Titel</span>
             <div className="chips">
               <Chip selected={!me.title} onClick={() => setMe({ title: null })}>
@@ -323,6 +331,7 @@ export function ProfileScreen() {
               })}
             </div>
           </Section>
+        )}
 
         <Section title="Gespeichert" id="sec-saved" aside={<span className="num muted">{saved.length}</span>}>
           {saved.length === 0 ? (

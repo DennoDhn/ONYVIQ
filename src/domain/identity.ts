@@ -122,7 +122,7 @@ export const AWARD_RULES: Record<AwardRule, string> = {
   bugs: 'behobene Fehler',
   hosted: 'ausgerichtete Veranstaltungen',
   attended: 'besuchte Veranstaltungen',
-  first: 'unter den ersten Konten',
+  first: 'erste Konten',
 };
 export const AWARD_GLYPHS = ['dawn', 'anchor', 'compass', 'rings', 'hand', 'star', 'arch', 'moon', 'gem', 'aurora', 'idea', 'bug', 'flag', 'door', 'pin'] as const;
 export interface Award {

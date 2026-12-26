@@ -35,7 +35,9 @@ button.line:hover strong { color: var(--accent-hi, var(--accent)); }
 /* Head of Mein ONYVIQ: the person, on the sheet they chose */
 .mine { max-width: 1040px; }
 .mine__head { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; margin: -20px -16px 0; padding: 30px 20px 18px; }
-.mine__head .sheet-look { z-index: -1; --sheet-ground: var(--surface-0); }
+/* The sky is above the words, never behind them. */
+.mine__head:has(.sheet-look) { padding-block-start: 86px; }
+.mine__head .sheet-look { z-index: -1; inset-block-end: auto; height: 104px; --sheet-ground: var(--surface-0); }
 .mine__head h1 { font-size: clamp(22px, 6.2vw, 30px); line-height: 1.15; font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .mine__head p { font-size: var(--fs-sm); color: var(--text-2); }
 .mine__who { flex: 1; min-width: 0; }
@@ -43,7 +45,7 @@ button.line:hover strong { color: var(--accent-hi, var(--accent)); }
 .mine__links button { display: grid; justify-items: center; align-content: start; gap: 6px; width: 74px; min-height: 68px; padding: 6px 2px; font-size: var(--fs-xs); line-height: 1.25; color: var(--text-2); text-align: center; border-radius: 10px; }
 .mine__links button:hover { background: var(--surface-2); color: var(--text-1); }
 .mine__links i { display: grid; place-items: center; height: 34px; }
-.mine__links span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.mine__links span:not(.emblem) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .mine__tiles { columns: 1; column-gap: 48px; }
 .mine__tiles > .rubric { break-inside: avoid; }
 @media (min-width: 1000px) {
@@ -141,3 +143,16 @@ button.line:hover strong { color: var(--accent-hi, var(--accent)); }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 380px) { .two { grid-template-columns: minmax(0, 1fr); } }
 @media (forced-colors: active) { .tabs button[aria-selected='true']::after, .climb__bar i, .climb__bar b { background: Highlight; } .swatch[aria-checked='true'] { outline: 2px solid Highlight; } }
+
+/* Council */
+.glyphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.glyphs button { display: grid; place-items: center; min-height: 48px; border: 1px solid var(--line-2); border-radius: 8px 0 8px 8px; color: var(--text-2); }
+.glyphs button:is([aria-checked='true'], [aria-pressed='true']) { border-color: var(--accent); color: var(--text-1); background: var(--accent-soft); }
+.ranks--steps b { justify-self: center; color: var(--accent); }
+.ranks--steps li { color: var(--text-2); }
+.use__bars { display: grid; gap: 7px; list-style: none; margin: 4px 0 0; padding: 0; }
+.use__bars li { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: var(--fs-sm); }
+.use__bars i { height: 6px; background: linear-gradient(90deg, var(--accent) calc(var(--w) * 100%), var(--line-1) 0); }
+.glyph-inline { display: inline-grid; vertical-align: -3px; margin-inline-end: 4px; color: var(--accent); }
+.entry h2 + .entry__meta { margin-block-start: 4px; }
+.wish__sort { margin-block-start: 0; }

@@ -1,7 +1,8 @@
 import type { AreaAdmin, HelpOffer } from '../../domain/areas';
+import type { EventView } from '../../domain/events';
 import type { ModuleId } from '../../domain/modules';
 import type { AccessDecision, AccessKind, AccessRequest } from '../../domain/trust';
-import type { CommunityEvent, Id, ModerationActionKind, PublicProfile, ReportCategory, Requirement, Role, Room, RoomKind, SanctionKind, Sanction, TitleId, Topic } from '../../domain/types';
+import type { Id, ModerationActionKind, PublicProfile, ReportCategory, Requirement, Role, Room, RoomKind, SanctionKind, Sanction, TitleId, Topic } from '../../domain/types';
 import { attempt, ok, people } from './actions';
 import { api } from './client';
 
@@ -41,8 +42,11 @@ export interface AccountHistory {
   sanctions: { id: Id; kind: SanctionKind; reason: string; by?: Id; createdAt: number; expiresAt?: number; revokedAt?: number; appeal?: string }[];
   cases: { number: number; category: ReportCategory; status: string; action?: ModerationActionKind; createdAt: number }[];
   titles: TitleId[];
+  legend: boolean;
+  /** What this person has (`at`) and what could be given. */
+  awards: { id: string; name: string; kind: 'title' | 'badge'; at?: number }[];
 }
-export type PlannedEvent = CommunityEvent & { status: 'submitted' | 'approved'; own: boolean };
+export type PlannedEvent = EventView;
 export interface ServerStatus {
   version: string;
   uptimeSeconds: number;
@@ -132,9 +136,10 @@ export const council = {
   history: (user: Id) => withPeople<AccountHistory & { people: PublicProfile[] }>(`/council/accounts/${user}/history`),
   resetSecondFactor: (user: Id, reason: string) => ok(() => api('POST', `/council/accounts/${user}/reset-2fa`, { reason })),
   passwordLink: (user: Id, reason: string) => attempt(() => api<{ url: string | null }>('POST', `/council/accounts/${user}/password-link`, { reason })),
-  recognise: (user: Id, title: TitleId | undefined, reason: string) => ok(() => api('POST', `/council/accounts/${user}/recognition`, { title, reason })),
+  recognise: (user: Id, title: string | undefined, reason: string) => ok(() => api('POST', `/council/accounts/${user}/recognition`, { title, reason })),
+  correct: (user: Id, what: { award: string } | { legend: boolean }, reason: string) => ok(() => api('POST', `/council/accounts/${user}/recognition/correct`, { ...what, reason })),
   events: () => attempt(() => api<{ events: PlannedEvent[]; approve: boolean }>('GET', '/council/events')),
-  submitEvent: (e: { title: string; description: string; roomId: Id; startsAt: number; hours: number }) => attempt(() => api<{ status: string }>('POST', '/council/events', e)),
+  submitEvent: (e: { title: string; description: string; roomId?: Id; startsAt: number; hours: number }) => attempt(() => api<{ status: string }>('POST', '/council/events', e)),
   decideEvent: (id: Id, approve: boolean, reason: string) => ok(() => api('POST', `/council/events/${id}`, { approve, reason })),
   createRoom: (r: NewRoom) => ok(() => api('POST', '/rooms', r)),
   structure: () => withPeople<Structure & { people: PublicProfile[] }>('/council/structure'),

@@ -174,7 +174,7 @@ function ConversationView({ id }: { id: Id }) {
   ) : incoming ? (
     <div className="conv-gate">
       <p className="conv-gate__note">„{c.requestNote ?? 'Möchte dir schreiben.'}“</p>
-      <p className="hint">Ein Interesse oder Rank ist keine Zustimmung. Du entscheidest.</p>
+      <p className="hint">Ein Interesse oder Rang ist keine Zustimmung. Du entscheidest.</p>
       <div className="conv-gate__actions">
         <Button variant="ghost" onClick={() => (toggleBlock(c.peerId), navigate('/private'))} icon={<ShieldBan size={16} />}>
           Blockieren

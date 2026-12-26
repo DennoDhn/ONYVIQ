@@ -3,6 +3,7 @@ import { Done } from '../../design/icons';
 import { Scroll, ShieldAlert, ShieldCheck } from '../../design/icons/more';
 import type { AuditEvent, ModerationActionKind, ModerationCase, Role } from '../../domain/types';
 import { REPORT_CATEGORIES } from '../../domain/types';
+import { REPORT_OBJECT } from '../../domain/modbot';
 import { CASE_STATUS_LABEL } from '../../domain/stateMachines';
 import { PERMISSION_LABEL } from '../../domain/permissionLabels';
 import { ROLE_PERMISSIONS, canSomewhere, mayDecideCase, type Permission } from '../../domain/permissions';
@@ -52,10 +53,7 @@ export function CouncilScreen({ tab = 'cases' }: { tab?: string }) {
     );
   }
   const t = tabs.find((x) => x.value === tab) ?? tabs[0]!;
-  // With many parts the areas come first, then the parts of the chosen area. A small team sees one row.
   const groups = [...new Set(tabs.map((x) => x.group))];
-  const grouped = tabs.length > 7 && groups.length > 1;
-  const row = grouped ? tabs.filter((x) => x.group === t.group) : tabs;
   return (
     <div className="screen screen--page">
       <div className="page page--wide">
@@ -68,38 +66,37 @@ export function CouncilScreen({ tab = 'cases' }: { tab?: string }) {
           </div>
         </header>
         <select className="council-picker" aria-label="Council-Bereich" value={t.value} onChange={(event) => navigate('/council/' + event.target.value)}>
-          {grouped
-            ? groups.map((g) => (
-                <optgroup key={g} label={g}>
-                  {tabs
-                    .filter((x) => x.group === g)
-                    .map((x) => (
-                      <option key={x.value} value={x.value}>
-                        {x.label}
-                      </option>
-                    ))}
-                </optgroup>
-              ))
-            : tabs.map((x) => (
-                <option key={x.value} value={x.value}>
-                  {x.label}
-                </option>
-              ))}
+          {groups.map((g) => (
+            <optgroup key={g} label={g}>
+              {tabs
+                .filter((x) => x.group === g)
+                .map((x) => (
+                  <option key={x.value} value={x.value}>
+                    {x.label}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
         </select>
-        <div className="council-tabs">
-          {grouped && (
-            <nav className="council-groups" aria-label="Council-Gruppen">
-              {groups.map((g) => (
-                <button key={g} className={`chip ${g === t.group ? 'is-on' : ''}`} aria-pressed={g === t.group} onClick={() => navigate(`/council/${tabs.find((x) => x.group === g)!.value}`)}>
-                  {g}
-                </button>
-              ))}
-            </nav>
-          )}
-          <Segmented label="Bereich" value={t.value} onChange={(v) => navigate(`/council/${v}`)} options={row.map((x) => ({ value: x.value, label: x.label }))} />
-        </div>
-        <div className="council-body">
-          {t.render()}
+        <div className="council-frame">
+          <nav className="council-nav" aria-label="Council-Bereiche">
+            {groups.map((g) => (
+              <div key={g}>
+                <h2>{g}</h2>
+                {tabs
+                  .filter((x) => x.group === g)
+                  .map((x) => (
+                    <button key={x.value} aria-current={x.value === t.value ? 'page' : undefined} onClick={() => navigate(`/council/${x.value}`)}>
+                      {x.label}
+                    </button>
+                  ))}
+              </div>
+            ))}
+          </nav>
+          <div className="council-body">
+            <h2 className="council-body__title">{t.label}</h2>
+            {t.render()}
+          </div>
         </div>
       </div>
     </div>
@@ -150,7 +147,7 @@ function Cases() {
                 <span className={`prio prio--${c.priority}`}>{PRIORITY_LABEL[c.priority]}</span>
                 <span className="case-row__main">
                   <span className="case-row__title">{catLabel(c.category)}</span>
-                  <span className="case-row__excerpt truncate">{c.excerpt ?? c.note ?? 'Profilmeldung'}</span>
+                  <span className="case-row__excerpt truncate">{c.excerpt ?? c.note ?? (c.object ? REPORT_OBJECT[c.object.type] : 'Profilmeldung')}</span>
                 </span>
                 <span className={`status status--${c.status}`}>{CASE_STATUS_LABEL[c.status]}</span>
                 <span className="case-row__time num">{dtFmt.format(c.createdAt)}</span>
@@ -204,7 +201,15 @@ function CaseSheet({ c, onClose }: { c: ModerationCase | null; onClose: () => vo
         </div>
       </dl>
       <h3 className="field-label">Kontext (minimal)</h3>
-      <blockquote className="case-context">{c.excerpt ?? 'Profilmeldung ohne Nachrichtenbezug.'}</blockquote>
+      {c.object && (
+        <p className="hint">
+          Gemeldet: {REPORT_OBJECT[c.object.type]}.{' '}
+          <button className="text-link" onClick={() => navigate({ event: `/termine/${c.object!.id}`, listing: '/council/market', traffic: '/council/traffic' }[c.object!.type])}>
+            Ansehen
+          </button>
+        </p>
+      )}
+      <blockquote className="case-context">{c.excerpt ?? (c.object ? 'Ohne Text.' : 'Profilmeldung ohne Nachrichtenbezug.')}</blockquote>
       {c.note && <p className="hint">Hinweis der meldenden Person: {c.note}</p>}
       <p className="hint">Private Verläufe sind für die Moderation nicht einsehbar. Nur die gemeldete Nachricht wird gezeigt.</p>
 

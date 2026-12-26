@@ -224,9 +224,9 @@ export function RankSigil({ rank, size = 12 }: { rank: Rank; size?: number }) {
 /** Rank: sigil plus label. Cosmetic only – never a permission. */
 export function RankMark({ rank, withLabel = false }: { rank: Rank; withLabel?: boolean }) {
   return (
-    <span className={`rank rank--${rank} ${withLabel ? 'rank--labelled' : ''}`} title={`Rank: ${RANK_META[rank].label}`}>
+    <span className={`rank rank--${rank} ${withLabel ? 'rank--labelled' : ''}`} title={`Rang: ${RANK_META[rank].label}`}>
       <RankSigil rank={rank} size={withLabel ? 13 : 14} />
-      {withLabel ? <span className="rank__label">{RANK_META[rank].label}</span> : <span className="sr-only">Rank {RANK_META[rank].label}</span>}
+      {withLabel ? <span className="rank__label">{RANK_META[rank].label}</span> : <span className="sr-only">Rang {RANK_META[rank].label}</span>}
     </span>
   );
 }
@@ -239,7 +239,7 @@ export function RankInsignia({ rank }: { rank: Rank }) {
         <RankSigil rank={rank} size={18} />
       </span>
       <span className="insignia__text">
-        <span className="insignia__kicker">Rank</span>
+        <span className="insignia__kicker">Rang</span>
         <span className="insignia__name">{RANK_META[rank].label}</span>
       </span>
     </span>

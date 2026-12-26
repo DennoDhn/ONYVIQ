@@ -1354,10 +1354,20 @@ a.btn {
 .list-skeleton {
   width: min(320px, 70vw);
 }
-.council-tabs {
-  max-width: 100%;
-  overflow-x: auto;
+.council-frame { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 0 36px; align-items: start; }
+.council-nav { position: sticky; inset-block-start: 0; max-height: 100dvh; padding: 4px 0 24px; overflow-y: auto; scrollbar-width: thin; }
+.council-nav h2 { margin: 18px 0 4px; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-3); }
+.council-nav div:first-child h2 { margin-block-start: 0; }
+.council-nav button { position: relative; display: block; width: 100%; min-height: 36px; padding: 0 12px; text-align: start; font-size: var(--fs-md); color: var(--text-2); }
+.council-nav button:hover { color: var(--text-1); background: var(--surface-2); }
+.council-nav button[aria-current] { color: var(--text-1); font-weight: var(--fw-medium); background: var(--accent-soft); }
+.council-nav button[aria-current]::before { content: ''; position: absolute; inset-block: 6px; inset-inline-start: 0; width: 2px; background: var(--metal); }
+.council-body__title { margin: 0 0 14px; font-size: 20px; font-weight: var(--fw-medium); }
+@media (max-width: 899px) {
+  .council-frame { display: block; }
+  .council-nav, .council-body__title { display: none; }
 }
+@media (forced-colors: active) { .council-nav button[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; } }
 
 /* Small controls keep their look; the area that reacts is larger. */
 .msg__nick,
@@ -1432,7 +1442,6 @@ select.input, .council-picker {
 }
 @media (max-width: 899px) {
   .council-picker { display: block; }
-  .council-tabs { margin-top: 8px; }
 }
 /* iOS zooms into smaller fields, and a zoomed page can be pushed in every direction. Large phones held
    sideways and tablets are wider than 899 px. */
@@ -1450,7 +1459,8 @@ select.input, .council-picker {
 }
 
 
-.split-list__tabs { overflow-x: auto; }
+/* Scrolls sideways, so without this the column would squeeze it to nothing as soon as the list is long. */
+.split-list__tabs { flex: none; overflow-x: auto; }
 .split-list__tabs .ec-seg { min-width: calc(285px * var(--font-scale)); }
 .world-card .world-card__name { white-space: normal; overflow-wrap: anywhere; }
 .reg-form .reg-group { min-inline-size: 0; }

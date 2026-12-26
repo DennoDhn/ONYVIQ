@@ -18,7 +18,7 @@ test('support: a request is answered, the member hears of it at once and by mail
   const nick = uniqueNick('Zeisig');
   const [{ page: s }, m] = [await team(browser, uniqueNick('Hilfe'), 'supporter'), await person(browser, nick)];
   await s.goto('./#/council/tickets');
-  await expect(s.locator('.council-tabs, .council-picker').first()).toBeAttached();
+  await expect(s.locator('.council-nav, .council-picker').first()).toBeAttached();
   const subject = `Ton fehlt ${nick}`;
   // Mail goes only to confirmed addresses.
   await m.goto(`.${linkIn(await mailTo(`${nick}@example.org`, /bestätige deine E-Mail/), 'verify')}`);
@@ -204,5 +204,5 @@ test('figures, recommendations, export and server', async ({ browser }) => {
   const { page: a } = await team(browser, uniqueNick('Analyse'), 'analyst');
   await a.goto('./#/council/insights');
   await expect(a.getByText('Aufrufe der App')).toBeVisible();
-  for (const name of ['Postfächer', 'Anfragen', 'Konten', 'Audit']) await expect(a.locator('.council-tabs').getByText(name, { exact: true })).toHaveCount(0);
+  for (const name of ['Postfächer', 'Anfragen', 'Konten', 'Audit']) await expect(a.locator('.council-nav').getByText(name, { exact: true })).toHaveCount(0);
 });

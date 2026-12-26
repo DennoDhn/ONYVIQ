@@ -98,7 +98,6 @@ export const NoticeBell = null as null | ((p: { rail?: boolean; active?: boolean
 /** Protected areas and checks of age or identity exist only with a server. */
 export const AreaEntry = null as null | (() => ReactNode);
 export const MoreSection = null as null | (() => ReactNode);
-export const RankBasis = null as null | (() => ReactNode);
 export const Games = null as null | ((p: { conversationId: Id; open: boolean; onOpen: () => void; onClose: () => void }) => ReactNode);
 
 export const BotFeedback = null as null | ((p: { what: 'ticket' | 'moderation' | 'idea' | 'bug' | 'mine'; onDone: () => void; onLeave: (path: string) => void }) => ReactNode);

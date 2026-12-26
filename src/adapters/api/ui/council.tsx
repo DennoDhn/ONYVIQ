@@ -5,7 +5,7 @@ import { canSomewhere, type Permission } from '../../../domain/permissions';
 import { Button, EmptyState } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
 import { setRoomSlowMode } from '../later';
-import { council, type Appeal, type Invite, type PlannedEvent, type ServerStatus } from '../council';
+import { council, type Appeal, type Invite, type ServerStatus } from '../council';
 import { AccessDesk } from './councilAccess';
 import { Accounts } from './councilAccounts';
 import { AreasDesk } from './councilAreas';
@@ -44,6 +44,12 @@ const WishDesk = part(() => import('./councilWishes'), 'WishDesk');
 const InsightsDesk = part(() => import('./councilFigures'), 'InsightsDesk');
 const AdviceDesk = part(() => import('./councilFigures'), 'AdviceDesk');
 const ExportDesk = part(() => import('./councilExport'), 'ExportDesk');
+const ModbotDesk = part(() => import('./councilModbot'), 'ModbotDesk');
+const IdentityDesk = part(() => import('./councilIdentity'), 'IdentityDesk');
+const DashDesk = part(() => import('./councilIdentity'), 'DashDesk');
+const TrafficDesk = part(() => import('./councilLive'), 'TrafficDesk');
+const MarketDesk = part(() => import('./councilLive'), 'MarketDesk');
+const EventsDesk = part(() => import('./councilLive'), 'EventsDesk');
 const ServerDesk = part(() => import('./councilServer'), 'ServerDesk');
 
 export const councilTabs = () => {
@@ -52,6 +58,7 @@ export const councilTabs = () => {
   const tickets = (['support.handle', 'mail.privacy', 'mail.security', 'mail.moderation'] as const).some((p) => permit(p).allowed);
   const tab = (group: string, value: string, label: string, on: boolean, render: () => ReactNode) => ({ group, value, label, on, render });
   return [
+    tab('Team', 'modbot', 'ModBOT', !!f.modbot && (permit('modbot.manage').allowed || permit('report.read').allowed), () => <ModbotDesk />),
     tab('Team', 'accounts', 'Konten', permit('user.warn').allowed, () => <Accounts />),
     tab('Team', 'appeals', 'Widersprüche', permit('report.handle.escalated', caseScope).allowed, () => <Appeals />),
     tab('Team', 'access', 'Zugänge', canSee('trust.review') || canSee('trust.appeal') || canSee('room.members.own'), () => <AccessDesk />),
@@ -59,6 +66,9 @@ export const councilTabs = () => {
     tab('Community', 'rooms', 'Räume', permit('room.create').allowed, () => <RoomsDesk />),
     tab('Community', 'areas', 'Schutzbereiche', permit('area.manage').allowed, () => <AreasDesk />),
     tab('Community', 'events', 'Termine', canSee('event.submit') || canSee('event.approve'), () => <Events />),
+    tab('Community', 'traffic', 'Verkehr', !!f.traffic && permit('traffic.manage').allowed, () => <TrafficDesk />),
+    tab('Community', 'market', 'Marktplatz', !!f.market && permit('market.review').allowed, () => <MarketDesk />),
+    tab('Community', 'identity', 'Anerkennung', permit('identity.manage').allowed, () => <IdentityDesk />),
     tab('Community', 'signal', 'Signal', f.signal && (canSee('article.draft') || canSee('article.review')), () => <SignalDesk />),
     tab('Community', 'wishes', 'Wünsche', !!f.wishes && permit('wish.manage').allowed, () => <WishDesk />),
     tab('Kommunikation', 'mail', 'Postfächer', mail, () => <MailDesk />),
@@ -69,6 +79,7 @@ export const councilTabs = () => {
     tab('Auswertung', 'advice', 'Empfehlungen', !!f.statistics && permit('insights.read').allowed, () => <AdviceDesk />),
     tab('Auswertung', 'export', 'Export', !!f.statistics && permit('insights.export').allowed, () => <ExportDesk />),
     tab('Betrieb', 'ops', 'Betrieb', permit('audit.read').allowed, () => <Ops />),
+    tab('Betrieb', 'dashboard', 'Mein ONYVIQ', permit('flags.manage').allowed, () => <DashDesk />),
     tab('Betrieb', 'server', 'Server', permit('user.suspend').allowed || permit('insights.read').allowed, () => <ServerDesk />),
   ];
 };
@@ -242,10 +253,10 @@ function Invites() {
 const localInput = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 function Events() {
-  const { data, state, reload } = useList(council.events);
+  const { data } = useList(council.events);
+  const [version, setVersion] = useState(0);
   const rooms = useApp((s) => s.rooms);
   const actor = useApp((s) => s.actor);
-  const [open, setOpen] = useState<{ e: PlannedEvent; approve: boolean } | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [starts, setStarts] = useState(() => localInput(Math.ceil(Date.now() / 3_600_000 + 24) * 3_600_000));
@@ -257,32 +268,8 @@ function Events() {
   const roomId = room || mine[0]?.id || '';
   return (
     <>
-      <p className="hint">Feste Zeiten bringen Menschen zusammen. Der Termin erscheint unter „Pulse“ und im Raum, und wer mag, lässt sich 15 Minuten vorher erinnern.</p>
-      {state}
-      {data && !data.events.length && <p className="hint">Noch keine Termine geplant.</p>}
-      <ul className="cards">
-        {data?.events.map((e) => (
-          <li key={e.id} className="sanction">
-            <h2>{e.title}</h2>
-            {e.description && <p>{e.description}</p>}
-            <p className="hint num">
-              {dateTime(e.startsAt)} · {roomById(e.roomId)?.name} · Host {e.hostNick} · {e.status === 'approved' ? 'freigegeben' : 'wartet auf Freigabe'}
-            </p>
-            <div className="row-end">
-              {(data.approve || e.own) && (
-                <Button size="sm" onClick={() => setOpen({ e, approve: false })}>
-                  {e.status === 'approved' ? 'Absagen' : 'Ablehnen'}
-                </Button>
-              )}
-              {data.approve && e.status === 'submitted' && (
-                <Button size="sm" variant="primary" onClick={() => setOpen({ e, approve: true })}>
-                  Freigeben
-                </Button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      <p className="hint">Feste Zeiten bringen Menschen zusammen. Der Termin erscheint unter „Termine“ und im Raum, und wer mag, lässt sich 15 Minuten vorher erinnern. Vorschläge aus der Community stehen zuerst.</p>
+      <EventsDesk key={version} />
       {data && mine.length > 0 && (
         <form
           className="reg-form"
@@ -295,10 +282,10 @@ function Events() {
             toast(r.status === 'approved' ? 'Termin veröffentlicht' : 'Termin eingereicht', 'positive');
             setTitle('');
             setDescription('');
-            await reload();
+            setVersion(version + 1);
           }}
         >
-          <h2 className="field-label">Termin planen</h2>
+          <h2 className="field-label">Termin in einem Raum planen</h2>
           <label className="field">
             <span className="field-label">Titel</span>
             <input className="input" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} placeholder="z. B. Offene Runde am Mittwoch" />
@@ -335,20 +322,6 @@ function Events() {
             {data.approve ? 'Veröffentlichen' : 'Zur Freigabe einreichen'}
           </Button>
         </form>
-      )}
-      {open && (
-        <ReasonSheet
-          title={open.approve ? `„${open.e.title}“ freigeben` : `„${open.e.title}“ absagen`}
-          action={open.approve ? 'Freigeben' : 'Absagen'}
-          onSubmit={async (r) => {
-            const ok = await council.decideEvent(open.e.id, open.approve, r);
-            await reload();
-            return ok;
-          }}
-          onClose={() => setOpen(null)}
-        >
-          {!open.approve && open.e.status === 'approved' && <p className="hint">Alle, die sich erinnern lassen wollten, bekommen eine Mitteilung.</p>}
-        </ReasonSheet>
       )}
     </>
   );

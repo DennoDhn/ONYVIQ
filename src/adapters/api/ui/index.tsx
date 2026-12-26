@@ -18,7 +18,6 @@ export const MoreSection = lazy(() => account().then((m) => ({ default: m.MoreSe
 export const NotifyExtra = lazy(() => account().then((m) => ({ default: m.NotifyExtra })));
 export const RoomAdmin = lazy(() => import('./councilRooms').then((m) => ({ default: m.RoomAdmin })));
 
-export const RankBasis = lazy(() => account().then((m) => ({ default: m.RankBasis })));
 export const Games = lazy(() => import('./Games').then((m) => ({ default: m.Games })));
 export const BotFeedback = lazy(() => import('./BotFeedback').then((m) => ({ default: m.BotFeedback })));
 const SanctionCard = lazy(() => import('./parts').then((m) => ({ default: m.SanctionCard })));
