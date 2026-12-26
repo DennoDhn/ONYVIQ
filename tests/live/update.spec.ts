@@ -47,7 +47,8 @@ const taken = (page: Page) =>
         page
           .evaluate(async () => {
             const r = await navigator.serviceWorker.getRegistration();
-            return !!r && !r.installing && !r.waiting && r.active?.state === 'activated' && (await caches.keys()).some((k) => k.startsWith('onyviq-shell-v3-'));
+            // WebKit keeps saying "activating" to a page that was loaded in that moment, although it is done.
+            return !!r && !r.installing && !r.waiting && !!r.active && (await caches.keys()).some((k) => k.startsWith('onyviq-shell-v3-'));
           })
           // The page is just being loaded again.
           .catch(() => false),
@@ -83,6 +84,29 @@ for (const version of ['0.8.1', '0.8.2'])
     await expect(again.locator('.update-bar')).toHaveCount(0);
     await expect.poll(async () => (await stores(again)).length, { timeout: 15_000 }).toBe(1);
   });
+
+test('from 0.8.1 with 0.8.2 still waiting behind it: the state phones were left in', async ({ page, context }) => {
+  test.skip(!existsSync(old('0.8.1')) || !existsSync(old('0.8.2')), 'earlier version not built');
+  await installOld(page, '0.8.1');
+  site.use(old('0.8.2'));
+  await page.reload();
+  await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting), { timeout: 20_000 }).toBe(true);
+  // What was reported: the server has the correction, the phone shows the fault, however often it loads.
+  for (let i = 0; i < 3; i++) {
+    await page.reload();
+    await expect(page.locator('.welcome__brand')).toBeVisible();
+    expect(await push(page)).toBeGreaterThan(100);
+    await expect(page.locator('.update-bar')).toHaveCount(0);
+  }
+  site.use(NEW);
+  await page.reload();
+  await taken(page);
+  const again = await context.newPage();
+  await page.close();
+  await again.goto(site.url);
+  await expect(again.locator('.app-version')).toContainText('Version ' + pkg.version);
+  expect(await push(again)).toBe(0);
+});
 
 test('from 0.8.2 with an open chat: draft and session stay', async ({ page }) => {
   test.skip(!existsSync(old('0.8.2')), 'earlier version not built');

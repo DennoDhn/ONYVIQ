@@ -24,7 +24,7 @@ Nachgestellt mit den unveränderten Builds, 414 × 896, Server auf 0.8.2:
 - Ein neuer Service Worker übernimmt sofort und lädt nichts neu. Die Dateien der Version davor bleiben, bis keine offene Seite sie braucht.
 - Offene Seiten zeigen „Aktualisieren“, sobald der Service Worker oder der Server eine andere Version meldet. Bleibt der Unterschied nach dem Antippen bestehen, kommt kein zweites Angebot.
 - Entwürfe, wartende Nachrichten und Anmeldung bleiben erhalten.
-- **Einmalige Grenze:** Geräte mit 0.8.1 oder 0.8.2 zeigen beim ersten Öffnen nach dem Update noch die alte Seite, weil dort der alte Service Worker entscheidet. Ab dem zweiten Öffnen läuft 0.8.3. Eine dabei offene Seite von 0.8.1 oder 0.8.2 kann sich einmal selbst neu laden. Entwürfe und Anmeldung bleiben, ein gerade ausgefülltes Formular nicht.
+- **Einmalige Grenze:** Geräte mit 0.8.1 oder 0.8.2 können beim ersten Öffnen nach dem Update noch kurz die alte Seite zeigen, weil dort der alte Service Worker entscheidet. Ab dem zweiten Öffnen läuft 0.8.3. Eine dabei offene Seite von 0.8.1 oder 0.8.2 kann sich einmal selbst neu laden. Entwürfe und Anmeldung bleiben, ein gerade ausgefülltes Formular nicht.
 
 ## Weitere Korrekturen
 
@@ -37,7 +37,7 @@ Nachgestellt mit den unveränderten Builds, 414 × 896, Server auf 0.8.2:
 
 | Bereich | Datei | Engines |
 |---|---|---|
-| Update von 0.8.1 und 0.8.2, nächste Version, zwei Tabs, langsames und fehlendes Netz, Versionsunterschied, Rollback | `tests/live/update.spec.ts` | Chromium, WebKit, Firefox |
+| Update von 0.8.1 und 0.8.2, auch von 0.8.1 mit wartendem 0.8.2 (vermutlicher Zustand des gemeldeten iPhones), nächste Version, zwei Tabs, langsames und fehlendes Netz, Versionsunterschied, Rollback | `tests/live/update.spec.ts` | Chromium, WebKit, Firefox |
 | Alle Ansichten und Dialoge, drei Themes, 11 Größen von 320 bis 1440 px, Messung in jedem Bild | `tests/live/mobile.spec.ts` | Chromium, WebKit, Firefox |
 | Gegenprobe: der alte Fehler, absichtlich eingebaut, muss auffallen | `tests/live/mobile.spec.ts` | Chromium, WebKit, Firefox |
 | Update, Rollback und Neuanfang ausgehend vom Release 0.8.2 | `deploy/test/upgrade.sh` | CI, Ubuntu 24.04 |
