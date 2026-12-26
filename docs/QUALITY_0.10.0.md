@@ -11,9 +11,9 @@ Stand 26.12.2026. Alle Ergebnisse stammen aus Entwicklungsumgebung und CI, mit k
 | Server, API und Datenbank an PostgreSQL 16 | 207 von 207 |
 | Demo im Browser, Telefon und Desktop | 95 bestanden, 3 übersprungen (nur für die andere Bildschirmgröße) |
 | Live-App, Chromium | 57 von 57 |
-| Live-App, WebKit (Engine von Safari) | @WK@ |
-| Live-App, Firefox | @FF@ |
-| CI | @CI@ |
+| Live-App, WebKit (Engine von Safari) | 37 von 37 |
+| Live-App, Firefox | 37 von 37 |
+| CI | [Lauf 51981500773](https://github.com/DennoDhn/ONYVIQ/actions/runs/51981500773) vollständig grün: dieselben Tests, Installation auf Ubuntu 24.04, Update von 0.8.2, 0.8.3 und 0.9.0 mit je 31 Prüfungen, zweimal gebaut und identisch |
 
 ### Was die neuen Prüfungen abdecken
 
@@ -34,6 +34,10 @@ Stand 26.12.2026. Alle Ergebnisse stammen aus Entwicklungsumgebung und CI, mit k
 - Verweise innerhalb einer schon offenen Seite blieben ohne Wirkung.
 - Der Chat konnte aufhören mitzulaufen, ohne dass jemand gescrollt hatte: wenn sich seine Höhe im selben Moment änderte, in dem eine Nachricht kam. Neue Nachrichten warteten dann hinter „Zur neuesten Nachricht“ (schon in früheren Versionen).
 - Signal wäre auf Handys nicht mehr erreichbar gewesen.
+
+### Einmal aufgetreten, nicht geklärt
+
+In einem von mehreren Durchläufen verschwand im Test der Verwaltung das geöffnete Fenster eines Kontos kurz nach dem Speichern. Gespeichert war richtig. In 14 Wiederholungen des Tests und rund 60 gezielten Wiederholungen des Ablaufs trat es nicht wieder auf, auch nicht in den späteren vollständigen Läufen. Die Ursache ist nicht gefunden. Folge im Betrieb wäre, das Konto noch einmal zu öffnen.
 
 ## Belastung
 
