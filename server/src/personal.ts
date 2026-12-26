@@ -1,5 +1,7 @@
 import { checkRegion, type UserRegion } from '../../src/domain/regions';
+import type { Id } from '../../src/domain/types';
 import type { Ctx } from './ctx';
+import type { Q } from './db';
 import { invalid } from './errors';
 import type { Me } from './session';
 import { count, parseAgent } from './stats';
@@ -13,12 +15,14 @@ export async function region(c: Ctx, me: Me): Promise<UserRegion | null> {
 export async function setRegion(c: Ctx, me: Me, r: UserRegion) {
   const fields = checkRegion(r);
   if (Object.keys(fields).length) throw invalid('Bitte prüfe deine Angaben.', { fields });
-  await c.db.run(
+  await storeRegion(c.db, me.id, r);
+}
+export const storeRegion = (q: Q, userId: Id, r: UserRegion) =>
+  q.run(
     `insert into user_regions (user_id, country, region, postcode, city, district) values ($1, $2, $3, $4, $5, $6)
      on conflict (user_id) do update set country = $2, region = $3, postcode = $4, city = $5, district = $6, updated_at = now()`,
-    [me.id, r.country, r.region || null, r.postcode || null, r.city?.trim() || null, r.district?.trim() || null],
+    [userId, r.country, r.region || null, r.postcode || null, r.city?.trim() || null, r.district?.trim() || null],
   );
-}
 export const clearRegion = async (c: Ctx, me: Me) => void (await c.db.run('delete from user_regions where user_id = $1', [me.id]));
 
 /* ------------------------------------------------------------ first steps */
@@ -35,7 +39,7 @@ export async function onboarding(c: Ctx, me: Me, o: { step: number; done?: 'fini
 
 /* ---------------------------------------------------------------- counting */
 
-export const COUNTED = ['start', 'register-open', 'install-offer', 'install-done', 'install-help', 'update-shown', 'update-done', 'sw-failed', 'live-lost', 'live-failed', 'overflow'] as const;
+export const COUNTED = ['start', 'landing', 'register-open', 'install-offer', 'install-done', 'install-help', 'update-shown', 'update-done', 'sw-failed', 'live-lost', 'live-failed', 'overflow'] as const;
 export interface Beacon {
   event: (typeof COUNTED)[number];
   screen?: 'xs' | 's' | 'm' | 'l' | 'xl';

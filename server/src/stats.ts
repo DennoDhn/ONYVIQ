@@ -128,7 +128,7 @@ export async function rollup(c: Ctx) {
       }
       await put('messages.open', '', rooms.reduce((s, r) => s + (r.n as number), 0));
       if (!back) for (const r of await q.rows(`select r.id, count(m.user_id) as n from rooms r left join room_members m on m.room_id = r.id where r.kind in ('open', 'moderated') and r.area_id is null and r.status = 'active' group by r.id`)) await put('room.members', r.id, r.n);
-      if (!back) await put('members', '', (await q.one(`select count(*) as n from users where status = 'active'`))!.n);
+      if (!back) await put('members', '', (await q.one(`select count(*) as n from users where status = 'active' and waiting_since is null`))!.n);
     });
   }
   await c.db.run('delete from active_days where day < current_date - 35');

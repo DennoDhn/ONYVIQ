@@ -10,6 +10,8 @@
 .avatar--leuchtfeuer { --frame-own: conic-gradient(from 30deg, #ffe9b8 0 9%, #d9893a 14%, #4a2412 34%, #2a1510 70%, #a4552a 90%, #ffe9b8); }
 .avatar--polar { --frame-own: conic-gradient(from 0deg, #fff7e4 0 3%, #b98a3e 9%, #6d4a18 20%, #b98a3e 24%, #fff0cc 25%, #b98a3e 26%, #6d4a18 34%, #b98a3e 47%, #fff7e4 50%, #b98a3e 53%, #6d4a18 66%, #b98a3e 74%, #fff0cc 75%, #b98a3e 76%, #6d4a18 84%, #b98a3e 94%, #fff7e4); }
 .avatar--legende { --frame-own: conic-gradient(from 45deg, #fff1d6, #f3b59a, #c79bf0, #7fd3d6, #f2d39c, #fff1d6); }
+/* The horizon at first light, set in dark metal: only for the founding members. */
+.avatar--gruendung { --frame-own: conic-gradient(from 180deg, #1a1410 0 16%, #6f4d22 22%, #f6d9a0 27%, #fffaf0 29.5%, #e7b765 34%, #a8712c 44%, #fbe6bd 50%, #a8712c 56%, #e7b765 66%, #fffaf0 70.5%, #f6d9a0 73%, #6f4d22 78%, #1a1410 84%); }
 
 /* Colours of names. Each pair is at least 4.5 : 1 on the ground of its theme. */
 .has-tint[data-tint='sand'] { color: #e2c79c; }
@@ -17,11 +19,13 @@
 .has-tint[data-tint='see'] { color: #8fc3dc; }
 .has-tint[data-tint='heide'] { color: #d0afe0; }
 .has-tint[data-tint='glut'] { color: #f0a988; }
+.has-tint[data-tint='morgenlicht'] { color: #ffd2a1; }
 [data-theme='platin'] .has-tint[data-tint='sand'] { color: #6d5426; }
 [data-theme='platin'] .has-tint[data-tint='moos'] { color: #3f5f27; }
 [data-theme='platin'] .has-tint[data-tint='see'] { color: #1f5a78; }
 [data-theme='platin'] .has-tint[data-tint='heide'] { color: #6a3f82; }
 [data-theme='platin'] .has-tint[data-tint='glut'] { color: #8f3d1b; }
+[data-theme='platin'] .has-tint[data-tint='morgenlicht'] { color: #7a4a12; }
 
 /* Sheets: a horizon each. The writing on them has its own ground, so it stays legible in every theme. */
 .sheet-look { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background-size: 100% 100%; }

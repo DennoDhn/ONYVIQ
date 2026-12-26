@@ -10,6 +10,8 @@ cur=$(readlink -e "$APP_HOME/current" || true)
 if [ -z "$prev" ] || [ "$prev" = "$cur" ]; then die "Es gibt kein vorheriges Release."; fi
 info "$(basename "$cur") → $(basename "$prev")"
 app_cli "$prev" "$APP_USER" check-config
+# Versions before 0.11 would let everybody in who is still waiting for the start. The next start of 0.11 lifts this again.
+app_cli "$cur" "$APP_USER" hold-waiting
 ln -sfn "$prev" "$APP_HOME/current.new" && mv -T "$APP_HOME/current.new" "$APP_HOME/current"
 ln -sfn "$cur" "$APP_HOME/previous"
 install_units "$prev"

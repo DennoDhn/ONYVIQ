@@ -123,7 +123,7 @@ describe('migrations on PostgreSQL', () => {
       await c.query(`insert into room_proposals (user_id, name, description) values ($1, 'Alter Vorschlag', 'Aus der Zeit davor')`, [a]);
       before = (await c.query('select id, name, status, joined from rooms r join lateral (select count(*)::int as joined from room_members m where m.room_id = r.id) x on true order by id')).rows;
     }, old.ownerUrl);
-    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['003_communities.sql', '004_platform.sql', '005_companion.sql']);
+    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['003_communities.sql', '004_platform.sql', '005_companion.sql', '006_launch.sql']);
     await admin(async (c) => {
       expect((await c.query('select id, name, status, joined from rooms r join lateral (select count(*)::int as joined from room_members m where m.room_id = r.id) x on true order by id')).rows).toEqual(before);
       // Nothing becomes stricter or looser by the update alone, and the protected area stays shut.
@@ -152,7 +152,7 @@ describe('migrations on PostgreSQL', () => {
       await c.query(`insert into notices (user_id, kind) values ($1, 'security')`, [a]);
       await c.query(`insert into email_tokens (token_hash, user_id, purpose, expires_at) values ('\\x01', $1, 'reset', now() + interval '1 hour')`, [a]);
     }, old.ownerUrl);
-    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['004_platform.sql', '005_companion.sql']);
+    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['004_platform.sql', '005_companion.sql', '006_launch.sql']);
     await admin(async (c) => {
       expect((await c.query('select prefs from profiles')).rows).toEqual([{ prefs: { theme: 'saphir' } }]);
       expect((await c.query('select purpose from email_tokens')).rows).toEqual([{ purpose: 'reset' }]);
@@ -182,7 +182,7 @@ describe('migrations on PostgreSQL', () => {
       await c.query(`insert into community_events (title, description, room_id, host_id, starts_at, ends_at, status, created_by) values ('Alt', '', 'global', $1, now() + interval '1 day', now() + interval '26 hours', 'approved', $1)`, [a]);
       await c.query(`insert into cases (category, reporter_id, subject_id) values ('spam', $1, $1)`, [a]).catch(() => {});
     }, old.ownerUrl);
-    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['005_companion.sql']);
+    expect(await migrate(old.ownerUrl, MIGRATIONS, { appRole: 'onyviq_test_app' })).toEqual(['005_companion.sql', '006_launch.sql']);
     await admin(async (c) => {
       expect((await c.query('select look, level, quiet, titles from profiles')).rows).toEqual([{ look: { title: 'pioneer' }, level: 1, quiet: null, titles: ['pioneer', 'veteran'] }]);
       expect((await c.query('select award_id from user_awards order by 1')).rows.map((r) => r.award_id)).toEqual(['pioneer', 'veteran']);

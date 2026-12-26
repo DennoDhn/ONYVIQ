@@ -30,6 +30,7 @@ import { createTransport, type Transport } from './mail';
 import { Outbox } from './outbox';
 import * as media from './media';
 import { Modbot } from './modbot';
+import * as launch from './launch';
 import * as modules from './modules';
 import * as monitor from './monitor';
 import * as notices from './notices';
@@ -102,10 +103,12 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
         .catch((e: Error) => log.warn({ err: e.message }, 'presence update failed')),
   });
   const people = new People(db, hub.isOnline);
-  const ctx: Ctx = { cfg, version: opts.version ?? 'dev', stats: new Stats(() => ctx.modules.on('insights')), db, hub, people, log, counters, modules: new modules.Modules(cfg), modbot: new Modbot(), proofs: new Proofs(cfg, opts.proofs), areasOpen: false, challenges: new Map(), keys: new Keys(cfg.APP_SECRET), mail: new Outbox(() => ctx, opts.transport === undefined ? createTransport(cfg) : opts.transport), push: new Pusher(cfg, db, hub, people, opts.push) };
+  const ctx: Ctx = { cfg, version: opts.version ?? 'dev', stats: new Stats(() => ctx.modules.on('insights')), db, hub, people, log, counters, modules: new modules.Modules(cfg), modbot: new Modbot(), launch: new launch.Launch(() => ctx), proofs: new Proofs(cfg, opts.proofs), areasOpen: false, challenges: new Map(), keys: new Keys(cfg.APP_SECRET), mail: new Outbox(() => ctx, opts.transport === undefined ? createTransport(cfg) : opts.transport), push: new Pusher(cfg, db, hub, people, opts.push) };
 
   await ctx.modules.load(db);
   await ctx.modbot.load(db);
+  await ctx.launch.load();
+  await launch.liftHold(db);
   await reputation.loadAwards(ctx);
   await areas.loadAreas(ctx);
 
@@ -214,7 +217,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
   function route<B extends z.ZodType = typeof none, Q extends z.ZodType = typeof none>(
     method: Method,
     url: string,
-    spec: Spec<B, Q> & { evenIfLocked?: boolean },
+    spec: Spec<B, Q> & { evenIfLocked?: boolean; evenIfWaiting?: boolean },
     fn: (me: Me, c: Call<z.output<B>, z.output<Q>>) => unknown,
   ) {
     const module = owner;
@@ -230,6 +233,10 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
         }
         if (!(method === 'GET' ? reads : writes).take(me.id)) throw new AppError(429, 'rate_limited', 'Zu viele Anfragen. Bitte warte kurz.', { waitMs: 2000 });
         if (me.actor.suspended && !spec.evenIfLocked) throw forbidden(me.row.status === 'deletion_pending' ? 'Dein Konto ist zur Löschung vorgemerkt.' : 'Dein Konto ist gesperrt.', 'locked');
+        const gate = spec.evenIfLocked ? null : ctx.launch.gate(me);
+        // The code is the one every version of the app knows: it asks again and learns the reason.
+        if (gate === 'maintenance') throw forbidden('ONYVIQ wird gerade gewartet.', 'locked');
+        if (gate === 'waiting' && !spec.evenIfWaiting) throw forbidden('Dieser Bereich öffnet mit dem Start der Community.', 'locked');
         if (module && !ctx.modules.on(module)) throw new AppError(503, 'module_off', 'Dieser Bereich ist gerade abgeschaltet.');
         const out = await fn(me, { req, reply, body: (spec.body ?? none).parse(req.body ?? {}) as z.output<B>, query: (spec.query ?? none).parse(req.query ?? {}) as z.output<Q>, p: params(req, spec.params) });
         return out ?? { ok: true };
@@ -246,7 +253,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
   open(
     'POST',
     '/register',
-    { body: z.object({ nick: z.string().max(60), birthDate: z.string().max(10), email: z.string().max(254), password, adultConfirmed: z.boolean(), termsAccepted: z.boolean(), invite: z.string().max(40).optional(), interests: interests.default([]) }) },
+    { body: z.object({ nick: z.string().max(60), birthDate: z.string().max(10), email: z.string().max(254), password, adultConfirmed: z.boolean(), termsAccepted: z.boolean(), invite: z.string().max(40).optional(), interests: interests.default([]), region: z.object({ country: z.string().max(2), region: z.string().max(6).optional() }).optional(), newsletter: z.boolean().default(false), homepage: z.string().max(200).optional() }) },
     async ({ body, req, reply }) => {
       let token: string;
       try {
@@ -281,35 +288,35 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
     await ctx.stats.active(ctx, { id: me.id, createdAt: me.row.created_at, counted: b.me.prefs.statistics });
     return b;
   });
-  route('POST', '/email', { body: z.object({ password, email: z.string().max(254) }) }, (me, { body }) => account.requestEmailChange(ctx, me, body));
+  route('POST', '/email', { evenIfWaiting: true, body: z.object({ password, email: z.string().max(254) }) }, (me, { body }) => account.requestEmailChange(ctx, me, body));
   route('POST', '/logout', { evenIfLocked: true }, async (me, { reply }) => {
     await db.run('delete from sessions where id = $1', [me.sessionId]);
     hub.closeWhere((x) => x.sessionId === me.sessionId);
     setCookie(ctx, reply, null);
   });
-  route('GET', '/sessions', {}, async (me) => (await db.rows('select id, device, created_at, seen_at from sessions where user_id = $1 and expires_at > now() order by seen_at desc', [me.id])).map((s) => ({ id: s.id, device: s.device, createdAt: s.created_at, seenAt: s.seen_at, current: s.id === me.sessionId })));
-  route('DELETE', '/sessions/:session', {}, async (me, { p }) => {
+  route('GET', '/sessions', { evenIfWaiting: true }, async (me) => (await db.rows('select id, device, created_at, seen_at from sessions where user_id = $1 and expires_at > now() order by seen_at desc', [me.id])).map((s) => ({ id: s.id, device: s.device, createdAt: s.created_at, seenAt: s.seen_at, current: s.id === me.sessionId })));
+  route('DELETE', '/sessions/:session', { evenIfWaiting: true }, async (me, { p }) => {
     await db.run('delete from sessions where id = $1 and user_id = $2', [p.session, me.id]);
     hub.closeWhere((x) => x.sessionId === p.session && x.userId === me.id);
   });
-  route('POST', '/password', { body: z.object({ current: password, password }) }, async (me, { body }) => {
+  route('POST', '/password', { evenIfWaiting: true, body: z.object({ current: password, password }) }, async (me, { body }) => {
     await account.confirmPassword(ctx, me, body.current);
     await account.setPassword(ctx, me.id, body.password, me.sessionId);
   });
-  route('POST', '/verify/send', {}, async (me) => {
+  route('POST', '/verify/send', { evenIfWaiting: true }, async (me) => {
     if (!ctx.mail.enabled) throw new AppError(503, 'mail_off', 'Der E-Mail-Versand ist noch nicht eingerichtet.');
     if (!me.row.email_verified_at) await account.sendVerification(ctx, me.id, me.row.email);
   });
-  route('POST', '/2fa/start', { body: z.object({ password }) }, (me, { body }) => account.startTotp(ctx, me, body.password));
-  route('POST', '/2fa/enable', { body: z.object({ code: z.string().max(30) }) }, (me, { body }) => account.enableTotp(ctx, me, body.code));
-  route('POST', '/2fa/disable', { body: z.object({ password }) }, (me, { body }) => account.disableTotp(ctx, me, body.password));
-  route('GET', '/passkeys', {}, (me) => passkeys.list(ctx, me));
+  route('POST', '/2fa/start', { evenIfWaiting: true, body: z.object({ password }) }, (me, { body }) => account.startTotp(ctx, me, body.password));
+  route('POST', '/2fa/enable', { evenIfWaiting: true, body: z.object({ code: z.string().max(30) }) }, (me, { body }) => account.enableTotp(ctx, me, body.code));
+  route('POST', '/2fa/disable', { evenIfWaiting: true, body: z.object({ password }) }, (me, { body }) => account.disableTotp(ctx, me, body.password));
+  route('GET', '/passkeys', { evenIfWaiting: true }, (me) => passkeys.list(ctx, me));
   const label = z.string().trim().min(1).max(40);
-  route('POST', '/passkeys/start', { body: z.object({ password }) }, (me, { body }) => passkeys.startCreate(ctx, me, body.password));
-  route('POST', '/passkeys', { body: z.object({ id: b64(1400), clientDataJSON: b64(4000), authenticatorData: b64(4000), publicKey: b64(2000), algorithm: z.number().int(), label }) }, (me, { body }) => passkeys.finishCreate(ctx, me, body));
-  route('PATCH', '/passkeys/:passkey', { body: z.object({ label }) }, (me, { p, body }) => passkeys.rename(ctx, me, p.passkey!, body.label));
-  route('POST', '/passkeys/:passkey/remove', { body: z.object({ password }) }, (me, { p, body }) => passkeys.remove(ctx, me, p.passkey!, body.password));
-  route('POST', '/terms', {}, async (me) => void (await db.run('update users set terms_version = $2, terms_accepted_at = now() where id = $1', [me.id, cfg.TERMS_VERSION])));
+  route('POST', '/passkeys/start', { evenIfWaiting: true, body: z.object({ password }) }, (me, { body }) => passkeys.startCreate(ctx, me, body.password));
+  route('POST', '/passkeys', { evenIfWaiting: true, body: z.object({ id: b64(1400), clientDataJSON: b64(4000), authenticatorData: b64(4000), publicKey: b64(2000), algorithm: z.number().int(), label }) }, (me, { body }) => passkeys.finishCreate(ctx, me, body));
+  route('PATCH', '/passkeys/:passkey', { evenIfWaiting: true, body: z.object({ label }) }, (me, { p, body }) => passkeys.rename(ctx, me, p.passkey!, body.label));
+  route('POST', '/passkeys/:passkey/remove', { evenIfWaiting: true, body: z.object({ password }) }, (me, { p, body }) => passkeys.remove(ctx, me, p.passkey!, body.password));
+  route('POST', '/terms', { evenIfWaiting: true }, async (me) => void (await db.run('update users set terms_version = $2, terms_accepted_at = now() where id = $1', [me.id, cfg.TERMS_VERSION])));
   route('POST', '/welcomed', {}, async (me) => void (await db.run('update profiles set welcomed_at = coalesce(welcomed_at, now()) where user_id = $1', [me.id])));
   route('GET', '/notices', { query: z.object({ before: z.coerce.number().int().min(0).optional() }) }, (me, { query }) => notices.list(ctx, me, query.before));
   route('POST', '/notices/seen', { body: z.object({ id: z.number().int().min(0), channelId }).partial() }, (me, { body }) => notices.seen(ctx, me, body));
@@ -327,6 +334,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
     'PATCH',
     '/profile',
     {
+      evenIfWaiting: true,
       body: z.object({
         nick: z.string().max(60).optional(),
         presence: z.enum(['online', 'away', 'dnd', 'open', 'invisible']).optional(),
@@ -338,7 +346,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
     },
     (me, { body }) => account.patchProfile(ctx, me, body),
   );
-  route('PATCH', '/prefs', { body: z.record(z.string().max(40), z.union([z.string().max(40), z.number(), z.boolean()])) }, (me, { body }) => account.patchPrefs(ctx, me, body));
+  route('PATCH', '/prefs', { evenIfWaiting: true, body: z.record(z.string().max(40), z.union([z.string().max(40), z.number(), z.boolean()])) }, (me, { body }) => account.patchPrefs(ctx, me, body));
   route('POST', '/sanctions/:sanction/seen', { evenIfLocked: true }, async (me, { p }) => void (await db.run('update sanctions set seen_at = now() where id = $1 and user_id = $2', [p.sanction, me.id])));
   route('POST', '/sanctions/:sanction/appeal', { body: z.object({ text: z.string().trim().min(10).max(1000) }), evenIfLocked: true }, (me, { p, body }) => council.appeal(ctx, me, p.sanction!, body.text));
 
@@ -357,7 +365,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
 
   route('GET', '/people/:person', {}, (_me, { p }) => account.getProfile(ctx, p.person!));
   route('GET', '/people', { query: z.object({ q: z.string().trim().min(1).max(20) }) }, async (_me, { query }) =>
-    people.views((await db.rows(`select p.user_id from profiles p join users u on u.id = p.user_id where u.status = 'active' and p.nick ilike $1 order by length(p.nick), p.nick limit 8`, [`${query.q.replace(/[\\%_]/g, '\\$&')}%`])).map((r) => r.user_id)),
+    people.views((await db.rows(`select p.user_id from profiles p join users u on u.id = p.user_id where u.status = 'active' and u.waiting_since is null and p.nick ilike $1 order by length(p.nick), p.nick limit 8`, [`${query.q.replace(/[\\%_]/g, '\\$&')}%`])).map((r) => r.user_id)),
   );
   const onOff = z.object({ on: z.boolean() });
   route('PUT', '/people/:person/block', { body: onOff }, (me, { p, body }) => direct.setBlock(ctx, me, p.person!, body.on));
@@ -631,7 +639,7 @@ export async function buildApp(cfg: Config, opts: { log?: Log; transport?: Trans
     authenticate(ctx, readCookie(req.headers.cookie, cookieName(ctx)))
       .then((me) => {
         if (!me) return deny(401, 'Unauthorized');
-        if (me.actor.suspended) return deny(403, 'Forbidden');
+        if (me.actor.suspended || ctx.launch.gate(me)) return deny(403, 'Forbidden');
         wss.handleUpgrade(req, socket, head, (ws) => connect(ws, me));
       })
       .catch(() => deny(503, 'Service Unavailable'));

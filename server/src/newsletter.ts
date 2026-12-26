@@ -29,7 +29,8 @@ export async function mine(c: Ctx, me: Me) {
   return { topics: (s?.topics ?? []) as NewsletterTopic[], status: (s?.status ?? 'none') as 'none' | 'pending' | 'active' | 'unsubscribed' | 'undeliverable', confirmedAt: (s?.confirmed_at ?? undefined) as number | undefined };
 }
 
-export async function order(c: Ctx, me: Me, topics: NewsletterTopic[]) {
+type Reader = { id: Id; row: Row };
+export async function order(c: Ctx, me: Reader, topics: NewsletterTopic[], source = 'profile') {
   const mac = mailMac(c, me.row.email);
   const s = await c.db.one('select * from newsletter_subscribers where user_id = $1', [me.id]);
   if (!topics.length) return leave(c, me);
@@ -51,7 +52,7 @@ export async function order(c: Ctx, me: Me, topics: NewsletterTopic[]) {
        on conflict (user_id) do update set email = $2, mac = $3, topics = $4, status = 'pending', token_hash = $5, requested_at = now(), confirmed_at = null, ended_at = null`,
       [me.id, me.row.email, mac, topics, sha256(token)],
     );
-    await consent(q, mac, 'requested', topics, 'profile');
+    await consent(q, mac, 'requested', topics, source);
   });
   await c.mail.post({ key: `newsletter-order:${sha256(token).toString('base64url')}`, kind: 'newsletter-confirm', to: me.row.email, userId: me.id, hours: 72, content: newsletterConfirm(`${c.cfg.APP_ORIGIN}/#/newsletter/confirm/${token}`, names(topics)) });
 }
@@ -68,7 +69,7 @@ async function end(q: Q, where: string, value: unknown, source: string) {
   const s = await q.one(`update newsletter_subscribers set status = 'unsubscribed', ended_at = now(), token_hash = null where ${where} = $1 and status in ('active', 'pending') returning mac, topics`, [value]);
   if (s) await consent(q, s.mac, 'withdrawn', s.topics, source);
 }
-export const leave = (c: Ctx, me: Me) => c.db.tx((q) => end(q, 'user_id', me.id, 'profile'));
+export const leave = (c: Ctx, me: { id: Id }) => c.db.tx((q) => end(q, 'user_id', me.id, 'profile'));
 
 const signature = (c: Ctx, id: Id) => c.keys.pseudonym('newsletter-leave', id).subarray(0, 18).toString('base64url');
 const leaveToken = (c: Ctx, id: Id) => `${id}.${signature(c, id)}`;

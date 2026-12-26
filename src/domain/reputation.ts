@@ -20,7 +20,7 @@ export const TITLE_META: Record<TitleId, { label: string; restricted?: boolean }
   'community-hero': { label: 'Community-Vorbild' },
   'lounge-legend': { label: 'Raumlegende' },
   'night-owl': { label: 'Nachteule' },
-  'original-member': { label: 'Gründungsmitglied' },
+  'original-member': { label: 'Alpha-Mitglied' },
   'top-helper': { label: 'Helfende Hand' },
   founder: { label: 'Gründung', restricted: true },
 };

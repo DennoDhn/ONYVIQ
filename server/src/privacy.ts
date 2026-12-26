@@ -67,7 +67,7 @@ export async function exportData(c: Ctx, me: Me) {
   return {
     hinweis: 'Alle zu deinem Konto gespeicherten Daten. Passwort und Sicherheitscodes sind nur als Prüfwert gespeichert und nicht enthalten.',
     erstellt: new Date().toISOString(),
-    konto: { email: me.row.email, bestaetigt: iso(me.row.email_verified_at), registriert: iso(me.row.created_at), volljaehrigkeitBestaetigt: iso(me.row.adult_confirmed_at), nutzungsbedingungen: { version: me.row.terms_version, zugestimmt: iso(me.row.terms_accepted_at) }, zweiFaktor: !!me.row.totp_enabled_at },
+    konto: { email: me.row.email, bestaetigt: iso(me.row.email_verified_at), registriert: iso(me.row.created_at), volljaehrigkeitBestaetigt: iso(me.row.adult_confirmed_at), nutzungsbedingungen: { version: me.row.terms_version, zugestimmt: iso(me.row.terms_accepted_at) }, zweiFaktor: !!me.row.totp_enabled_at, vorregistriert: iso(me.row.preregistered_at), zugangSeit: iso(me.row.released_at), gruendungskampagne: me.row.founding ?? null, gruendungsauszeichnung: iso(me.row.founding_granted_at) },
     profil: { nickname: profile!.nick, status: profile!.presence, interessen: profile!.interests, ueberMich: profile!.bio, rank: profile!.rank, titel: profile!.title, level: profile!.level, darstellung: profile!.look, ruhemodus: profile!.quiet, einstellungen: sanitizePrefs(profile!.prefs) },
     anmeldungen: times(sessions),
     nachrichten: times(messages),
@@ -164,7 +164,7 @@ export async function eraseUser(c: Pick<Ctx, 'db' | 'keys' | 'cfg'> & { mail?: C
     await q.run(`update profiles set nick = $2, nick_key = $2, presence = 'invisible', interests = '{}', title = null, rank = 'member', titles = '{}', bio = '', prefs = '{}', look = '{}', level = 1, quiet = null where user_id = $1`, [userId, anon]);
     await q.run(
       `update users set status = 'deleted', email = null, email_key = null, email_verified_at = null, password_hash = null, adult_confirmed_at = null, terms_version = null, terms_accepted_at = null,
-         role_checked_at = null, role_checked_by = null, totp_secret = null, totp_enabled_at = null, totp_last_step = null, recovery_hashes = '{}', deletion_at = null where id = $1`,
+         role_checked_at = null, role_checked_by = null, totp_secret = null, totp_enabled_at = null, totp_last_step = null, recovery_hashes = '{}', deletion_at = null, waiting_since = null, preregistered_at = null, released_at = null, founding = null, founding_granted_at = null, start_mailed_at = null where id = $1`,
       [userId],
     );
     await audit(q, null, { permission: 'account.delete.own', action: 'account.erased', objectType: 'account', objectId: userId });

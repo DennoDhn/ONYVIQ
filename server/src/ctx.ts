@@ -2,6 +2,7 @@ import type { Config } from './config';
 import type { Keys } from './crypto';
 import type { Db } from './db';
 import type { Hub } from './hub';
+import type { Launch } from './launch';
 import type { Outbox } from './outbox';
 import type { Modbot } from './modbot';
 import type { Modules } from './modules';
@@ -29,6 +30,7 @@ export interface Ctx {
   push: Pusher;
   modules: Modules;
   modbot: Modbot;
+  launch: Launch;
   /** At least one protected area is open. Kept here because the public start page asks for it. */
   areasOpen: boolean;
   proofs: Proofs;

@@ -176,7 +176,7 @@ export async function basisOf(c: Ctx, id: Id) {
       .filter((a) => a.at || (a.active && !NOT_REACHABLE.includes(a.id))),
   };
 }
-const NOT_REACHABLE = ['founder', 'early-member', 'original-member'];
+const NOT_REACHABLE = ['founder', 'early-member', 'original-member', 'founding-member', 'founding-seal'];
 
 /** What others see. Only known, unlocked and own things are kept, whatever the request says. */
 export async function setLook(c: Ctx, me: Me, raw: unknown) {
@@ -196,7 +196,7 @@ export async function recognise(c: Ctx, me: Me, userId: Id, input: { title?: str
   await requirePermission(c.db, me, 'user.manage', entry);
   if (userId === me.id) await refuse(c.db, me, entry, 'Anerkennung vergibt immer eine andere Person');
   const award = input.title ? await c.db.one('select * from awards where id = $1 and active', [input.title]) : undefined;
-  if (input.title && (!award || award.id === 'founder')) throw invalid('Diese Auszeichnung wird nicht vergeben.');
+  if (input.title && (!award || ['founder', 'founding-member', 'founding-seal'].includes(award.id))) throw invalid('Diese Auszeichnung wird nicht vergeben.');
   const p = await c.people.get(userId);
   if (!p || p.deleted) throw notFound('Dieses Profil gibt es nicht.');
   await c.db.tx(async (q) => {

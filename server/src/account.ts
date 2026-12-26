@@ -14,6 +14,11 @@ import { isUniqueViolation, type Q, type Row } from './db';
 import { upcoming } from './events';
 import { listConversations, pushConversation } from './direct';
 import { AppError, conflict, forbidden, invalid, notFound } from './errors';
+import { storeRegion } from './personal';
+import { order } from './newsletter';
+import { admit, confirmed, markWaiting } from './launch';
+import { localLabel } from '../../src/domain/launch';
+import { checkRegion, type UserRegion } from '../../src/domain/regions';
 import { templates } from './mailTemplates';
 import { mailMac } from './outbox';
 import { note, ring, unseen } from './notices';
@@ -34,16 +39,26 @@ export const emailKey = (email: string) => email.trim().toLowerCase().normalize(
 export interface RegisterInput extends AccountInput {
   invite?: string;
   interests: Interest[];
+  region?: UserRegion;
+  /** Orders the newsletter as well. It starts only after its own confirmation. */
+  newsletter?: boolean;
+  /** Not visible to people. Whoever fills it in is a program. */
+  homepage?: string;
 }
 
 export async function register(c: Ctx, input: RegisterInput, ip: string, ua?: string): Promise<string> {
-  if (c.cfg.REGISTRATION === 'closed') throw forbidden('Neue Konten sind gerade nicht möglich.', 'registration_closed');
+  // A code opens the community as before. Without one the public pre-registration applies, if it is open.
+  const code = c.cfg.REGISTRATION === 'invite' ? input.invite?.trim() : undefined;
+  const waits = !code && c.cfg.REGISTRATION !== 'open' && c.launch.registrationOpen();
+  if (c.cfg.REGISTRATION === 'closed' && !waits) throw forbidden('Neue Konten sind gerade nicht möglich.', 'registration_closed');
+  if (input.homepage) throw invalid('Bitte prüfe deine Angaben.');
   const ipKey = c.keys.pseudonym('ip', ip).toString('base64url');
   await throttle(c.db, `register:${ipKey}`, 20, 3600);
   // Under 18: a clear refusal, nothing is stored.
   if (isUnderAge(input)) throw new AppError(403, 'under_age', UNDER_AGE_MESSAGE, { fields: { birthDate: UNDER_AGE_MESSAGE } });
   const fields: Record<string, string> = { ...validateAccount(input) };
-  if (c.cfg.REGISTRATION === 'invite' && !input.invite?.trim()) fields.invite = 'Bitte gib deinen Einladungscode ein.';
+  if (c.cfg.REGISTRATION === 'invite' && !code && !waits) fields.invite = 'Bitte gib deinen Einladungscode ein.';
+  if (input.region) Object.assign(fields, checkRegion(input.region));
   if (Object.keys(fields).length) throw invalid('Bitte prüfe deine Angaben.', { fields });
   const key = emailKey(input.email);
   if (await c.db.one('select 1 from barred_identities where email_mac = $1 and expires_at > now()', [c.keys.pseudonym('email', key)])) throw forbidden('Eine Registrierung ist nicht möglich.', 'barred');
@@ -51,14 +66,19 @@ export async function register(c: Ctx, input: RegisterInput, ip: string, ua?: st
   const nick = input.nick.trim();
   try {
     const { token, userId } = await c.db.tx(async (q) => {
-      if (c.cfg.REGISTRATION === 'invite') {
-        const used = await q.run('update invites set uses = uses + 1 where code_hash = $1 and revoked_at is null and expires_at > now() and uses < max_uses', [codeHash(input.invite!)]);
+      if (waits) await admit(c, q);
+      if (code) {
+        const used = await q.run('update invites set uses = uses + 1 where code_hash = $1 and revoked_at is null and expires_at > now() and uses < max_uses', [codeHash(code)]);
         if (!used) throw invalid('Der Einladungscode ist ungültig oder verbraucht.', { fields: { invite: 'Der Einladungscode ist ungültig oder verbraucht.' } });
       }
       const id = await insertAccount(q, { email: input.email.trim(), key, passwordHash, nick, interests: input.interests, terms: c.cfg.TERMS_VERSION });
+      if (waits) await markWaiting(c, q, id);
+      if (input.region) await storeRegion(q, id, input.region);
       return { token: await createSession(q, id, ua, false), userId: id };
     });
     await sendVerification(c, userId, input.email.trim());
+    if (waits) void c.launch.refresh();
+    if (input.newsletter) await order(c, { id: userId, row: { email: input.email.trim() } }, ['news'], 'preregistration').catch((e: Error) => c.log.warn({ err: e.message }, 'newsletter not ordered'));
     return token;
   } catch (e) {
     if (isUniqueViolation(e, 'users_email_key_key')) throw invalid('Mit dieser E-Mail-Adresse gibt es schon ein Konto.', { fields: { email: 'Mit dieser E-Mail-Adresse gibt es schon ein Konto.' } });
@@ -97,7 +117,9 @@ export async function sendVerification(c: Ctx, userId: Id, email: string) {
   if (!c.mail.enabled) return;
   await throttle(c.db, `verify:${userId}`, 5, 86_400);
   const token = await mailToken(c.db, userId, 'verify', 48);
-  await c.mail.post({ key: tokenKey(token), kind: 'verify', to: email, userId, hours: 48, content: templates.verify(`${c.cfg.APP_ORIGIN}/#/verify/${token}`) });
+  const url = `${c.cfg.APP_ORIGIN}/#/verify/${token}`;
+  const waits = !!(await c.db.one('select 1 from users where id = $1 and waiting_since is not null', [userId]));
+  await c.mail.post({ key: tokenKey(token), kind: waits ? 'prelaunch-verify' : 'verify', to: email, userId, hours: 48, content: waits ? templates.prelaunchVerify(url, localLabel(c.launch.state.startsAt)) : templates.verify(url) });
 }
 
 /** Tells the owner of an account by mail as well: whoever took over a session cannot remove that. */
@@ -112,7 +134,8 @@ const takeToken = (q: Q, token: string, purpose: string) =>
 export async function verifyEmail(c: Ctx, token: string) {
   const r = await takeToken(c.db, token, 'verify');
   if (!r) throw invalid('Dieser Link ist abgelaufen oder wurde schon benutzt.');
-  await c.db.run('update users set email_verified_at = now() where id = $1', [r.user_id]);
+  await c.db.run('update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [r.user_id]);
+  await confirmed(c, r.user_id);
   c.hub.toUser(r.user_id, { t: 'me' });
 }
 
@@ -174,6 +197,7 @@ export async function confirmEmailChange(c: Ctx, token: string) {
       throw e;
     });
   ring(c, done.userId);
+  await confirmed(c, done.userId);
   c.hub.toUser(done.userId, { t: 'me' });
   await c.mail.post({ key: `email-changed:${tokenKey(token)}`, kind: 'email-changed', to: done.old, userId: done.userId, content: templates.emailChanged(c.cfg.APP_ORIGIN) });
 }
@@ -206,6 +230,7 @@ export async function resetPassword(c: Ctx, token: string, password: string) {
   if (!(await takeToken(c.db, token, 'reset'))) throw invalid('Dieser Link ist abgelaufen oder wurde schon benutzt.');
   await setPassword(c, known.user_id, password);
   await c.db.run('update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [known.user_id]);
+  await confirmed(c, known.user_id);
 }
 
 /* ----------------------------------------------------------------- sign-in */
@@ -386,6 +411,8 @@ export async function bootstrap(c: Ctx, me: Me) {
     serverTime: Date.now(),
   };
   if (locked) return { ...base, locked: true as const };
+  const gate = c.launch.gate(me);
+  if (gate) return { ...base, locked: true as const, gate, features: features(c), waiting: me.row.waiting_since ? { since: me.row.preregistered_at as number, founding: ['campaign', 'operator'].includes(me.row.founding) } : undefined };
   const seen = await survey(c.db, me);
   const [rooms, favorites, saved, blocks, mutes, conversations, openCases, events, notices, areaList] = await Promise.all([
     listRooms(c, me, seen.rooms),
@@ -425,6 +452,7 @@ export async function bootstrap(c: Ctx, me: Me) {
 export const features = (c: Ctx) => ({
   env: c.cfg.APP_ENV,
   registration: c.cfg.REGISTRATION,
+  launch: c.launch.view(),
   mail: c.mail.enabled,
   privateImages: c.modules.on('private-images'),
   signal: c.modules.on('signal'),

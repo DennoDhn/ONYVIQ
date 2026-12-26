@@ -61,6 +61,8 @@ export interface Cosmetic {
   /** Either is enough. Neither: open to everybody. */
   level?: number;
   rank?: Rank;
+  /** Belongs to an award and to nothing else. Hidden from everybody who cannot have it. */
+  award?: string;
 }
 export const COSMETICS: Cosmetic[] = [
   { id: 'linie', slot: 'frame', name: 'Linie' },
@@ -70,11 +72,13 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'leuchtfeuer', slot: 'frame', name: 'Leuchtfeuer', rank: 'ambassador' },
   { id: 'polar', slot: 'frame', name: 'Polarstern', rank: 'elite' },
   { id: 'legende', slot: 'frame', name: 'Legende', rank: 'legacy' },
+  { id: 'gruendung', slot: 'frame', name: 'Gründung', award: 'founding-member' },
   { id: 'sand', slot: 'tint', name: 'Sand' },
   { id: 'moos', slot: 'tint', name: 'Moos', level: 3 },
   { id: 'see', slot: 'tint', name: 'See', level: 5 },
   { id: 'heide', slot: 'tint', name: 'Heide', level: 7, rank: 'regular' },
   { id: 'glut', slot: 'tint', name: 'Glut', level: 10 },
+  { id: 'morgenlicht', slot: 'tint', name: 'Morgenlicht', award: 'founding-member' },
   { id: 'duene', slot: 'sheet', name: 'Düne' },
   { id: 'hafen', slot: 'sheet', name: 'Hafen', level: 3 },
   { id: 'watt', slot: 'sheet', name: 'Watt', level: 6 },
@@ -82,7 +86,8 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'polarlicht', slot: 'sheet', name: 'Polarlicht', level: 14, rank: 'ambassador' },
 ];
 const reached = (rank: Rank, wanted: Rank) => RANK_ORDER.indexOf(rank) >= RANK_ORDER.indexOf(wanted);
-export const unlocked = (x: Cosmetic, me: { level: number; rank: Rank }) => (!x.level && !x.rank) || (!!x.level && me.level >= x.level) || (!!x.rank && reached(me.rank, x.rank));
+export const unlocked = (x: Cosmetic, me: { level: number; rank: Rank; awards?: { id: string }[] }) =>
+  x.award ? !!me.awards?.some((a) => a.id === x.award) : (!x.level && !x.rank) || (!!x.level && me.level >= x.level) || (!!x.rank && reached(me.rank, x.rank));
 
 export const MAX_BADGES = 3;
 /** What somebody chose to show. Everything is optional, and nothing is shown without a choice except the rank. */
@@ -124,7 +129,7 @@ export const AWARD_RULES: Record<AwardRule, string> = {
   attended: 'besuchte Veranstaltungen',
   first: 'erste Konten',
 };
-export const AWARD_GLYPHS = ['dawn', 'anchor', 'compass', 'rings', 'hand', 'star', 'arch', 'moon', 'gem', 'aurora', 'idea', 'bug', 'flag', 'door', 'pin'] as const;
+export const AWARD_GLYPHS = ['dawn', 'anchor', 'compass', 'rings', 'hand', 'star', 'arch', 'moon', 'gem', 'aurora', 'founding', 'idea', 'bug', 'flag', 'door', 'pin'] as const;
 export interface Award {
   id: string;
   kind: 'title' | 'badge';

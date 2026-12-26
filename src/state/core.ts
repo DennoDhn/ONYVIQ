@@ -18,6 +18,7 @@ import type {
   TitleId,
   UserPreferences,
 } from '../domain/types';
+import type { LaunchView } from '../domain/launch';
 import { canSomewhere, decide, type Actor, type Permission, type Resource } from '../domain/permissions';
 import { LIMITS, extractMentionNicks, validateMessage, validationMessage } from '../domain/text';
 import { DEFAULT_SEND_POLICY, checkSend } from '../domain/rateLimit';
@@ -76,6 +77,8 @@ export interface MePatch {
 
 export interface Features {
   registration: 'closed' | 'invite' | 'open';
+  /** Start page, pre-registration, maintenance. Absent in the demo. */
+  launch?: LaunchView;
   mail: boolean;
   privateImages: boolean;
   signal: boolean;

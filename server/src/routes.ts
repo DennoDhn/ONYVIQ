@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { EXPORT_AREA_IDS, type ExportArea } from '../../src/domain/exportAreas';
+import { LAUNCH_FEATURE_IDS, type LaunchFeatureId } from '../../src/domain/launch';
 import type { ModuleId } from '../../src/domain/modules';
 import { NEWSLETTER_TOPICS, type NewsletterTopic } from '../../src/domain/newsletter';
 import { SUPPORT_CATEGORIES, type SupportCategory } from '../../src/domain/support';
@@ -11,6 +12,7 @@ import * as exportsOf from './exports';
 import * as hooks from './hooks';
 import * as host from './host';
 import * as insights from './insights';
+import * as launch from './launch';
 import * as mailroom from './mailroom';
 import * as newsletter from './newsletter';
 import { digest } from './digest';
@@ -42,7 +44,7 @@ export interface Wiring {
   server: FastifyInstance;
   ctx: Ctx;
   open<B extends z.ZodType = None, Q extends z.ZodType = None>(method: Method, url: string, spec: Spec<B, Q>, fn: (c: Call<z.output<B>, z.output<Q>>) => unknown): void;
-  route<B extends z.ZodType = None, Q extends z.ZodType = None>(method: Method, url: string, spec: Spec<B, Q> & { evenIfLocked?: boolean }, fn: (me: Me, c: Call<z.output<B>, z.output<Q>>) => unknown): void;
+  route<B extends z.ZodType = None, Q extends z.ZodType = None>(method: Method, url: string, spec: Spec<B, Q> & { evenIfLocked?: boolean; evenIfWaiting?: boolean }, fn: (me: Me, c: Call<z.output<B>, z.output<Q>>) => unknown): void;
   /** Module the following routes belong to. */
   module(m: ModuleId | undefined): void;
 }
@@ -69,9 +71,9 @@ const attach = (reply: FastifyReply, name: string, data: Buffer, type = 'applica
 export function extraRoutes({ server, ctx, open, route, module }: Wiring) {
   /* ---------------------------------------------------- personal settings */
 
-  route('GET', '/region', {}, async (me) => ({ region: await personal.region(ctx, me) }));
-  route('PUT', '/region', { body: z.object({ country: z.string().max(2), region: optional(6), postcode: optional(10).transform((x) => x?.toUpperCase()), city: optional(60), district: optional(60) }) }, (me, { body }) => personal.setRegion(ctx, me, body));
-  route('DELETE', '/region', {}, (me) => personal.clearRegion(ctx, me));
+  route('GET', '/region', { evenIfWaiting: true }, async (me) => ({ region: await personal.region(ctx, me) }));
+  route('PUT', '/region', { evenIfWaiting: true, body: z.object({ country: z.string().max(2), region: optional(6), postcode: optional(10).transform((x) => x?.toUpperCase()), city: optional(60), district: optional(60) }) }, (me, { body }) => personal.setRegion(ctx, me, body));
+  route('DELETE', '/region', { evenIfWaiting: true }, (me) => personal.clearRegion(ctx, me));
   route('POST', '/onboarding', { body: z.object({ step: z.number().int().min(0).max(5), done: z.enum(['finished', 'skipped']).optional() }) }, (me, { body }) => personal.onboarding(ctx, me, body));
   route('GET', '/rooms/activity', {}, () => activity(ctx));
 
@@ -83,6 +85,38 @@ export function extraRoutes({ server, ctx, open, route, module }: Wiring) {
     if (me && (me.row.prefs as { statistics?: boolean } | null)?.statistics === false) return;
     personal.beacon(ctx, body, req.headers['user-agent'], !!me);
   });
+
+  /* --------------------------------------------------------------- launch */
+
+  const reason = z.string().trim().min(8, 'Bitte begründe die Entscheidung (mindestens 8 Zeichen).').max(300);
+  const local = z.string().max(16);
+  route('GET', '/council/launch', {}, (me) => launch.desk(ctx, me));
+  route(
+    'PUT',
+    '/council/launch',
+    {
+      body: z.object({
+        mode: z.enum(['alpha', 'prelaunch', 'open']).optional(),
+        registration: z.boolean().optional(),
+        maintenance: z.boolean().optional(),
+        maintenanceText: z.string().trim().max(400).optional(),
+        startsAt: local.optional(),
+        countdown: z.boolean().optional(),
+        campaignFrom: local.optional(),
+        campaignTo: local.optional(),
+        rewardsAt: local.optional(),
+        limitTotal: z.number().int().min(0).max(100_000).optional(),
+        limitDay: z.number().int().min(0).max(100_000).optional(),
+        later: z.array(z.enum(LAUNCH_FEATURE_IDS as [LaunchFeatureId, ...LaunchFeatureId[]])).max(LAUNCH_FEATURE_IDS.length).transform((x) => [...new Set(x)]).optional(),
+        reason,
+      }),
+    },
+    (me, { body: { reason: why, ...patch } }) => launch.save(ctx, me, patch, why),
+  );
+  route('PUT', '/council/launch/checks/:check', { params: { check: z.enum(launch.MANUAL_CHECKS as [string, ...string[]]) }, body: z.object({ on: z.boolean(), reason }) }, (me, { p, body }) => launch.confirmCheck(ctx, me, p.check!, body.on, body.reason));
+  route('POST', '/council/launch/release', { body: z.object({ n: z.number().int().min(1).max(100_000), reason }) }, (me, { body }) => launch.releaseSome(ctx, me, body.n, body.reason));
+  route('GET', '/council/launch/founders', {}, (me) => launch.founders(ctx, me));
+  route('PUT', '/council/launch/founders/:user', { body: z.object({ on: z.boolean(), reason }) }, (me, { p, body }) => launch.setFounding(ctx, me, p.user!, body.on, body.reason));
 
   /* -------------------------------------------------------------- support */
 
@@ -117,8 +151,8 @@ export function extraRoutes({ server, ctx, open, route, module }: Wiring) {
 
   module('newsletter');
   const letter = z.object({ subject: z.string().trim().min(3).max(120), preheader: z.string().trim().max(160).default(''), template: z.enum(['letter', 'events', 'release']).default('letter'), body: z.string().max(20_000), topics: topics.refine((x) => x.length > 0, 'Bitte wähle mindestens ein Thema.') });
-  route('GET', '/newsletter', {}, (me) => newsletter.mine(ctx, me));
-  route('PUT', '/newsletter', { body: z.object({ topics }) }, (me, { body }) => newsletter.order(ctx, me, body.topics));
+  route('GET', '/newsletter', { evenIfWaiting: true }, (me) => newsletter.mine(ctx, me));
+  route('PUT', '/newsletter', { evenIfWaiting: true, body: z.object({ topics }) }, (me, { body }) => newsletter.order(ctx, me, body.topics));
   route('GET', '/council/newsletter', {}, (me) => newsletter.list(ctx, me));
   route('POST', '/council/newsletter', { body: letter }, (me, { body }) => newsletter.save(ctx, me, body));
   route('POST', '/council/newsletter/preview', { body: letter }, (me, { body }) => newsletter.preview(ctx, me, body));
@@ -227,6 +261,7 @@ export function platformJobs(ctx: Ctx): () => Promise<void> {
       ['statistics', () => ctx.stats.flush(ctx)],
       ['mail events', () => hooks.work(ctx)],
       ['newsletter', () => newsletter.tick(ctx)],
+      ['launch', () => launch.tick(ctx)],
       ['mail queue', () => ctx.mail.kick()],
       ['exports', () => exportsOf.tick(ctx)],
       ...(n % 5 === 0 ? ([['operation warnings', () => host.warn(ctx)], ['digest', () => digest(ctx)]] as [string, () => Promise<unknown>][]) : []),

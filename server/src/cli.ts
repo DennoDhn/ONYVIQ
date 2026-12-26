@@ -9,6 +9,7 @@ import { loadConfig } from './config';
 import { createInvite } from './council';
 import { hashPassword, Keys } from './crypto';
 import { Db } from './db';
+import { holdWaiting } from './launch';
 import { migrate } from './migrate';
 import { reapplyErasures } from './privacy';
 
@@ -20,6 +21,7 @@ const HELP = `ONYVIQ-Verwaltung
   set-password --email <a>                Passwort neu setzen und alle Sitzungen beenden
   reset-2fa --email <a>                   Zweiten Faktor und Passkeys entfernen (verlorenes Gerät)
   reapply-erasures                        Nach einer Wiederherstellung: Kontolöschungen erneut ausführen
+  hold-waiting                            Vor einem Rückfall auf 0.10 oder älter: Wartende Konten sperren
   check-config                            Konfiguration prüfen
   vapid                                   Schlüsselpaar für Push-Nachrichten erzeugen`;
 
@@ -116,6 +118,8 @@ async function run() {
         });
         console.log('Zwei-Faktor-Anmeldung entfernt, alle Sitzungen beendet.');
       });
+    case 'hold-waiting':
+      return withDb(async (db) => console.log(`${await holdWaiting(db)} wartende Konten für die ältere Version gesperrt.`));
     case 'reapply-erasures':
       return withDb(async (db, cfg) => console.log(`${await reapplyErasures({ db, cfg, keys: new Keys(cfg.APP_SECRET) })} Löschung(en) erneut ausgeführt.`));
     default:

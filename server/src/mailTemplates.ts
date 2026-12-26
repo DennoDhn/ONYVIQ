@@ -74,6 +74,37 @@ export const templates = {
     notes: ['Der Link gilt 48 Stunden. Du hast dich nicht angemeldet? Dann ignoriere diese Nachricht.'],
     footer: ACCOUNT,
   }),
+  /** First mail after the public pre-registration. */
+  prelaunchVerify: (url: string, start: string): MailContent => ({
+    subject: 'Noch ein Schritt: Bestätige deine Vorregistrierung',
+    preheader: 'Ein Tippen, dann ist dein Platz bei ONYVIQ sicher.',
+    title: 'Schön, dass du dabei bist',
+    text: ['Du hast dich bei ONYVIQ vorregistriert. Bestätige deine E-Mail-Adresse, dann ist dein Nickname für dich reserviert und dein Zugang vorgemerkt.', ...(start ? [`Geplanter Start der Community: ${start}.`] : [])],
+    action: { label: 'Vorregistrierung bestätigen', url },
+    notes: ['Der Link gilt 48 Stunden. Einen neuen bekommst du auf deiner Warteseite.', 'Du warst das nicht? Dann ignoriere diese Nachricht. Ohne Bestätigung öffnet sich kein Zugang.'],
+    footer: ACCOUNT,
+  }),
+  prelaunchConfirmed: (start: string, founding: boolean, origin: string): MailContent => ({
+    subject: 'Du bist vorgemerkt',
+    preheader: start ? `Geplanter Start: ${start}` : 'Wir schreiben dir, sobald es losgeht.',
+    title: 'Dein Platz ist reserviert',
+    text: [
+      `Deine E-Mail-Adresse ist bestätigt.${start ? ` Die Community soll am ${start} öffnen.` : ''} Sobald dein Zugang frei ist, bekommst du eine Nachricht.`,
+      ...(founding ? ['Du gehörst zu den Ersten. Zum Start liegen für dich bereit: der Titel „Gründungsmitglied“, ein eigenes Siegel, der Profilrahmen „Gründung“ und die Namensfarbe „Morgenlicht“. Sie sind Schmuck und verleihen keine Rechte.'] : []),
+    ],
+    action: { label: 'Meine Warteseite öffnen', url: origin },
+    notes: ['Der Termin ist geplant, nicht garantiert. Verschiebt er sich, steht das auf deiner Warteseite.'],
+    footer: ACCOUNT,
+  }),
+  communityStart: (founding: boolean, origin: string): MailContent => ({
+    subject: 'ONYVIQ ist offen. Komm rein',
+    preheader: 'Dein Zugang ist freigeschaltet.',
+    title: 'Willkommen bei ONYVIQ',
+    text: ['Dein Zugang ist frei. Im Global Chat sind alle zusammen, in den Räumen findest du deine Themen.', ...(founding ? ['Deine Gründungsauszeichnungen erscheinen unter Mein ONYVIQ → Fortschritt. Dort wählst du aus, was andere sehen.'] : [])],
+    action: { label: 'ONYVIQ öffnen', url: origin },
+    notes: ['Beim ersten Öffnen helfen dir ein paar kurze Schritte beim Einrichten. Du kannst sie überspringen.'],
+    footer: ACCOUNT,
+  }),
   reset: (url: string, byTeam = false): MailContent => ({
     subject: 'Neues Passwort festlegen',
     title: 'Neues Passwort festlegen',

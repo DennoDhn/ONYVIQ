@@ -21,6 +21,7 @@ export interface Person {
   bio: string;
   hue: number;
   roles: Role[];
+  /** Gone, or not in the community yet: for others there is nobody. */
   deleted: boolean;
 }
 
@@ -35,7 +36,7 @@ function badge(roles: Role[]): PublicProfile['teamBadge'] {
   return undefined;
 }
 
-const SELECT = `select p.*, u.status, case when u.role_checked_at is null then '{}' else
+const SELECT = `select p.*, u.status, u.waiting_since, case when u.role_checked_at is null then '{}' else
     coalesce((select array_agg(distinct g.role) from role_grants g where g.user_id = p.user_id and g.revoked_at is null), '{}') end as roles
   from profiles p join users u on u.id = p.user_id`;
 
@@ -54,7 +55,7 @@ const toPerson = (r: Row): Person => ({
   bio: r.bio,
   hue: r.hue,
   roles: r.roles,
-  deleted: r.status === 'deleted',
+  deleted: r.status === 'deleted' || !!r.waiting_since,
 });
 
 /** Bounded read-through cache of public people data, invalidated on every change. */

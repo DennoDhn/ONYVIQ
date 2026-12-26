@@ -178,7 +178,9 @@ function Wear({ r, onSaved }: { r: Recognition; onSaved: () => void }) {
               Schlicht
             </button>
             {COSMETICS.filter((x) => x.slot === slot && !r.off.includes(x.id)).map((x) => {
-              const free = unlocked(x, r);
+              const free = unlocked(x, { ...r, awards: r.awards.filter((a) => a.at) });
+              // What nobody can work towards is not dangled in front of anyone.
+              if (x.award && !free) return null;
               return (
                 <button key={x.id} className="swatch" role="radio" aria-checked={look[slot] === x.id} aria-disabled={!free || undefined} onClick={() => free && patch({ [slot]: x.id })}>
                   <Preview slot={slot} id={x.id} nick={me.nick} hue={me.hue} />

@@ -19,6 +19,8 @@ const schema = z.object({
   REGISTRATION: z.enum(['closed', 'invite', 'open']).default('invite'),
   /** Written release note of the legal review. Without it, open registration refuses to start. */
   PUBLIC_RELEASE_APPROVED: bool(false),
+  /** Written release note for the public pre-registration: imprint, privacy and terms are final. Opened and closed in the Council. */
+  PREREGISTRATION_APPROVED: bool(false),
   REQUIRE_TEAM_MFA: bool(true),
   FEATURE_PRIVATE_IMAGES: bool(false),
   FEATURE_SIGNAL: bool(false),
