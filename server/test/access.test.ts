@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { housekeeping } from '../src/housekeeping';
 import { sendReminders } from '../src/events';
 import { befriend, setup, type Client, type Harness } from './harness';
@@ -321,9 +321,9 @@ describe('nothing leaks past a closed door', () => {
     await inside.say(id, 'und noch eine Zeile');
     await new Promise((r) => setTimeout(r, 300));
     expect((await outside.get('bootstrap')).body.notices).toBe(0);
-    const got = (await lurker.get('notices')).body.items;
     // One for the mention, one that something is new. Not one per message.
-    expect(got.map((n: { kind: string }) => n.kind).sort()).toEqual(['mention', 'room']);
+    await vi.waitFor(async () => expect((await lurker.get('notices')).body.items.map((n: { kind: string }) => n.kind).sort()).toEqual(['mention', 'room']), { timeout: 5000 });
+    await vi.waitFor(() => expect(pushed.length).toBeGreaterThan(before), { timeout: 5000 });
     const texts = pushed.slice(before).map((p) => p.payload);
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain('#/notices');

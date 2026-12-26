@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanJpeg } from '../src/media';
 import { housekeeping } from '../src/housekeeping';
 import { befriend, setup, type Client, type Harness } from './harness';
@@ -244,9 +244,10 @@ describe('push notifications', () => {
     pushed.length = 0;
     const mention = async (text: string) => (await a.say('global', text), await new Promise((r) => setTimeout(r, 120)));
     await mention('Hey @Handy, geheimer Text');
-    expect(pushed).toHaveLength(1);
+    await vi.waitFor(() => expect(pushed).toHaveLength(1), { timeout: 5000 });
     expect(pushed[0]!.payload).not.toMatch(/geheim|Absender/);
-    expect(await t.sql('select 1 from push_subscriptions where user_id = $1', [b.id])).toHaveLength(1);
+    // The endpoint that is gone is forgotten in the background.
+    await vi.waitFor(async () => expect(await t.sql('select 1 from push_subscriptions where user_id = $1', [b.id])).toHaveLength(1), { timeout: 5000 });
     await b.patch('prefs', { notifyMentions: false });
     await mention('noch einmal @Handy');
     await b.patch('prefs', { notifyMentions: true });

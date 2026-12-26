@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { totp } from '../src/crypto';
 import { housekeeping } from '../src/housekeeping';
 import { befriend, Client, PASSWORD, pause, setup, type Harness } from './harness';
@@ -88,7 +88,7 @@ describe('sign-in and sessions', () => {
     const no = await t.client().post('password/forgot', { email: 'gibtsnicht@example.org' });
     expect(yes.body).toEqual(no.body);
     await pause(50);
-    expect(t.mails).toHaveLength(1);
+    await vi.waitFor(() => expect(t.mails).toHaveLength(1), { timeout: 5000 });
     const token = /reset\/([\w-]+)/.exec(t.mails[0]!.text)![1]!;
     expect((await t.client().post('password/reset', { token, password: '1234567890' })).status).toBe(400);
     expect((await t.client().post('password/reset', { token, password: 'neuer-langer-satz' })).status).toBe(200);
@@ -152,8 +152,7 @@ describe('profile and privacy settings', () => {
     await a.patch('profile', { presence: 'open', interestsVisible: false });
     expect(await seen()).toMatchObject({ presence: 'open', interests: [] });
     live.close();
-    await pause(100);
-    expect((await seen()).presence).toBe('offline');
+    await vi.waitFor(async () => expect((await seen()).presence).toBe('offline'), { timeout: 5000 });
     expect(JSON.stringify(await seen())).not.toMatch(/example\.org|prefs|email/);
   });
   it('limits nickname changes and refuses taken names', async () => {
