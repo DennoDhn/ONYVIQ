@@ -37,11 +37,15 @@ export const LINKS: Record<string, { label: string; module?: ModuleId }> = {
   '/termine': { label: 'Termine' },
   '/verkehr': { label: 'Verkehr', module: 'traffic' },
   '/markt': { label: 'Markt', module: 'market' },
+  '/signal': { label: 'Signal', module: 'signal' },
   '/fortschritt': { label: 'Fortschritt' },
   '/support': { label: 'Support', module: 'support' },
   '/wishes': { label: 'Wünsche', module: 'wishes' },
   '/notices': { label: 'Mitteilungen' },
 };
+
+/** Screens without a place in the bar of a phone. What no visible part leads to is named at the end of the page. */
+export const beyond = (l: DashLayout) => ['/termine', '/verkehr', '/markt', '/signal', '/fortschritt'].filter((p) => !l.links.includes(p) && !l.tiles.some((t) => TILES[t].to === p));
 
 export function cleanLayout(raw: unknown, base: DashLayout = DEFAULT_LAYOUT): DashLayout {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof DashLayout, unknown>>;

@@ -216,7 +216,7 @@ test('traffic, dates and market: from the first word to the look of the team', a
 
   const thing = uniqueNick('Laterne ');
   await a.goto('./#/markt');
-  await a.getByRole('button', { name: /anbieten|Eintrag|Neu/i }).first().click();
+  await a.getByRole('button', { name: 'Eintragen' }).click();
   const offer = a.getByRole('dialog');
   await offer.getByLabel('Kategorie').selectOption({ index: 1 });
   await offer.getByLabel('Titel').fill(thing);

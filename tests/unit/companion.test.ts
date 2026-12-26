@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ALWAYS_ON, COMMANDS, isCommand, parseCommand, suggestCommands } from '../../src/domain/commands';
-import { cleanLayout, DEFAULT_LAYOUT, LINKS, MAX_LINKS, TILES } from '../../src/domain/dashboard';
+import { beyond, cleanLayout, DEFAULT_LAYOUT, LINKS, MAX_LINKS, TILES } from '../../src/domain/dashboard';
 import { AWARD_GLYPHS, cleanLook, COSMETICS, LEVEL_POINTS, levelAt, levelFor, levelPoints, MAX_BADGES, MAX_LEVEL, unlocked, type Progress } from '../../src/domain/identity';
 import { KNOWLEDGE, mergeKnowledge, searchKnowledge } from '../../src/domain/knowledge';
 import { needsLook } from '../../src/domain/market';
 import { check, DEFAULT_MODBOT, hintText, keyOf, RULE_IDS, stepFor, type Seen } from '../../src/domain/modRules';
 import { ROLE_PERMISSIONS } from '../../src/domain/permissions';
-import { TRAFFIC, TRAFFIC_KINDS, trafficEnd } from '../../src/domain/traffic';
+import { TRAFFIC, TRAFFIC_KINDS, samePlace, trafficEnd } from '../../src/domain/traffic';
 import { AWARD_MARK } from '../../src/design/icons/awards';
 import { GLYPHS } from '../../src/design/icons/glyphs';
 
@@ -125,6 +125,14 @@ describe('Mein ONYVIQ, traffic and market', () => {
     expect(cleanLayout(null)).toEqual(DEFAULT_LAYOUT);
     expect(cleanLayout({ links: Object.keys(LINKS) }).links).toHaveLength(MAX_LINKS);
     expect(Object.keys(TILES)).toEqual(expect.arrayContaining(DEFAULT_LAYOUT.tiles));
+  });
+  it('names on a phone every screen no visible part leads to', () => {
+    expect(beyond({ tiles: ['events', 'traffic'], links: ['/markt'] })).toEqual(['/signal', '/fortschritt']);
+    expect(beyond({ tiles: [], links: [] })).toHaveLength(5);
+  });
+  it('joins two reports of one place, never those of another road, exit or line', () => {
+    for (const [a, b] of [['A7, Rendsburg Richtung Norden', 'A7 Rendsburg, Richtung Norden'], ['A 7 Rendsburg', 'A7, Rendsburg'], ['Rendsburg Hochbrücke', 'Hochbrücke Rendsburg, B77']]) expect(samePlace(a!, b!), a).toBe(true);
+    for (const [a, b] of [['A7, Abfahrt 3', 'A7, Abfahrt 5'], ['A7 Rendsburg', 'B77 Rendsburg'], ['Bus 11 Kiel', 'Bus 12 Kiel'], ['A7 Richtung Norden', 'A7 Richtung Süden']]) expect(samePlace(a!, b!), a).toBe(false);
   });
   it('lets traffic reports end, however often they are confirmed', () => {
     for (const k of TRAFFIC_KINDS) {

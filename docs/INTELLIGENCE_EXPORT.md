@@ -25,6 +25,9 @@ Jede JSON-Datei nennt `schema: "onyviq-intelligence/1.1"`. Kommen Felder dazu, s
 |---|---|
 | `visitors`, `devices`, `regions`, `registrations`, `onboarding`, `pwa` | Kennzahlen aus [INSIGHTS.md](INSIGHTS.md) |
 | `rooms` | offene Räume und Themen, Entwicklung, ähnliche Namen. Räume von Mitgliedern sind nummeriert |
+| `modbot` | Öffnungen, Befehle, Hinweise je Regel, Zahl der Fragen ohne Treffer. Nie die Fragen |
+| `identity`, `dashboard` | Verteilung von Rang, Level, Auszeichnungen, Aussehen und Bereichen |
+| `traffic`, `events`, `market` | Anzahl nach Art, Region und Stand. Keine Titel, keine Personen |
 | `wishes` | Titel, Art, Stand, Stimmen. Keine Beschreibungen, keine Personen |
 | `errors`, `logs` | zusammengefasste Fehler, bereinigte Warnungen seit dem letzten Start |
 | `moderation`, `security` | Anzahl je Art. Keine Fälle, keine Inhalte |

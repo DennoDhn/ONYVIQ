@@ -47,6 +47,12 @@ try {
   await db.query(`insert into messages (channel_id, seq, rev, author_id, text, created_at) select 'global', i, i, $1, 'Verlauf ' || i || ' ' || md5(i::text) || ' ' || md5((i * 7)::text), now() - (200001 - i) * interval '20 seconds' from generate_series(1, 200000) i`, [ids[0]]);
   await db.query(`update channels set last_seq = 200000, last_rev = 200000 where id = 'global'`);
   await db.query(`insert into wishes (user_id, kind, title, body, status) select user_id, 'feature', 'Wunsch ' || nick, 'Dauerlauf', 'open' from profiles limit 40`);
+  // Everything of 0.10 filled as after a busy season: reports, dates, offers, own dashboards, hints of ModBOT.
+  await db.query(`insert into user_dashboards (user_id, layout) select id, '{"tiles":["global","rooms","dates","market","traffic","progress"],"links":["/termine"]}' from users`);
+  await db.query(`insert into user_regions (user_id, country, region) select id, 'DE', (array['DE-SH','DE-HH','DE-BY'])[1 + (random() * 2)::int] from users on conflict do nothing`);
+  await db.query(`insert into traffic_reports (kind, region, place, author_id, expires_at) select 'jam', (array['DE-SH','DE-HH','DE-BY'])[1 + i % 3], 'A' || i || ' Lastfahrt', (select id from users limit 1), now() + interval '5 hours' from generate_series(1, 300) i`);
+  await db.query(`insert into community_events (title, starts_at, ends_at, status, created_by, audience, region, place) select 'Treffen ' || i, now() + i * interval '3 hours', now() + (i * 3 + 2) * interval '1 hour', 'approved', (select id from users limit 1), 'community', 'DE-SH', 'Marktplatz' from generate_series(1, 400) i`);
+  await db.query(`insert into listings (kind, category, title, body, region, status, author_id, starts_at, expires_at) select 'offer', 'haushalt', 'Angebot ' || i, 'Synthetischer Eintrag für die Messung', 'DE-SH', 'active', (select id from users limit 1), now() - i * interval '1 hour', now() + interval '20 days' from generate_series(1, 2000) i`);
   await db.query('vacuum analyze');
   await box.open();
   const rooms = (await db.query(`select id from rooms where kind = 'open' and id <> 'global' and status = 'active' limit 8`)).rows.map((r) => r.id as string);
@@ -248,7 +254,13 @@ try {
         if (!dm && peer) await me.call('contact', 'POST', '/api/conversations', { peerId: peer });
         else if (dm?.state === 'accepted') await write(`dm:${dm.id}`, `D ${randomUUID()}`);
       } else if (what < 0.75) { if (lastSeen) await me.call('react', 'PUT', `/api/messages/${lastSeen}/reactions`, { kind: 'like', on: chance(0.8) }); } // prettier-ignore
-      else if (what < 0.84) await me.call('notices', 'GET', '/api/notices');
+      else if (what < 0.79) await me.call('notices', 'GET', '/api/notices');
+      else if (what < 0.82) await me.call('dashboard', 'GET', '/api/dashboard');
+      else if (what < 0.825) await me.call('traffic', 'GET', '/api/traffic');
+      else if (what < 0.83) await me.call('events', 'GET', '/api/events/all?show=next');
+      else if (what < 0.835) await me.call('market', 'GET', '/api/market?show=market');
+      // Something a rule of ModBOT notices: a hint for one, later a line for the team.
+      else if (what < 0.84) await write('global', `G ${Date.now()} ich weiß wo du wohnst ${randomUUID()}`, true);
       else if (what < 0.89) await me.call('search', 'GET', `/api/channels/global/search?q=${pick(['Verlauf', 'Hallo', randomBytes(2).toString('hex')])}`);
       else if (what < 0.895) { const w = pick(((await me.call('wishes', 'GET', '/api/wishes')).body.items as { id: string }[] | undefined) ?? []); if (w && (await me.call('vote', 'PUT', `/api/wishes/${w.id}/vote`, { on: chance(0.8) })).status === 200) inc(total, 'Stimmen'); } // prettier-ignore
       else if (what < 0.898) { if ((await me.call('ticket', 'POST', '/api/tickets', { category: 'technical', subject: 'Frage im Dauerlauf', body: `T ${randomUUID()}` })).status === 200) inc(total, 'Anfragen'); } // prettier-ignore

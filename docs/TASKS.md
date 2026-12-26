@@ -1,4 +1,4 @@
-# Aufgabenmatrix 0.9.0
+# Aufgabenmatrix 0.10.0
 
 Stand 26.12.2026. Erzeugt aus [tasks.json](tasks.json) mit `npm run tasks`; Änderungen gehören dorthin.
 Diese Liste ist die einzige laufend gepflegte. Sie ersetzt die Matrizen aus 0.8 (DEVELOPMENT_STATUS, EXTENSION_MATRIX).
@@ -8,22 +8,64 @@ Diese Liste ist die einzige laufend gepflegte. Sie ersetzt die Matrizen aus 0.8 
 | Offen | nicht begonnen | 0 |
 | In Bearbeitung | ein Teil ist fertig, der Rest benannt | 1 |
 | Implementiert | fertig, aber nicht vollständig nachweisbar geprüft | 4 |
-| Getestet | automatisierte Prüfung bestanden | 50 |
+| Getestet | automatisierte Prüfung bestanden | 69 |
 | Abgenommen | vom Betreiber auf dem echten Server oder Gerät bestätigt | 0 |
-| Extern blockiert | braucht Zugangsdaten, Server, Geräte, Personen oder Fachleute | 10 |
+| Extern blockiert | braucht Zugangsdaten, Server, Geräte, Personen oder Fachleute | 13 |
 | Zurückgestellt | bewusst nicht Teil dieser Version | 4 |
 
 Priorität: 1 zuerst, 3 zuletzt.
+
+## ModBOT
+
+| Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
+|---|---|---|---|---|
+| A-01 | 1 | ModBOT als privates Fenster im Chat: Knopf, Befehle mit `/`, Nachrichtenmenü | Getestet | companion.spec in drei Engines; Befehle verlassen das Gerät nicht |
+| A-02 | 1 | Hilfe, Schutz und Feedback, je nach Ort sortiert | Getestet | gepflegte Wissensbasis, Suche auf dem Gerät, keine KI |
+| A-03 | 1 | Geführtes Melden mit Bestätigung und Stand | Getestet | mündet in dieselben Fälle wie bisher; geht auch ohne ModBOT |
+| A-04 | 1 | Hinweise nach festen Regeln in fünf Stufen | Getestet | nur offene Räume, nie private Gespräche; keine Maßnahme ohne Menschen |
+| A-05 | 2 | Ruhemodus mit Ende und Rückkehr zu den alten Einstellungen | Getestet | – |
+| A-06 | 1 | Council: Räume, Befehle, Regeln, Wissen mit Versionen, Hinweise, Nutzung | Getestet | jede Änderung mit Begründung im Protokoll |
+| A-07 | 2 | Regeln an echten Gesprächen einstellen | Extern blockiert | braucht den Betrieb; Quote unbegründeter Hinweise steht im Council |
+
+## Identität und Mein ONYVIQ
+
+| Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
+|---|---|---|---|---|
+| P-01 | 1 | Level, Rang, Titel, Abzeichen, Rolle und Nachweis getrennt | Getestet | nichts davon verleiht Rechte; durch Servertest belegt |
+| P-02 | 1 | Schutz vor Punkten durch Masse oder feste Paare | Getestet | Grenzen je Person, Tag und Monat |
+| P-03 | 2 | Titel, Abzeichen und Aussehen im Council verwalten und vergeben | Getestet | – |
+| P-04 | 1 | Mein ONYVIQ: Bereiche wählen, ordnen, Schnellzugriffe, auf allen Geräten gleich | Getestet | – |
+| P-05 | 2 | Erste Schritte prägen die Startansicht, ohne Räume oder Werbung einzuschalten | Getestet | – |
+
+## Verkehr, Termine, Markt
+
+| Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
+|---|---|---|---|---|
+| R-01 | 2 | Verkehrsmeldungen mit Ablauf, Bestätigung und genannter Quelle | Getestet | abgeschaltet bis zur Entscheidung des Betreibers |
+| R-02 | 3 | Amtliche Verkehrsdaten automatisch übernehmen | Extern blockiert | Quelle mit Nutzungsrecht und Vertrag nötig; keine erfundenen Daten |
+| R-03 | 2 | Termine auch außerhalb von Räumen: vorschlagen, prüfen, zusagen, merken | Getestet | – |
+| R-04 | 2 | Marktplatz ohne Bezahlung, mit Prüfung und Kontakt über ONYVIQ | Getestet | abgeschaltet bis zu ergänzten Nutzungsbedingungen |
+| R-05 | 3 | Anzeigen: gekennzeichnet, ohne Profilbildung, Freigabe durch zweite Person | Getestet | abgeschaltet |
+| R-06 | 2 | Rechtliche Prüfung von Marktplatz und Anzeigen | Extern blockiert | fachliche Prüfung |
+
+## Gestaltung
+
+| Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
+|---|---|---|---|---|
+| D-01 | 1 | Bestandsaufnahme und Gestaltungskonzept | Getestet | DESIGN_0.10.0.md mit Vorher und Nachher |
+| D-02 | 1 | Eigenes Symbolsystem ohne fremde Sammlung | Getestet | Regeln prüft icons.test.ts |
+| D-03 | 1 | Ansichten beruhigt, Council gegliedert, drei Themes erhalten | Getestet | Bildvergleich, axe |
+| D-04 | 1 | Umschalter in der Raumliste fiel auf Handys zusammen | Getestet | Fehler aus früheren Versionen, behoben, mit Test |
 
 ## Grundlage
 
 | Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
 |---|---|---|---|---|
 | G-01 | 1 | Bestandsaufnahme und zentrale Aufgabenmatrix | Getestet | diese Datei; `npm run tasks -- --check` in der CI |
-| G-02 | 1 | Migration 004, vorwärts, 0.8.3 bleibt darauf lauffähig | Getestet | Servertests und Update-Job der CI mit dem echten Release 0.8.3 |
+| G-02 | 1 | Migrationen 004 und 005, vorwärts; frühere Versionen bleiben darauf lauffähig | Getestet | Servertests und Update-Jobs der CI mit den echten Paketen |
 | G-03 | 1 | Rollen und Rechte für Post, Datenschutz, Sicherheit, Newsletter, Auswertung | Getestet | Tabelle wird gegen den Code geprüft: permission-matrix.md |
 | G-04 | 1 | Auskunft und Löschung für alle neuen personenbezogenen Tabellen | Getestet | Servertest über alle neuen Tabellen; Widerspruch löscht gezählte Tage |
-| G-05 | 1 | Startgröße der App unter 120 kB, neue Bereiche nur bei Bedarf | Getestet | 117,2 kB, Grenze im Build geprüft |
+| G-05 | 1 | Startgröße der App unter 120 kB, neue Bereiche nur bei Bedarf | Getestet | 117,9 kB, Grenze im Build geprüft |
 | G-06 | 1 | Korrekturen aus 0.8.3 an Service Worker, Cache und Safari erhalten | Getestet | update.spec, mobile.spec in drei Engines |
 
 ## E-Mail über Resend
@@ -78,7 +120,7 @@ Priorität: 1 zuerst, 3 zuletzt.
 | I-02 | 1 | Insights: Geräte, Browser, Versionen, App-Nutzung, Technik | Getestet | Bedeutung und Grenzen: INSIGHTS.md |
 | I-03 | 1 | Insights: Räume, Themen und Regionen, nur zusammengefasst | Getestet | Bedeutung und Grenzen: INSIGHTS.md |
 | I-04 | 2 | Begründete Empfehlungen, Entscheidung bleibt beim Team | Getestet | Bedeutung und Grenzen: INSIGHTS.md |
-| I-05 | 1 | Intelligence Export: ZIP, JSON, CSV, Bericht, Zeitplan, Aufbewahrung | Getestet | INTELLIGENCE_EXPORT.md |
+| I-05 | 1 | Intelligence Export: ZIP, JSON, CSV, Bericht, Zeitplan, Aufbewahrung | Getestet | INTELLIGENCE_EXPORT.md, Schema 1.1 mit sechs neuen Bereichen |
 | I-06 | 1 | Intelligence Export: Datenschutzfilter und Prüfung vor der Freigabe | Getestet | Namen in freien Titeln sind technisch nicht sicher erkennbar |
 | I-07 | 1 | Intelligence Export: widerrufbarer Lesezugang mit Frist und Protokoll | Getestet | – |
 | I-08 | 1 | Betriebsübersicht: Server, Datenbank, Backup, Dienste, Schwellen, Verlauf | Getestet | Werte des echten Servers offen |
@@ -88,21 +130,21 @@ Priorität: 1 zuerst, 3 zuletzt.
 
 | Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
 |---|---|---|---|---|
-| B-01 | 1 | Mobile Darstellung nach 0.8.3 (BUG-001) | Getestet | in drei Browser-Engines nachgestellt; Abnahme auf dem iPhone des Betreibers offen |
+| B-01 | 1 | Mobile Darstellung nach 0.8.3 (BUG-001) | Getestet | in drei Browser-Engines nachgestellt, auch mit 0.10.0; Abnahme auf dem iPhone des Betreibers offen |
 | B-02 | 2 | Safe Zone: Technik | Getestet | abgeschaltet |
 | B-03 | 2 | Safe Zone: Aufnahmeverfahren, Personen, Recht | Extern blockiert | [Liste zur Freigabe](PROTECTED_SPACES.md#freigabe) |
 | B-04 | 2 | Nachweise von Alter und Identität: Anbieter | Extern blockiert | Auswahl, Vertrag, rechtliche Prüfung; Schnittstelle vorhanden, abgeschaltet |
 | B-05 | 2 | Schutz sensibler Räume | Getestet | serverseitig, auch vor dem Team |
 | B-06 | 2 | Council, Meldungen, Widersprüche, Beschwerden | Getestet | – |
 | B-07 | 2 | Moderationsteam und Probelauf | Extern blockiert | Personen |
-| B-08 | 2 | Rollen, Ranks, Anerkennung | Getestet | Aufstieg nur durch geprüfte Beiträge |
+| B-08 | 2 | Rollen, Ranks, Anerkennung | Getestet | Aufstieg durch Dank verschiedener Personen und geprüfte Beiträge, siehe P-01 |
 | B-09 | 3 | Signal mit Verkehrsmeldungen | Getestet | abgeschaltet bis zur redaktionellen Freigabe |
 | B-10 | 3 | Mini-Spiele in privaten Chats | Getestet | abgeschaltet bis zur Erprobung |
 | B-11 | 2 | Termine und Erinnerungen | Getestet | – |
 | B-12 | 2 | Mitteilungen und Push | Implementiert | Push auf echten Geräten offen |
 | B-13 | 2 | Passkeys und zweiter Faktor | Getestet | echte Geräte offen |
 | B-14 | 3 | Private Bilder | Getestet | abgeschaltet bis zur Freigabe |
-| B-15 | 2 | Barrierefreiheit | In Bearbeitung | axe und Tastatur ohne Befund; Screenreader auf echten Geräten offen |
+| B-15 | 2 | Barrierefreiheit | In Bearbeitung | axe und Tastatur ohne Befund, auch in allen neuen Ansichten; Screenreader auf echten Geräten offen |
 | B-16 | 3 | CSS zusammenführen | Getestet | keine ungenutzten Klassen mehr; weiteres Zusammenlegen ohne erkennbaren Nutzen |
 | B-17 | 2 | Suche im gesamten Verlauf | Getestet | p95 65 ms bei 1 Mio. Nachrichten; Wortteile nur in den letzten 5.000 |
 | B-18 | 1 | Backup, Wiederherstellung, Rollback | Getestet | in der CI; Probe auf dem VPS offen |
@@ -119,7 +161,7 @@ Priorität: 1 zuerst, 3 zuletzt.
 
 | Nr. | Prio | Aufgabe | Status | Nachweis oder Rest |
 |---|---|---|---|---|
-| Q-01 | 1 | Server-, Browser- und Oberflächentests für alle neuen Bereiche | Getestet | QUALITY_0.9.0.md |
-| Q-02 | 1 | Update 0.8.3 auf 0.9.0, Rollback, Wiederherstellung | Getestet | CI mit dem echten Release 0.8.3; auf dem VPS offen |
+| Q-01 | 1 | Server-, Browser- und Oberflächentests für alle neuen Bereiche | Getestet | QUALITY_0.10.0.md |
+| Q-02 | 1 | Update von 0.8.2, 0.8.3 und 0.9.0 auf 0.10.0, Rollback, Wiederherstellung | Getestet | CI mit den echten Paketen; auf dem VPS offen |
 | Q-03 | 1 | Last, Dauerlauf und Speicher unter Grenzen des VPS | Getestet | in nachgebildeten Grenzen, siehe B-22 |
-| Q-04 | 1 | Übergabe an Codex, Betriebsunterlagen, Paket mit Prüfsumme | Implementiert | CODEX_HANDOVER_0.9.0.md; Installation durch Codex offen |
+| Q-04 | 1 | Übergabe an Codex, Betriebsunterlagen, Paket mit Prüfsumme | Implementiert | CODEX_HANDOVER_0.10.0.md, führt 0.9.0 und 0.10.0 zusammen; Installation durch Codex offen |

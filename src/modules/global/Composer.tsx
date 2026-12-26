@@ -369,7 +369,7 @@ export function Composer(p: Props) {
           className="composer__input"
           rows={1}
           value={text}
-          placeholder={p.disabledReason ?? (p.placeholder.length > (narrow === 'xs' ? 14 : narrow === 'sm' ? 24 : 99) ? 'Nachricht …' : p.placeholder)}
+          placeholder={p.disabledReason ?? (p.placeholder.length > (narrow === 'xs' ? 14 : narrow === 'sm' ? 19 : 99) ? 'Nachricht …' : p.placeholder)}
           disabled={!!p.disabledReason}
           onChange={(e) => {
             update(e.target.value);

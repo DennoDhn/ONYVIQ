@@ -41,3 +41,5 @@
 .award-glyph.is-off { opacity: 0.45; }
 .level-mark { display: inline-flex; align-items: baseline; gap: 5px; font-size: var(--fs-sm); color: var(--text-2); }
 .level-mark b { font-size: var(--fs-md); color: var(--text-1); font-weight: var(--fw-semibold); }
+/* The picture ends behind the portrait: name and marks stand on plain ground. */
+.profile-card > .sheet-look { inset-block-end: auto; height: 104px; }

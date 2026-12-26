@@ -1,7 +1,6 @@
 import type { Id } from '../../src/domain/types';
-import { CONFIRMATIONS, DENIALS_TO_END, TRAFFIC, trafficEnd, type TrafficKind, type TrafficReport } from '../../src/domain/traffic';
+import { CONFIRMATIONS, DENIALS_TO_END, TRAFFIC, samePlace, trafficEnd, type TrafficKind, type TrafficReport } from '../../src/domain/traffic';
 import { REGIONS } from '../../src/domain/regions';
-import { similarity } from '../../src/domain/support';
 import { audit, requirePermission } from './audit';
 import type { Ctx } from './ctx';
 import type { Row } from './db';
@@ -62,7 +61,7 @@ export async function create(c: Ctx, me: Me, r: NewReport): Promise<{ id: Id; jo
   if (place.length < 3) throw invalid('Bitte nenne den Ort oder die Straße.', { fields: { place: 'Zum Beispiel: A7, Rendsburg Richtung Norden' } });
   if (!r.official) {
     // Somebody else saw it already: that is a confirmation, not a second entry.
-    const same = (await c.db.rows(`select id, place, author_id from traffic_reports where status = 'active' and expires_at > now() and region = $1 and kind = $2`, [r.region, r.kind])).find((x) => similarity(x.place, place) >= 0.75);
+    const same = (await c.db.rows(`select id, place, author_id from traffic_reports where status = 'active' and expires_at > now() and region = $1 and kind = $2`, [r.region, r.kind])).find((x) => samePlace(x.place, place));
     if (same) {
       if (same.author_id !== me.id) await vote(c, me, same.id, true);
       return { id: same.id, joined: true };

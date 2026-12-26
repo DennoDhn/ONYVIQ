@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.9.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.10.0.
 
 ## 1. Verantwortlich
 
@@ -47,6 +47,10 @@ Datenschutzbeauftragte Person: 【falls nötig】
 | Fortschritt der ersten Schritte | Einstieg fortsetzen | Vertrag | bis zur Löschung des Kontos |
 | Nutzungsstatistik: Tag der Nutzung mit einem Prüfwert deines Kontos | Zahl der aktiven Mitglieder | 【Art. 6 Abs. 1 f mit Widerspruch, zu prüfen】 | 35 Tage, danach nur Summen (730 Tage) |
 | Geräteart, System, Browser, Bildschirmklasse, Version | Technik verbessern | 【zu prüfen, auch § 25 TDDDG】 | nur Tagessummen, ohne Bezug zu Konto oder IP-Adresse |
+| Level, Auszeichnungen, gewähltes Aussehen, Summen dazu (zum Beispiel Zahl der Tage mit Beteiligung) | Anerkennung, ohne Einfluss auf Rechte | Vertrag | bis zur Löschung des Kontos; welche Tage es waren, speichern wir nicht |
+| Eigene Startansicht, Ruhemodus | auf allen Geräten gleich | Vertrag | bis du sie änderst; der Ruhemodus bis zu seinem Ende |
+| Hinweise fester Regeln in offenen Räumen: Regel, Verweis auf die Nachricht, Zeitpunkt | Schutz vor Spam und Belästigung; über Folgen entscheiden Menschen | 【Art. 6 Abs. 1 f, zu prüfen】 | 30 Tage, unbearbeitete 90 Tage |
+| Zusagen und Merker bei Terminen | Teilnahme | Vertrag | 30 Tage nach dem Termin |
 | Themen, denen du folgst | Vorschläge und Mitteilungen, freiwillig | Vertrag | bis du sie abwählst |
 
 **Nur wenn eingeschaltet:**
@@ -54,6 +58,8 @@ Datenschutzbeauftragte Person: 【falls nötig】
 | Daten | Wofür | Rechtsgrundlage (zu prüfen) | Wie lange |
 |---|---|---|---|
 | Ergebnis eines Nachweises: Art (Volljährigkeit oder Identität), Anbieter, Belegnummer ohne Personenbezug, Ende der Gültigkeit | Zutritt zu Räumen, die ihn verlangen | 【Art. 6 Abs. 1 a, b oder c】 | bis zum Ablauf, danach 30 Tage |
+| Verkehrsmeldungen und Bestätigungen | Hinweise für die Region, ohne deinen Namen | Vertrag | 30 Tage nach Ablauf |
+| Einträge im Marktplatz, Anzeigen mit Anbieter | Vermittlung | Vertrag; 【Anzeigen zu prüfen】 | 90 Tage nach dem Ende |
 | Newsletter: E-Mail-Adresse, gewählte Themen, Zeitpunkt von Bestellung und Bestätigung | Versand | Einwilligung, Art. 6 Abs. 1 a | bis zur Abmeldung; der Nachweis der Einwilligung als Prüfwert 【Frist festlegen, üblich drei Jahre】 |
 | Zugehörigkeit zur Safe Zone, Pseudonym, Einstellungen dort | Teilnahme am geschützten Bereich | 【voraussichtlich ausdrückliche Einwilligung, Art. 9 Abs. 2 a】 | bis du ihn verlässt oder ausgeschlossen wirst; ein Ausschluss bleibt gespeichert, damit er wirkt |
 

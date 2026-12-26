@@ -1,6 +1,6 @@
 # Lösch- und Aufbewahrungskonzept
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.9.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.10.0.
 
 Die Fristen setzt der Server stündlich selbst um. Bei mehreren Werten steht der Name der Einstellung in `/etc/onyviq/onyviq.env`.
 
@@ -27,6 +27,10 @@ Die Fristen setzt der Server stündlich selbst um. Bei mehreren Werten steht der
 | Termine und Erinnerungen | 30 Tage nach Ende | – | automatisch |
 | Spiele | 7 Tage nach Ende oder letztem Zug | – | automatisch |
 | Zurückgezogene Beiträge in Signal | 180 Tage | – | automatisch |
+| Hinweise von ModBOT | 30 Tage, unbearbeitete 90 Tage | – | automatisch; ein daraus angelegter Fall folgt der Frist für Fälle |
+| Verkehrsmeldungen | 30 Tage nach Ablauf | – | automatisch |
+| Beendete oder abgelehnte Einträge im Marktplatz | 90 Tage | – | automatisch |
+| Startansicht, Level, Auszeichnungen, Aussehen | bis zur Löschung des Kontos | – | automatisch |
 | Fehlerberichte ohne Personenbezug | 30 Tage | – | automatisch |
 | Messwerte des Betriebs | 14 Tage | – | automatisch |
 | Support-Anfragen | 365 Tage nach Abschluss | `TICKET_RETENTION_DAYS` | automatisch |

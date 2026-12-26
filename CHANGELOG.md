@@ -2,6 +2,25 @@
 
 Bis v0.5.0 gab es nur die Demo ohne echte Konten und ohne echten Nachrichtenaustausch.
 
+## 0.10.0 – 26.12.2026
+
+ModBOT, Anerkennung, eigene Startansicht und überarbeitete Gestaltung. Enthält 0.9.0 vollständig. Prüfung: [docs/QUALITY_0.10.0.md](docs/QUALITY_0.10.0.md), Gestaltung: [docs/DESIGN_0.10.0.md](docs/DESIGN_0.10.0.md), Installation: [docs/CODEX_HANDOVER_0.10.0.md](docs/CODEX_HANDOVER_0.10.0.md).
+
+### Neu
+- **ModBOT**: privates Fenster im Chat für Hilfe, Schutz und Feedback, mit Befehlen über `/`. Nichts davon wird gesendet. Geführtes Melden, Ruhemodus, Hinweise nach festen Regeln. Über Maßnahmen entscheiden Menschen.
+- **Mein ONYVIQ**: eigene Startansicht, auf allen Geräten gleich.
+- **Fortschritt**: Level, Rang, Titel, Abzeichen und Aussehen, klar getrennt von Rollen und Rechten.
+- **Termine** auch außerhalb von Räumen, mit Zusagen und Prüfung durch das Team.
+- **Verkehr**, **Marktplatz** und **Anzeigen** entwickelt, abgeschaltet.
+- Council: Bereiche dafür, auf dem Desktop mit fester Gliederung. Insights, Empfehlungen und Export (Schema 1.1) um sechs Bereiche erweitert.
+
+### Geändert
+- Eigenes Symbolsystem, ruhigere Ansichten, eine hervorgehobene Handlung je Ansicht.
+- Navigation auf dem Handy: Global, Räume, Mein, Privat, Profil.
+
+### Behoben
+- Auf Handys verschwand der Umschalter „Entdecken / Meine / Favoriten“, sobald die Raumliste länger war als der Bildschirm. Der Fehler bestand schon in früheren Versionen.
+
 ## 0.9.0 – 26.12.2026
 
 Ausbau zur vollständigen Plattform. Stand aller Aufgaben: [docs/TASKS.md](docs/TASKS.md), Prüfung: [docs/QUALITY_0.9.0.md](docs/QUALITY_0.9.0.md), Installation: [docs/CODEX_HANDOVER_0.9.0.md](docs/CODEX_HANDOVER_0.9.0.md).

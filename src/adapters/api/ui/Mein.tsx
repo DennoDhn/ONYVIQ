@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowDown, Bell, EventsIcon, Eye, GlobalChat, MarketIcon, ModBotIcon, PrivateChat, RoomsIcon, TrafficIcon, type Icon } from '../../../design/icons';
+import { ArrowDown, Bell, EventsIcon, Eye, GlobalChat, MarketIcon, ModBotIcon, PrivateChat, RoomsIcon, SignalIcon, TrafficIcon, type Icon } from '../../../design/icons';
 import { ArrowUp, EyeOff, Flag, GamesIcon, IdeaIcon, MapPin, QuietIcon, RankIcon, Sliders, SupportIcon } from '../../../design/icons/more';
-import { LINKS, MAX_LINKS, TILES, TILE_IDS, type DashLayout, type TileId } from '../../../domain/dashboard';
+import { LINKS, MAX_LINKS, TILES, TILE_IDS, beyond, type DashLayout, type TileId } from '../../../domain/dashboard';
 import { levelAt, MAX_LEVEL } from '../../../domain/identity';
 import { RANK_META } from '../../../domain/reputation';
 import { recommend } from '../../../domain/rooms';
@@ -25,7 +25,7 @@ import { RegionForm } from './Region';
 
 type PrefKey = 'notifyPrivate' | 'notifyMentions' | 'notifyEvents' | 'notifyTraffic' | 'notifyProgress' & keyof UserPreferences;
 
-const LINK_ICON: Record<string, Icon> = { '/global': GlobalChat, '/rooms': RoomsIcon, '/private': PrivateChat, '/termine': EventsIcon, '/verkehr': TrafficIcon, '/markt': MarketIcon, '/fortschritt': RankIcon, '/support': SupportIcon, '/wishes': IdeaIcon, '/notices': Bell };
+const LINK_ICON: Record<string, Icon> = { '/global': GlobalChat, '/rooms': RoomsIcon, '/private': PrivateChat, '/termine': EventsIcon, '/verkehr': TrafficIcon, '/markt': MarketIcon, '/signal': SignalIcon, '/fortschritt': RankIcon, '/support': SupportIcon, '/wishes': IdeaIcon, '/notices': Bell };
 const on = (m: ModuleId | undefined, f: object) => !m || !!(f as Record<string, unknown>)[m];
 
 const hello = (h: number) => (h < 5 ? 'Noch wach' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend');
@@ -86,6 +86,7 @@ export function MeinScreen() {
             ))}
           </div>
         )}
+        {data && <Beyond now={data} />}
         {data && !tiles.length && (
           <p className="hint">
             Hier ist gerade nichts ausgewählt.{' '}
@@ -102,6 +103,22 @@ export function MeinScreen() {
         </Sheet>
       )}
     </div>
+  );
+}
+
+/** On a phone the only way there; the rail of a desktop shows them all the time. */
+function Beyond({ now }: { now: Dashboard }) {
+  const features = useApp((s) => s.features);
+  const list = beyond({ ...now.layout, tiles: now.layout.tiles.filter((t) => on(TILES[t].module, features)) }).filter((p) => on(LINKS[p]!.module, features));
+  if (!list.length) return null;
+  return (
+    <nav className="mine__more" aria-label="Weitere Bereiche">
+      {list.map((p) => (
+        <a key={p} href={`#${p}`}>
+          {LINKS[p]!.label}
+        </a>
+      ))}
+    </nav>
   );
 }
 

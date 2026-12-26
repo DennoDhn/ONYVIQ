@@ -1,3 +1,5 @@
+import { similarity } from './support';
+
 /** Traffic reports. Observations by members and entries of the team from a named public source, always told apart. */
 export type TrafficKind = 'jam' | 'roadworks' | 'closure' | 'disruption' | 'transit' | 'hazard' | 'notice';
 export const TRAFFIC: Record<TrafficKind, { label: string; hours: number; max: number }> = {
@@ -35,3 +37,11 @@ export interface TrafficReport {
 
 /** How long it is shown from now on. Each confirmation starts the time again, up to a limit after the first report. */
 export const trafficEnd = (kind: TrafficKind, createdAt: number, now: number) => Math.min(now + TRAFFIC[kind].hours * 3_600_000, createdAt + TRAFFIC[kind].max * 3_600_000);
+
+/** Two people describing the same spot. Another road, exit or line number is another spot, however alike the words are. */
+export function samePlace(a: string, b: string): boolean {
+  const numbers = (s: string) => new Set(s.toLowerCase().replace(/([a-z])\s+(?=\d)/g, '$1').match(/[a-z]*\d+/g) ?? []);
+  const [x, y] = [numbers(a), numbers(b)];
+  const [few, many] = x.size < y.size ? [x, y] : [y, x];
+  return similarity(a, b) >= 0.75 && [...few].every((n) => many.has(n));
+}

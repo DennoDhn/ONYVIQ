@@ -1,5 +1,7 @@
 # Übergabe an Codex: ONYVIQ 0.9.0
 
+> **Ersetzt durch [CODEX_HANDOVER_0.10.0.md](CODEX_HANDOVER_0.10.0.md).** Dort stehen alle Schritte in einem Update.
+
 Aufgabe: 0.9.0 auf dem bestehenden Server einspielen, Resend anbinden, prüfen. Entwicklung und Tests sind abgeschlossen, **auf dem Server ist noch nichts verändert worden**. Konten, Nachrichten und Einstellungen bleiben erhalten.
 
 Zugangsdaten, Schlüssel, Serveradresse und die vom Betreiber genannte Testadresse stehen absichtlich nicht hier. Sie gehören nur auf den Server.

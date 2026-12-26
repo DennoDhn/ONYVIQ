@@ -1,6 +1,6 @@
 # Testbericht v0.8.1 (Release Candidate)
 
-> Ergebnisse zu 0.9.0: [QUALITY_0.9.0.md](QUALITY_0.9.0.md).
+> Ergebnisse zu 0.10.0: [QUALITY_0.10.0.md](QUALITY_0.10.0.md), zu 0.9.0: [QUALITY_0.9.0.md](QUALITY_0.9.0.md).
 
 Stand: 26.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine simulierte Datenbank.
 

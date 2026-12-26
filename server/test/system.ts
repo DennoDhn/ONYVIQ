@@ -42,6 +42,12 @@ try {
   const [analyst] = (await c.query(`update users set role_checked_at = now() where id = (select id from users where email = 'l1@example.org') returning id`)).rows as { id: string }[];
   await c.query(`insert into role_grants (user_id, role, scope_kind) values ($1, 'administrator', 'global')`, [analyst!.id]);
   await c.query('update sessions set mfa = true where user_id = $1', [analyst!.id]);
+  // Everything of 0.10 filled as after a busy season: reports, dates, offers, own dashboards, hints of ModBOT.
+  await c.query(`insert into user_dashboards (user_id, layout) select id, '{"tiles":["global","rooms","dates","market","traffic","progress"],"links":["/termine"]}' from users`);
+  await c.query(`insert into user_regions (user_id, country, region) select id, 'DE', (array['DE-SH','DE-HH','DE-BY'])[1 + (random() * 2)::int] from users on conflict do nothing`);
+  await c.query(`insert into traffic_reports (kind, region, place, author_id, expires_at) select 'jam', (array['DE-SH','DE-HH','DE-BY'])[1 + i % 3], 'A' || i || ' Lastfahrt', (select id from users limit 1), now() + interval '5 hours' from generate_series(1, 300) i`);
+  await c.query(`insert into community_events (title, starts_at, ends_at, status, created_by, audience, region, place) select 'Treffen ' || i, now() + i * interval '3 hours', now() + (i * 3 + 2) * interval '1 hour', 'approved', (select id from users limit 1), 'community', 'DE-SH', 'Marktplatz' from generate_series(1, 400) i`);
+  await c.query(`insert into listings (kind, category, title, body, region, status, author_id, starts_at, expires_at) select 'offer', 'haushalt', 'Angebot ' || i, 'Synthetischer Eintrag für die Messung', 'DE-SH', 'active', (select id from users limit 1), now() - i * interval '1 hour', now() + interval '20 days' from generate_series(1, 2000) i`);
   await c.query('vacuum analyze');
   await c.end();
 
@@ -129,8 +135,13 @@ try {
     const i = visitor++ % connections;
     add((async () => { const t = performance.now(); const rs = [await http(i, 'GET', '/'), ...(await Promise.all(assets.map((a) => http(i, 'GET', a)))), await http(i, 'GET', '/api/bootstrap'), await http(i, 'GET', '/api/channels/global/messages')]; const bad = rs.find((r) => r.status !== 200); count(bad ?? { status: 200, ms: performance.now() - t }, pages, 'open'); })());
   }, 1000);
+  const news: Record<string, number[]> = { dashboard: [], traffic: [], events: [], market: [] };
+  const looks = setInterval(() => {
+    const i = (visitor * 3) % connections;
+    for (const [what, path] of [['dashboard', 'dashboard'], ['traffic', 'traffic'], ['events', 'events/all?show=next'], ['market', 'market?show=market']] as const) add(http(i, 'GET', `/api/${path}`).then((r) => count(r, news[what]!, what)));
+  }, 1000);
   const signins = setInterval(() => { const i = (visitor * 7) % connections; add(http(i, 'POST', '/api/login', { email: `l${i + 1}@example.org`, password: PASSWORD }).then((r) => count(r, logins, 'login'))); }, 2000);
-  // The parts new in 0.9 at the same time: each opening of the app is counted, and every ten seconds the team looks at figures and builds a full export.
+  // At the same time each opening of the app is counted, and every ten seconds the team looks at figures and builds a full export.
   const beacons = setInterval(() => add(http(visitor % connections, 'POST', '/api/count', { event: 'start', screen: 'xs', touch: true, version: '0.9.0' }).then((r) => count(r, [], 'count'))), 200);
   const desk: Record<string, number[]> = { insights: [], operation: [], advice: [], export: [] };
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(Date.now());
@@ -149,7 +160,7 @@ try {
     if (sent.size > 5000) sent.delete(sent.keys().next().value!);
     add(http(n % connections, 'POST', '/api/messages', { channelId: 'global', clientId: randomUUID(), text }).then((r) => { if (r.status === 200) expected += connections; count(r, accepted, 'send'); }));
   }
-  for (const t of [visits, signins, watch, peaks, beacons, evaluation]) clearInterval(t);
+  for (const t of [visits, signins, looks, watch, peaks, beacons, evaluation]) clearInterval(t);
   const wall = (performance.now() - begin) / 1000;
   const cpu = cpuSeconds() - cpu0;
   const thr1 = box.throttled();
@@ -182,6 +193,7 @@ try {
     acceptMs: { p50: q(accepted, 50), p95: q(accepted, 95) },
     openAppMs: { n: pages.length, p50: q(pages, 50), p95: q(pages, 95) },
     signInMs: { n: logins.length, p50: q(logins, 50), p95: q(logins, 95) },
+    newPartsMs: Object.fromEntries(Object.entries(news).map(([k, v]) => [k, { n: v.length, p50: q(v, 50), p95: q(v, 95) }])),
     evaluationMs: Object.fromEntries(Object.entries(desk).map(([k, v]) => [k, { n: v.length, p50: q(v, 50), max: Math.round(Math.max(0, ...v)) }])),
     cpuPercent: Math.round((cpu / wall) * 100),
     throttledPercent: Math.round((((thr1.nr_throttled ?? 0) - (thr0.nr_throttled ?? 0)) / Math.max(1, (thr1.nr_periods ?? 0) - (thr0.nr_periods ?? 0))) * 100),

@@ -36,7 +36,7 @@ export function GlobalScreen() {
         menu={menu}
         subtitle={<Subline channelId={gid} presence={online} />}
         emblem={<RoomEmblem room={room} size={38} />}
-        placeholder="Nachricht schreiben …"
+        placeholder="Nachricht schreiben"
         maxLength={room.policy.maxLength}
         slowModeSeconds={slow}
         composerDisabled={blocked}

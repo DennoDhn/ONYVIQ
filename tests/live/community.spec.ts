@@ -254,7 +254,7 @@ test('signal: an item needs a second person before anybody reads it, and the mod
   await reason('Kurze Prüfung im Test');
   await o.getByRole('dialog').getByRole('button', { name: 'Abschalten' }).click();
   await expect(line).toContainText('aus');
-  await expect(reader.getByRole('button', { name: 'Signal' })).toHaveCount(0, { timeout: 15_000 });
+  await expect(reader.getByRole('heading', { name: 'Dieser Bereich ist deaktiviert' })).toBeVisible({ timeout: 15_000 });
   await expect(reader.getByText('Bücherei öffnet länger')).toHaveCount(0);
   await line.getByRole('button', { name: 'Einschalten' }).click();
   await reason('Prüfung beendet');

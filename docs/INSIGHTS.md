@@ -20,6 +20,9 @@ Zahlen für Betrieb und Entwicklung, ohne Personen zu verfolgen. Zu sehen unter 
 | Installationen | der Browser hat die Installation gemeldet. iPhone und iPad melden das nicht | Untergrenze |
 | Als App benutzt | Start im App-Fenster | gemessen |
 | Räume | Nachrichten im Zeitraum und davor, schreibende Personen je Tag im Mittel, Mitglieder | gemessen, nur offene und moderierte Räume |
+| ModBOT | Öffnungen, Befehle, gelesene Antworten, abgebrochene Meldungen. Fragen werden nicht gespeichert, nur gezählt | gemessen |
+| Rang, Level, Aussehen, Mein ONYVIQ | Verteilung zum heutigen Tag | gemessen, ab 5 Personen |
+| Verkehr, Termine, Marktplatz | Anzahl nach Art und Region | gemessen |
 | Themen, Interessen, Regionen | freiwillige Angaben | gemessen, nicht repräsentativ |
 | Antwortzeiten | Zeit im Server, in acht Stufen. „p95 250 ms“ heißt: 95 Prozent bis höchstens 250 ms | gemessen, ohne Weg durchs Internet |
 | Vorhersage von Datenbank und Datenträger | gerade Linie durch die Tageswerte, erst ab 10 Tagen und nur bei klarem Verlauf | geschätzt |

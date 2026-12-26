@@ -1,4 +1,4 @@
-# Funktionsstatus v0.9.0
+# Funktionsstatus v0.10.0
 
 | Funktion | Demo | Live-App |
 |---|---|---|
@@ -14,6 +14,11 @@
 | Newsletter | – | entwickelt, abgeschaltet |
 | Council: Postfächer | – | sobald Resend eingerichtet ist |
 | Council: Insights, Empfehlungen, Server, Export | – | vorhanden |
+| ModBOT: Hilfe, Schutz, Feedback, Ruhemodus | vorhanden, ohne Server | vorhanden |
+| Mein ONYVIQ, Fortschritt, Aussehen | – | vorhanden |
+| Termine außerhalb von Räumen | – | vorhanden |
+| Verkehrsmeldungen, Marktplatz, Anzeigen | – | entwickelt, abgeschaltet |
+| Council: ModBOT, Anerkennung, Verkehr, Marktplatz, Startansicht | – | vorhanden |
 | Global Chat | simuliert | vorhanden |
 | Räume, Raumvorschläge, Host-Werkzeuge | simuliert | vorhanden |
 | Themenwelten, Themen folgen, Vorschläge, Raumsuche | simuliert | vorhanden |
@@ -33,7 +38,7 @@
 | Termine mit Erinnerung | – | vorhanden |
 | Push-Nachrichten | – | sobald VAPID-Schlüssel gesetzt sind |
 | Themes, Effektstufen, PWA | vorhanden | vorhanden |
-| Ränge und Titel | Anzeige | Aufstieg durch geprüfte Beiträge, keine Rechte |
+| Ränge und Titel | Anzeige | Aufstieg durch Dank verschiedener Personen und geprüfte Beiträge, keine Rechte |
 | ONYVIQ Signal | abgeschaltet | entwickelt, abgeschaltet |
 | Spiele im privaten Gespräch | – | entwickelt, abgeschaltet |
 | Jugendbereich, Places | – | – |

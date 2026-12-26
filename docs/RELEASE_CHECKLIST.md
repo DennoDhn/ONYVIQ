@@ -11,13 +11,17 @@ Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebed
 - [x] Dauerlauf mit wechselnden Personen, Moderation und Neustarts ausgewertet
 - [ ] Vom Betreiber auf dem eigenen Server abgenommen
 
-## 0.9 – Neue Bereiche
+## 0.9 und 0.10 – Neue Bereiche
 
-- [ ] Update von 0.8.3 nach der [Übergabe an Codex](CODEX_HANDOVER_0.9.0.md) eingespielt
+- [ ] Update auf 0.10.0 nach der [Übergabe an Codex](CODEX_HANDOVER_0.10.0.md) eingespielt
 - [ ] Resend im Testbetrieb geprüft ([RESEND.md](RESEND.md), Schritt 5)
 - [ ] Rollen für Post, Datenschutz, Sicherheit und Auswertung vergeben
 - [ ] Eigene Nutzungsstatistik rechtlich bewertet, sonst `FEATURE_INSIGHTS=false`
 - [ ] Vertrag zur Auftragsverarbeitung mit Resend
+- [ ] Hinweise von ModBOT nach zwei Wochen angesehen, Regeln angepasst
+- [ ] Vor `FEATURE_TRAFFIC`: Personen benannt, die Meldungen ansehen
+- [ ] Vor `FEATURE_MARKET`: Nutzungsbedingungen und verbotene Waren geprüft, Personen für die Prüfung benannt
+- [ ] Vor `FEATURE_ADS`: Kennzeichnung, Anbieterangaben und Verträge rechtlich geprüft
 
 ## A – Server bereit
 

@@ -111,7 +111,8 @@ button.line:hover strong { color: var(--accent-hi, var(--accent)); }
 .thin::-moz-progress-bar { background: var(--accent); }
 .wear { display: grid; gap: 18px; }
 .wear__me { position: relative; isolation: isolate; display: grid; justify-items: center; gap: 6px; padding: 26px 16px 18px; text-align: center; }
-.wear__me .sheet-look { z-index: -1; --sheet-ground: var(--surface-1); }
+/* The picture ends behind the portrait: names and marks stand on plain ground. */
+.wear__me .sheet-look { z-index: -1; inset-block-end: auto; height: 104px; --sheet-ground: var(--surface-0); }
 .wear__me strong { font-size: 24px; font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .swatch { position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; min-height: 96px; padding: 12px 6px 8px; font-size: var(--fs-sm); text-align: center; border: 1px solid var(--line-2); border-radius: 10px 0 10px 10px; color: var(--text-2); }
@@ -156,3 +157,9 @@ button.line:hover strong { color: var(--accent-hi, var(--accent)); }
 .glyph-inline { display: inline-grid; vertical-align: -3px; margin-inline-end: 4px; color: var(--accent); }
 .entry h2 + .entry__meta { margin-block-start: 4px; }
 .wish__sort { margin-block-start: 0; }
+
+/* What no visible part of the page leads to */
+.mine__more { display: flex; flex-wrap: wrap; gap: 0 22px; margin-block-start: 18px; border-block-start: 1px solid var(--line-1); }
+.mine__more a { display: inline-flex; align-items: center; min-height: 48px; color: var(--text-2); text-decoration: none; font-weight: var(--fw-medium); }
+.mine__more a:hover { color: var(--text-1); }
+@media (min-width: 900px) { .mine__more { display: none; } }
