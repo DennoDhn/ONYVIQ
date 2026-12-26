@@ -8,7 +8,7 @@ Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebed
 - [x] Oberflächen aus Sicht von Neuen, Mitgliedern, Moderation und Betrieb an Bildschirmfotos geprüft, Mängel behoben
 - [x] Update von 0.8.0, Rollback, Backup und Neuanfang nach Totalverlust mit den echten Paketen geprüft
 - [x] Derselbe Commit ergibt auf verschiedenen Rechnern dieselbe Datei
-- [ ] Dauerlauf mit wechselnden Personen, Moderation und Neustarts ausgewertet
+- [x] Dauerlauf mit wechselnden Personen, Moderation und Neustarts ausgewertet
 - [ ] Vom Betreiber auf dem eigenen Server abgenommen
 
 ## A – Server bereit

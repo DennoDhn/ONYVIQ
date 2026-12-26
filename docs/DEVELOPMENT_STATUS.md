@@ -42,7 +42,7 @@ Noch ist nichts „Abgenommen“, weil es noch keinen Zielserver gibt.
 | P0-16 | Sicherheitshärtung, externe Prüfung | Extern blockiert | Härtung umgesetzt; unabhängiger Test fehlt |
 | P0-17 | Demo und Produkt trennen | Getestet | Build bricht bei Demo-Inhalten ab |
 | P0-18 | Kritische Frontendfehler | Getestet | Liste unten |
-| P0-19 | Integrations- und Lasttests | Implementiert | Gesamtsystem unter nachgebildeten Grenzen, Dauerlauf und Neustarts geprüft; Rest: Messung auf dem VPS |
+| P0-19 | Integrations- und Lasttests | Implementiert | Gesamtsystem unter nachgebildeten Grenzen, Dauerlauf mit Neustarts, Abstürzen und Stillstand der Datenbank geprüft; Rest: Messung auf dem VPS |
 | P0-20 | Moderationsbetrieb | Extern blockiert | Personen und Probelauf nötig |
 | P1-01 | Räume | Getestet | Mitgliedschaft, Slow Mode, Schließen, Host nur im eigenen Raum |
 | P1-02 | Profile und Privatsphäre | Getestet | Schalter aus Sicht eines zweiten Kontos |
@@ -85,6 +85,7 @@ Zusätzlich entstanden ist das Modul **Spiele** (kleine Runden im privaten Gespr
 - **Neu in v0.8.1:**
   - Nach einer Unterbrechung konnte in einem ruhigen Raum die letzte Nachricht fehlen, bis die nächste kam. Das geschah, wenn das Nachholen fehlschlug oder die neueste Seite lud, während noch etwas eintraf.
   - Antwortete die Datenbank beim Abonnieren eines Raums nicht, blieb die Verbindung offen, aber stumm. Jetzt verbindet sich die App neu.
+  - Änderte sich eine Nachricht zweimal kurz nacheinander, fragten alle Apps gleichzeitig unnötig beim Server nach.
   - In einem belebten Chat rutschte der Verlauf unter dem Finger weg, und das Antippen einer Nachricht ging ins Leere.
   - In der Kontenverwaltung schloss sich das Fenster eines Kontos, wenn eine ältere Antwort der Liste verspätet eintraf oder das Konto durch die eigene Änderung aus dem Filter fiel.
   - Jede Anmeldung mit Passwort ließ Speicher beim Prozess, bis zu 115 MB. Es war kein Leck im Programm, sondern die Speicherverwaltung des Systems.
@@ -115,6 +116,7 @@ Zusätzlich entstanden ist das Modul **Spiele** (kleine Runden im privaten Gespr
 
 ## Bekannte Grenzen
 
+- Bei dauerhaft mehr als etwa 115.000 Nachrichten am Tag reichen 30 GB Speicherplatz nicht für 90 Tage ([Rechnung](TEST_REPORT.md#dauerlauf)).
 - Kapazität auf dem VPS ist nicht gemessen ([Messwerte](TEST_REPORT.md#ressourcen)).
 - Das Alter ist eine Selbstauskunft. Für echte Nachweise fehlt der Anbieter.
 - Pseudonyme in der Safe Zone schützen vor anderen Mitgliedern, nicht vor Personen mit Zugang zur Datenbank.

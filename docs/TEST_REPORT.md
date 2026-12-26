@@ -15,7 +15,7 @@ Stand: 26.12.2026. Alle Servertests laufen gegen eine echte PostgreSQL 16, keine
 | Installation auf Ubuntu 24.04 mit systemd | alle Prüfungen bestanden | CI |
 | Update vom echten Release 0.8.0, Rollback, neuer Server aus einem Backup | alle 16 Prüfungen bestanden | CI |
 | Zweiter Build desselben Commits auf einer anderen Maschine | dieselbe Prüfsumme | CI, lokal |
-| Dauerlauf | in Auswertung ([Einzelheiten](#dauerlauf)) | lokal |
+| Dauerlauf über drei Stunden und eine Stunde mit elf Störungen | keine verpasste Zustellung, kein Leck ([Einzelheiten](#dauerlauf)) | lokal |
 
 Die übersprungenen Tests gelten nur für eine Bildschirmgröße (mobil oder Desktop).
 
@@ -91,7 +91,33 @@ Kein Prozess wurde wegen Speichermangels beendet. Wiederholen: `npm run load:sys
 
 ### Dauerlauf
 
-Die Auswertung läuft: Im ersten Lauf über drei Stunden fehlte beim Abgleich eine von 59.893 bestätigten Nachrichten. Vermutet wird die Messung selbst, bewiesen ist das noch nicht. Ein zweiter Lauf mit genauerem Abgleich prüft es.
+Gleicher Aufbau (eine CPU, 800 MB), 400 Konten, meist 130 bis 180 Personen gleichzeitig. Sie melden sich mit Passwort oder Passkey an und ab, schreiben, wechseln Räume, reagieren, suchen, melden und verlieren die Verbindung. Zwei Moderationskonten entscheiden Fälle, neue Konten kommen, einige gehen. Dazu Neustarts, Abstürze und Stillstände der Datenbank von zehn Sekunden.
+
+| Wert | Drei Stunden | Eine Stunde, endgültiger Stand |
+|---|---|---|
+| Störungen | 3 Neustarts, 1 Absturz | 4 Neustarts, 4 Abstürze, 3 Stillstände |
+| Zustellungen geprüft, davon verpasst | 6.674.693, keine | 2.329.467, keine |
+| Bestätigte Nachrichten, davon gespeichert | 59.893, siehe unten | 20.765, alle, keine doppelt |
+| Zustellung p50, p95, p99 | 41, 46, 55 ms | 38, 42, 317 ms (mit Störungen) |
+| App öffnen p95, Anmelden p95 | 14, 59 ms | 13, 58 ms |
+| CPU | 16 bis 31 % | 14 bis 37 % |
+| Speicher des Servers | 141 bis 155 MB | 133 bis 171 MB |
+| Belegter JavaScript-Speicher nach dem Aufräumen | 29 bis 31 MB | 28 bis 32 MB |
+| Speicherspitze gesamt ohne Cache | 335 MB | 326 MB |
+| Verbindungen zur Datenbank | 6 | 6 |
+| 90 % wieder verbunden nach Neustart, nach Absturz | 1,9 bis 2,3 s, 6,1 s | 1,4 bis 1,6 s, 5,6 bis 6,2 s |
+| Fehler außerhalb der Störungen | keine | keine |
+| Wegen Speichermangels beendet | nichts | nichts |
+
+**Kein Speicherleck gefunden.** Der belegte JavaScript-Speicher blieb über drei Stunden gleich. Zusätzlich liefen Anmelden, Passkeys, Verbindungsabbrüche und Raumwechsel einzeln je 6.000- bis 12.000-mal, danach jeweils erzwungenes Aufräumen: Der Speicher wuchs dabei um höchstens 0,6 MB. Der Anstieg von 225 auf 260 MB in v0.7.0 kam von der Speicherverwaltung des Systems, die den Platz der Passwortprüfung behielt. Eine Einstellung gibt ihn jetzt sofort zurück.
+
+**Eine Nachricht im Drei-Stunden-Lauf:** Der Abgleich fand 59.892 von 59.893. Die Prüfung zählte Bestätigungen mit, die während ihrer eigenen Abfrage eintrafen. Für diesen Lauf lässt sich das nicht mehr beweisen, weil seine Datenbank gelöscht ist. Nach der Korrektur stimmten alle Läufe genau überein (20.735, 20.838 und 20.765 Nachrichten); in einem traf nachweislich eine Bestätigung während der Abfrage ein.
+
+**Was der Dauerlauf aufgedeckt hat:** Ein Zwischenlauf meldete 504 verpasste Zustellungen, als der Rechner eine Minute lang sehr langsam war. Das Prüfprogramm verglich, bevor das Nachholen fertig war. Die Suche danach fand fünf echte Schwächen, die behoben sind: vier Lücken beim Wiederverbinden und unnötige Nachfragen aller Apps, wenn sich eine Nachricht zweimal kurz nacheinander änderte (39.474 Nachfragen in einer Stunde, jetzt 4.308).
+
+**Wachstum:** rund 950 Byte Datenbank je Nachricht samt Reaktionen, Mitteilungen und Verlauf, dazu höchstens 512 MB Schreibprotokoll. 10 GB reichen damit für gut 10 Millionen Nachrichten, bei 90 Tagen Aufbewahrung also für etwa 115.000 am Tag. Der Dauerlauf schrieb viermal so viel; bei dauerhaft solcher Nutzung reichen 30 GB nicht. Das Zugriffsprotokoll wuchs um 6 bis 10 MB je Stunde und wird nach 14 Tagen gelöscht.
+
+Wiederholen: `npm run soak -- 60 400 800 ergebnis.json 11`. Ein Lauf über Tage auf dem VPS steht aus.
 
 ### Einzelwerte
 
