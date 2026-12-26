@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.8.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.9.0.
 
 ## 1. Verantwortlich
 
@@ -10,7 +10,7 @@ Datenschutzbeauftragte Person: 【falls nötig】
 ## 2. Das Wichtigste
 
 - Für ein Konto brauchst du E-Mail-Adresse, Passwort und Nickname. Nach deinem richtigen Namen fragen wir nicht.
-- Wir verwenden keine Werbung, keine Analysedienste und keine Cookies zur Wiedererkennung über andere Seiten.
+- Wir verwenden keine Werbung, keine fremden Analysedienste und keine Cookies zur Wiedererkennung über andere Seiten. Wir zählen selbst, wie die App genutzt wird, und zeigen nur Summen. Du kannst dem widersprechen.
 - Private Nachrichten sehen nur die Beteiligten. Sie sind auf dem Weg verschlüsselt, aber **nicht Ende-zu-Ende**: Wer den Server verwaltet, könnte technisch auf sie zugreifen. Das Moderationsteam sieht eine private Nachricht nur, wenn eine beteiligte Person sie meldet.
 - Du kannst deine Daten in der App herunterladen und dein Konto dort löschen.
 
@@ -38,6 +38,15 @@ Datenschutzbeauftragte Person: 【falls nötig】
 | Fehlerberichte der App: Fehlertext, Stelle im Programm, Version, Häufigkeit | Fehler beheben | Art. 6 Abs. 1 f | 30 Tage, ohne Bezug zu Konto oder IP-Adresse |
 | Raumfreigaben, Einladungen, Anträge mit deiner freiwilligen Begründung | Zutritt zu geschützten Räumen | Vertrag | Antrag 30 Tage nach der Entscheidung; Freigabe bis zum Ablauf oder Entzug, danach 180 Tage |
 | Zugangsentscheidungen mit Begründung, Beschwerden dazu | Nachvollziehbarkeit, Beschwerderecht | Vertrag; Art. 6 Abs. 1 f | 180 Tage, länger bei offener Beschwerde, laufender Gültigkeit oder bestehendem Ausschluss |
+| Freiwillige Angaben zur Region: Land, Bundesland, Ort, Stadtteil, Postleitzahl | regionale Vorschläge, Auswertung nur als Summe ab 5, bei Orten ab 10 Personen | 【Einwilligung, Art. 6 Abs. 1 a, oder Vertrag】 | bis du sie löschst. Nie in deinem Profil, keine Ortung, keine Straße |
+| Anfragen an den Support mit Verlauf | Hilfe | Vertrag; Art. 6 Abs. 1 f | 365 Tage nach Abschluss (`TICKET_RETENTION_DAYS`) |
+| E-Mails an unsere Adressen mit Absender, Inhalt und Anhängen | Beantwortung | Vertrag; Art. 6 Abs. 1 c und f | 365 Tage (`MAIL_RETENTION_DAYS`), Spam 30 Tage |
+| Von uns verschickte E-Mails: Art, Zeit, Zustellung, Adresse nur als Prüfwert und gekürzt | Zustellung, Fehlersuche | Art. 6 Abs. 1 f | Inhalt bis zur Übergabe, Übersicht 90 Tage, Newsletter 400 Tage |
+| Adressen, die nichts mehr annehmen oder sich beschwert haben, als Prüfwert | keine weiteren E-Mails dorthin | Art. 6 Abs. 1 f | 【Frist festlegen, derzeit bis zur Freigabe durch das Team】 |
+| Wünsche und Abstimmungen | Weiterentwicklung | Vertrag | bis zur Löschung; mit Stimmen anderer bleibt der Wunsch ohne deinen Namen |
+| Fortschritt der ersten Schritte | Einstieg fortsetzen | Vertrag | bis zur Löschung des Kontos |
+| Nutzungsstatistik: Tag der Nutzung mit einem Prüfwert deines Kontos | Zahl der aktiven Mitglieder | 【Art. 6 Abs. 1 f mit Widerspruch, zu prüfen】 | 35 Tage, danach nur Summen (730 Tage) |
+| Geräteart, System, Browser, Bildschirmklasse, Version | Technik verbessern | 【zu prüfen, auch § 25 TDDDG】 | nur Tagessummen, ohne Bezug zu Konto oder IP-Adresse |
 | Themen, denen du folgst | Vorschläge und Mitteilungen, freiwillig | Vertrag | bis du sie abwählst |
 
 **Nur wenn eingeschaltet:**
@@ -45,6 +54,7 @@ Datenschutzbeauftragte Person: 【falls nötig】
 | Daten | Wofür | Rechtsgrundlage (zu prüfen) | Wie lange |
 |---|---|---|---|
 | Ergebnis eines Nachweises: Art (Volljährigkeit oder Identität), Anbieter, Belegnummer ohne Personenbezug, Ende der Gültigkeit | Zutritt zu Räumen, die ihn verlangen | 【Art. 6 Abs. 1 a, b oder c】 | bis zum Ablauf, danach 30 Tage |
+| Newsletter: E-Mail-Adresse, gewählte Themen, Zeitpunkt von Bestellung und Bestätigung | Versand | Einwilligung, Art. 6 Abs. 1 a | bis zur Abmeldung; der Nachweis der Einwilligung als Prüfwert 【Frist festlegen, üblich drei Jahre】 |
 | Zugehörigkeit zur Safe Zone, Pseudonym, Einstellungen dort | Teilnahme am geschützten Bereich | 【voraussichtlich ausdrückliche Einwilligung, Art. 9 Abs. 2 a】 | bis du ihn verlässt oder ausgeschlossen wirst; ein Ausschluss bleibt gespeichert, damit er wirkt |
 
 **Ausweiskopien, Fotos, Namen oder Geburtsdaten aus einer Prüfung speichern wir nicht.** Sie bleiben beim Prüfanbieter 【Name, Anschrift, Vertrag】.
@@ -65,7 +75,7 @@ Weitere Module: Spielzüge gemeinsamer Spiele (7 Tage nach Spielende). Regionen 
 ## 5. Empfänger
 
 - **Hosting:** BlazingFast 【vollständige Firma und Anschrift】, Standort Niederlande. Vertrag zur Auftragsverarbeitung: 【abschließen, Datum】
-- **E-Mail-Versand:** 【Anbieter oder „wird nicht genutzt“】
+- **E-Mail-Versand und -Empfang:** Resend 【vollständige Firma und Anschrift, Vertrag zur Auftragsverarbeitung, Rechtsgrundlage für die Übermittlung in die USA】. Resend verarbeitet Empfänger, Betreff und Inhalt der E-Mails, bei Post an uns auch die Anhänge. Öffnungen und Klicks erfassen wir nicht.
 - **Ort der verschlüsselten Sicherungskopien:** 【Anbieter und Land】
 - **Push-Mitteilungen, nur wenn du sie einschaltest:** Der Hersteller deines Browsers stellt sie zu, zum Beispiel Google, Apple oder Mozilla, auch außerhalb der EU. Die Mitteilung ist verschlüsselt und enthält weder Nachrichtentext noch Namen.
 - **Behörden:** nur, wenn ein Gesetz uns verpflichtet.
@@ -93,6 +103,9 @@ Es gibt keine automatischen Sperren. Automatisch begrenzt werden nur Sendetempo,
 - Vertrag und Rollenverteilung mit dem Prüfanbieter (Auftragsverarbeitung oder eigene Verantwortung).
 - Das Interesse „Flirt“ und Angaben im Freitext können Rückschlüsse auf das Sexualleben erlauben (Art. 9 DSGVO). Reicht die freiwillige öffentliche Angabe oder braucht es eine ausdrückliche Einwilligung?
 - Rechtsgrundlagen und Interessenabwägungen je Zeile der Tabelle.
+- Eigene Nutzungsstatistik: Genügt der Widerspruch im Profil oder braucht sie eine Einwilligung?
+- E-Mails an `datenschutz@` und `moderation@` können besondere Daten nach Art. 9 DSGVO enthalten und laufen über Resend. Ist das vertretbar oder braucht es einen anderen Weg?
+- Newsletter: Wortlaut der Einwilligung in der App, Pflichtangaben in jeder Ausgabe (§ 7 UWG, § 5 DDG).
 - Frist für das Protokoll der Teamaktionen. Die Datenbank verhindert Änderungen daran, eine automatische Löschung gibt es noch nicht.
 - Datenschutz-Folgenabschätzung: für die geschlossene Phase nötig?
 - § 25 TDDDG: Sind alle Einträge in Abschnitt 4 unbedingt erforderlich?

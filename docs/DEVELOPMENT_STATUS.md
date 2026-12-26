@@ -1,5 +1,7 @@
 # Entwicklungsstand v0.8.1 (Release Candidate)
 
+> **Archiv.** Den aktuellen Stand aller Aufgaben führt [TASKS.md](TASKS.md).
+
 Stand: 25.12.2026, Branch `develop/alpha`. `main` und die öffentliche Demo sind unverändert.
 
 **Bereit:** Server, Live-App und Betriebswerkzeuge sind entwickelt und automatisiert geprüft.

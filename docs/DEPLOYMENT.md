@@ -51,6 +51,11 @@ Einstellungen in `/etc/onyviq/onyviq.env`, danach `sudo onyviq check-config` und
 | `FEATURE_GAMES` | Spiele im privaten Gespräch, voreingestellt aus |
 | `FEATURE_SIGNAL` | ONYVIQ Signal, voreingestellt aus, braucht `PUBLIC_RELEASE_APPROVED=true` |
 | `FEATURE_COMMUNITIES` | Themenwelten, Folgen, Raumanträge, voreingestellt an |
+| `FEATURE_SUPPORT`, `FEATURE_WISHES`, `FEATURE_INSIGHTS` | Anfragen, Wünsche, [Statistik](INSIGHTS.md), voreingestellt an |
+| `FEATURE_NEWSLETTER` | Newsletter, voreingestellt aus |
+| `RESEND_…`, `MAIL_…`, `OPS_MAIL_TO` | E-Mail, siehe [RESEND.md](RESEND.md) |
+| `EXPORT_DIR`, `EXPORT_RETENTION_DAYS` | [Intelligence Export](INTELLIGENCE_EXPORT.md) |
+| `HOST_STATUS_FILE` | Zustandsbericht der Systemprüfung für den Council |
 | `FEATURE_TRUST` | Nachweise für Volljährigkeit und Identität, voreingestellt aus |
 | `FEATURE_SAFE_ZONE` | Safe Zone, voreingestellt aus |
 | `PROTECTED_AREAS_APPROVED` | Bestätigt die dokumentierte Freigabe. Ohne sie startet der Server nicht mit `FEATURE_TRUST` oder `FEATURE_SAFE_ZONE` ([Voraussetzungen](PROTECTED_SPACES.md#freigabe)) |
@@ -60,6 +65,8 @@ Einstellungen in `/etc/onyviq/onyviq.env`, danach `sudo onyviq check-config` und
 | `TERMS_VERSION` | Ein neuer Wert fragt alle beim nächsten Öffnen erneut nach Zustimmung |
 
 Freigegebene Module schaltet die Inhaberrolle unter Council → Betrieb im laufenden Betrieb aus und wieder ein. Was die Konfiguration nicht freigibt, lässt sich dort nicht einschalten.
+
+Ändert ein Release die Nginx-Datei, danach einmal `sudo onyviq https` ausführen. Das Changelog oder die Übergabe weist darauf hin.
 
 ## Zurückgehen
 
@@ -105,7 +112,7 @@ sudo rm -r /var/lib/onyviq/media.onyviq_before_<Zeit>
 sudo onyviq restore --apply <Datei> --key <Schlüsseldatei> --new-server
 ```
 
-Übrige Einstellungen wie `SMTP_URL`, `VAPID_…`, `BACKUP_…` und die Rechtstexte liegen in `settings.tar` im Backup und werden von Hand übernommen:
+Übrige Einstellungen wie `RESEND_…`, `MAIL_…`, `VAPID_…`, `BACKUP_…` und die Rechtstexte liegen in `settings.tar` im Backup und werden von Hand übernommen:
 
 ```bash
 sudo install -d -m 700 /root/alt

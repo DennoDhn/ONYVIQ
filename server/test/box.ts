@@ -54,7 +54,7 @@ export async function openBox(memoryMb: number, o: { flags?: (dir: string) => st
     },
     start() {
       server = boxed(`${process.execPath} --max-old-space-size=256 --enable-source-maps ${o.flags?.(dir) ?? ''} dist-server/main.mjs${o.log ? ` >> ${dir}/server.log 2>&1` : ''}`, {
-        APP_ENV: 'alpha', NODE_ENV: 'production', APP_ORIGIN: `https://${HOST}:${PORT}`, PORT: String(API), DATABASE_URL: url('onyviq'), APP_SECRET: 'x'.repeat(48), LOG_LEVEL: 'error', MAX_CONNECTIONS: '2000', ERASURE_LOG: `${dir}/erasures.log`,
+        APP_ENV: 'alpha', NODE_ENV: 'production', APP_ORIGIN: `https://${HOST}:${PORT}`, PORT: String(API), DATABASE_URL: url('onyviq'), APP_SECRET: 'x'.repeat(48), LOG_LEVEL: 'error', MAX_CONNECTIONS: '2000', ERASURE_LOG: `${dir}/erasures.log`, EXPORT_DIR: `${dir}/exports`,
         ...(process.env.PLAIN_MALLOC ? {} : { MALLOC_MMAP_THRESHOLD_: '1048576' }), ...o.env,
       }); // prettier-ignore
     },

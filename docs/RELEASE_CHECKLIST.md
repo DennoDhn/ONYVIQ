@@ -2,7 +2,7 @@
 
 Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebedingungen. Diese Liste ersetzt keine Rechtsberatung.
 
-## 0 – Release Candidate 0.8.1
+## 0 – Release 0.8.1
 
 - [x] Alle automatischen Prüfungen in der CI bestanden ([Testbericht](TEST_REPORT.md))
 - [x] Oberflächen aus Sicht von Neuen, Mitgliedern, Moderation und Betrieb an Bildschirmfotos geprüft, Mängel behoben
@@ -10,6 +10,14 @@ Jede Stufe setzt die vorherige voraus. Rechtliche Punkte sind offene Freigabebed
 - [x] Derselbe Commit ergibt auf verschiedenen Rechnern dieselbe Datei
 - [x] Dauerlauf mit wechselnden Personen, Moderation und Neustarts ausgewertet
 - [ ] Vom Betreiber auf dem eigenen Server abgenommen
+
+## 0.9 – Neue Bereiche
+
+- [ ] Update von 0.8.3 nach der [Übergabe an Codex](CODEX_HANDOVER_0.9.0.md) eingespielt
+- [ ] Resend im Testbetrieb geprüft ([RESEND.md](RESEND.md), Schritt 5)
+- [ ] Rollen für Post, Datenschutz, Sicherheit und Auswertung vergeben
+- [ ] Eigene Nutzungsstatistik rechtlich bewertet, sonst `FEATURE_INSIGHTS=false`
+- [ ] Vertrag zur Auftragsverarbeitung mit Resend
 
 ## A – Server bereit
 
@@ -54,7 +62,7 @@ Schritt für Schritt: [VPS_ERSTEINRICHTUNG.md](VPS_ERSTEINRICHTUNG.md)
 - [ ] Je Themenwelt nur Räume geöffnet, für die es Interesse gibt
 - [ ] Moderation für politische Räume und für Gesundheit zugewiesen
 
-**Bleibt aus:** öffentliche Registrierung, private Bilder, ONYVIQ Signal, Spiele, Nachweise, Safe Zone.
+**Bleibt aus:** öffentliche Registrierung, Newsletter, private Bilder, ONYVIQ Signal, Spiele, Nachweise, Safe Zone.
 
 ## C – Öffentlich (1.0)
 
@@ -66,8 +74,16 @@ Schritt für Schritt: [VPS_ERSTEINRICHTUNG.md](VPS_ERSTEINRICHTUNG.md)
 - [ ] Bedienung mit VoiceOver, NVDA und TalkBack geprüft
 - [ ] Zweite Person hat Wiederherstellung und Rollback allein nach Anleitung geschafft
 - [ ] Moderationsplan für die erwartete Größe
-- [ ] E-Mail-Versand mit SPF, DKIM und DMARC
+- [ ] E-Mail: echter Betrieb (`MAIL_MODE=live`), SPF, DKIM und DMARC bestanden, Vertrag mit Resend geprüft
 - [ ] Erst danach `APP_ENV=production`, `REGISTRATION=open`, `PUBLIC_RELEASE_APPROVED=true`
+
+## I – Newsletter
+
+- [x] Funktion entwickelt und getestet (v0.9)
+- [ ] Wortlaut der Einwilligung und Pflichtangaben juristisch geprüft
+- [ ] E-Mail-Betrieb seit einigen Wochen ohne auffällige Rückläufer
+- [ ] Zwei Personen: eine schreibt, eine gibt frei
+- [ ] Danach `FEATURE_NEWSLETTER=true`
 
 ## D – Private Bilder
 

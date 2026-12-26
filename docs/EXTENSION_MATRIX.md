@@ -1,5 +1,7 @@
 # Erweiterungsmatrix v0.8.1
 
+> **Archiv.** Den aktuellen Stand aller Aufgaben führt [TASKS.md](TASKS.md).
+
 Neue Aufgaben aus „Community, Trust & Protected Spaces“. Statusbegriffe wie in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#statusbegriffe). „Schalter“ sagt, ob es in einer frisch installierten Alpha läuft.
 
 | Nr. | Aufgabe | Status | Schalter | Nachweis oder Rest |

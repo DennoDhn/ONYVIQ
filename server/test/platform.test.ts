@@ -223,6 +223,14 @@ describe('Plattform 0.9', () => {
       await t.ctx.mail.post({ key: 'spur-2', kind: 'probe', to: 'WEG@example.org', content: { subject: 'x', text: 'x', html: 'x' } });
       expect(resend.sent.length).toBe(n);
       expect((await t.sql(`select status from mail_outbox where idem_key = 'spur-2'`))[0]!.status).toBe('suppressed');
+
+      const free = (c: Client, address: string) => c.post('council/mail/release-address', { address, reason: 'Postfach war voll, Person hat sich gemeldet' });
+      expect((await free(supporter, 'weg@example.org')).status).toBe(403);
+      expect((await free(admin, 'niemand@example.org')).status).toBe(404);
+      expect((await free(admin, 'Weg@example.org')).status).toBe(200);
+      await t.ctx.mail.post({ key: 'spur-3', kind: 'probe', to: 'weg@example.org', content: { subject: 'x', text: 'x', html: 'x' } });
+      expect(resend.sent.length).toBe(n + 1);
+      expect((await t.sql(`select object_id from audit_events where action = 'mail.release-address' and outcome <> 'denied'`)).map((r) => r.object_id)).toEqual(['w…@example.org']);
     });
   });
 
@@ -450,6 +458,11 @@ describe('Plattform 0.9', () => {
       const people = (await t.sql('select count(distinct who) as n from active_days where day = $1', [berlinDay()]))[0]!.n;
       const put = (await t.sql(`select value from metrics_daily where metric = 'active.day' and day = $1`, [berlinDay()]))[0]!.value;
       expect(String(put)).toBe(String(people));
+      const mine = () => t.sql('select 1 from active_days where who = $1', [t.ctx.keys.pseudonym('active', member.id!)]);
+      expect((await mine()).length).toBe(1);
+      expect((await member.patch('prefs', { statistics: false })).status).toBe(200);
+      await member.get('me');
+      expect((await mine()).length).toBe(0);
       expect((await member.get('council/insights')).status).toBe(403);
       expect((await supporter.get('council/insights')).status).toBe(403);
     });

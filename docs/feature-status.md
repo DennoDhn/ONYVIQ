@@ -1,12 +1,19 @@
-# Funktionsstatus v0.8.1
+# Funktionsstatus v0.9.0
 
 | Funktion | Demo | Live-App |
 |---|---|---|
 | Registrierung 18+ (Selbstauskunft) | simuliert | nur mit Einladung |
 | Anmeldung, Geräte, Passwort, Passkeys, zweiter Faktor | – | vorhanden |
-| Einladungslink und erste Schritte | – | vorhanden |
+| Einladungslink | – | vorhanden, per E-Mail mit Resend |
 | Erneute Zustimmung bei geänderten Bedingungen | – | vorhanden |
-| Passwort vergessen, E-Mail bestätigen | – | sobald `SMTP_URL` gesetzt ist |
+| Passwort vergessen, E-Mail bestätigen und ändern, Sicherheitsmails | – | sobald Resend eingerichtet ist |
+| Erste Schritte, Installationshilfe, freiwillige Region | – | vorhanden |
+| Hilfe und Support | – | vorhanden, E-Mail dazu mit Resend |
+| Wünsche und Abstimmung | – | vorhanden |
+| Ankündigungen in der App | – | vorhanden |
+| Newsletter | – | entwickelt, abgeschaltet |
+| Council: Postfächer | – | sobald Resend eingerichtet ist |
+| Council: Insights, Empfehlungen, Server, Export | – | vorhanden |
 | Global Chat | simuliert | vorhanden |
 | Räume, Raumvorschläge, Host-Werkzeuge | simuliert | vorhanden |
 | Themenwelten, Themen folgen, Vorschläge, Raumsuche | simuliert | vorhanden |
@@ -31,4 +38,4 @@
 | Spiele im privaten Gespräch | – | entwickelt, abgeschaltet |
 | Jugendbereich, Places | – | – |
 
-Prüfstand je Aufgabe: [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+Prüfstand je Aufgabe: [TASKS.md](TASKS.md).

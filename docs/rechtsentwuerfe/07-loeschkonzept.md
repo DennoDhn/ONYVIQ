@@ -1,6 +1,6 @@
 # Lösch- und Aufbewahrungskonzept
 
-> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.8.0.
+> **ENTWURF – NICHT GEPRÜFT, NICHT VERÖFFENTLICHEN.** Dieser Text ist eine Arbeitsgrundlage und keine Rechtsberatung. Eine Fachperson muss ihn prüfen, bevor er gilt. Angaben in 【Klammern】 fehlen und stammen vom Betreiber. Technischer Stand: v0.9.0.
 
 Die Fristen setzt der Server stündlich selbst um. Bei mehreren Werten steht der Name der Einstellung in `/etc/onyviq/onyviq.env`.
 
@@ -29,13 +29,22 @@ Die Fristen setzt der Server stündlich selbst um. Bei mehreren Werten steht der
 | Zurückgezogene Beiträge in Signal | 180 Tage | – | automatisch |
 | Fehlerberichte ohne Personenbezug | 30 Tage | – | automatisch |
 | Messwerte des Betriebs | 14 Tage | – | automatisch |
+| Support-Anfragen | 365 Tage nach Abschluss | `TICKET_RETENTION_DAYS` | automatisch |
+| E-Mails im Council | 365 Tage nach der letzten Nachricht, Spam 30 Tage | `MAIL_RETENTION_DAYS` | automatisch; Anhänge liegen bei Resend 【Frist dort prüfen】 |
+| Übersicht verschickter E-Mails | 90 Tage, Newsletter 400 Tage | – | automatisch; der Inhalt entfällt mit der Übergabe |
+| Gesperrte E-Mail-Adressen (Prüfwert) | ohne Frist | – | **offen**; Freigabe im Council |
+| Newsletter: unbestätigte Bestellung | 7 Tage | – | automatisch |
+| Newsletter: Nachweis der Einwilligung (Prüfwert) | ohne Frist | – | **offen** |
+| Aktive Tage (Prüfwert des Kontos) | 35 Tage | – | automatisch, sofort bei Widerspruch oder Löschung |
+| Tagessummen der Statistik | 730 Tage | `METRICS_RETENTION_DAYS` | automatisch |
+| Exportpakete | 14 Tage | `EXPORT_RETENTION_DAYS` | automatisch |
 | Protokolle von Webserver und System | 14 Tage | logrotate, journald | automatisch |
 | Sicherungskopien | 14 Tage | `KEEP_DAYS` | automatisch, am zweiten Ort 【dort einrichten】 |
 | Entfernte Bilder (Modul aus) | bis zur nächsten vollen Stunde | – | automatisch |
 
 ## Was beim Löschen eines Kontos geschieht
 
-**Weg:** E-Mail, Passwort, zweiter Faktor, Passkeys, Sitzungen, Profil, Texte aller Nachrichten, Bilder, Reaktionen, gespeicherte Nachrichten, Blockierungen, Mitteilungen, Dank, Erinnerungen, Spiele, Raumvorschläge, Push-Adressen, Nachweise, Freigaben, Anträge, Zugehörigkeit zu geschützten Bereichen, gefolgte Themen. Vom Pseudonym bleibt eine leere Hülle ohne Verbindung.
+**Weg:** E-Mail, Passwort, zweiter Faktor, Passkeys, Sitzungen, Profil, Texte aller Nachrichten, Bilder, Reaktionen, gespeicherte Nachrichten, Blockierungen, Mitteilungen, Dank, Erinnerungen, Spiele, Raumvorschläge, Push-Adressen, Nachweise, Freigaben, Anträge, Zugehörigkeit zu geschützten Bereichen, gefolgte Themen, Region, Newsletter, Stimmen, Support-Anfragen, aktive Tage. Vom Pseudonym bleibt eine leere Hülle ohne Verbindung.
 **Bleibt:** ein Platzhalter „Gelöscht-…“, damit Gespräche anderer lesbar bleiben; Fälle, Maßnahmen und Protokoll nach ihren Fristen.
 **Sicherungskopien:** Die Kennung gelöschter Konten steht in einer Datei neben der Datenbank. Nach dem Zurückspielen wird die Löschung wiederholt.
 

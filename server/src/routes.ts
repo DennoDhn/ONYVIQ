@@ -14,7 +14,7 @@ import * as insights from './insights';
 import * as mailroom from './mailroom';
 import * as newsletter from './newsletter';
 import { digest } from './digest';
-import { mailFigures, mailLog } from './outbox';
+import { mailFigures, mailLog, validAddress } from './outbox';
 import * as personal from './personal';
 import { activity } from './rooms';
 import { authenticate, may, requestToken, type Me } from './session';
@@ -158,6 +158,8 @@ export function extraRoutes({ server, ctx, open, route, module }: Wiring) {
     if (!may(me, 'mail.manage')) throw forbidden();
     return { figures: await mailFigures(ctx), log: await mailLog(ctx, query.status) };
   });
+
+  route('POST', '/council/mail/release-address', { body: z.object({ address: z.string().trim().max(254).refine(validAddress, 'Bitte gib eine gültige E-Mail-Adresse ein.'), reason: z.string().trim().min(5, 'Bitte nenne einen Grund.').max(300) }) }, (me, { body }) => mailroom.releaseAddress(ctx, me, body.address, body.reason));
 
   /* ------------------------------------------------------ figures, export */
 

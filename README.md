@@ -33,14 +33,16 @@ Alle Änderungen dieser Version, Messwerte und offene Punkte: [docs/v0.5.md](doc
 
 ## Live-App und Server
 
-Seit v0.6.0 gibt es neben der Demo eine Live-App mit eigenem Server: echte Konten, Echtzeit-Chat, private Nachrichten und wirksame Moderation. Sie ist entwickelt und getestet, aber noch nirgends in Betrieb. Geplant ist zuerst eine geschlossene Alpha nur mit Einladung.
+Seit v0.6.0 gibt es neben der Demo eine Live-App mit eigenem Server: echte Konten, Echtzeit-Chat, private Nachrichten und wirksame Moderation. Die Teilnahme ist nur mit Einladung vorgesehen.
 
-- [Stand aller Aufgaben](docs/DEVELOPMENT_STATUS.md)
-- [Erweiterungen in v0.8](docs/EXTENSION_MATRIX.md) und [geschützte Räume](docs/PROTECTED_SPACES.md)
+- [Stand aller Aufgaben](docs/TASKS.md) und [Prüfung von 0.9.0](docs/QUALITY_0.9.0.md)
+- [Geschützte Räume](docs/PROTECTED_SPACES.md)
+- [Übergabe an Codex](docs/CODEX_HANDOVER_0.9.0.md)
+- [E-Mail über Resend](docs/RESEND.md), [Insights](docs/INSIGHTS.md), [Intelligence Export](docs/INTELLIGENCE_EXPORT.md)
 - **[Ersteinrichtung auf dem VPS](docs/VPS_ERSTEINRICHTUNG.md)**, Schritt für Schritt
 - [Server einrichten](docs/SERVER_SETUP.md)
 - [Betrieb und Auslieferung](docs/DEPLOYMENT.md)
-- [Testbericht](docs/TEST_REPORT.md)
+- [Testbericht 0.8.1](docs/TEST_REPORT.md)
 - [Release-Checkliste](docs/RELEASE_CHECKLIST.md)
 - [Entwürfe für Rechtstexte und Moderation (ungeprüft)](docs/rechtsentwuerfe/README.md)
 
@@ -63,6 +65,7 @@ npm run e2e:live     # Live-App im Browser, mehrere Personen
 npm run load         # Lastmessung
 npm run load:system  # Gesamtsystem unter den Grenzen eines kleinen Servers
 npm run release      # Paket für den Server
+npm run tasks        # docs/TASKS.md aus docs/tasks.json erzeugen
 ```
 
 ## Demo auf GitHub Pages

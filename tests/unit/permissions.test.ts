@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { canAssignRole, decide, type Actor } from '../../src/domain/permissions';
+import { readFileSync } from 'node:fs';
+import { PERMISSION_LABEL } from '../../src/domain/permissionLabels';
+import { canAssignRole, decide, ROLE_PERMISSIONS, type Actor, type Permission } from '../../src/domain/permissions';
 import type { PermissionGrant, Role, Scope } from '../../src/domain/types';
 
 const grant = (role: Role, scope: Scope = { kind: 'global' }, probation = false): PermissionGrant => ({ role, scope, grantedBy: 'p-owner', grantedAt: '2026-01-01T00:00:00Z', probation });
@@ -97,4 +99,14 @@ describe('role assignment', () => {
     expect(canAssignRole(owner, 'x', 'moderator', true).allowed).toBe(true);
     expect(canAssignRole(member('m', [grant('moderator')]), 'x', 'host', true).allowed).toBe(false);
   });
+});
+
+it('docs/permission-matrix.md states what the code grants', () => {
+  const doc = readFileSync('docs/permission-matrix.md', 'utf8');
+  for (const [id, label] of Object.entries(PERMISSION_LABEL)) {
+    const line = doc.split('\n').find((l) => l.startsWith(`| ${label} (\`${id}\`) |`));
+    const has = Object.entries(ROLE_PERMISSIONS).filter(([, p]) => p.includes(id as Permission)).map(([r]) => r);
+    const all = Object.keys(ROLE_PERMISSIONS);
+    expect(line?.split(' | ')[1]?.replace(/ \|$/, ''), id).toBe(has.length === all.length ? 'alle' : has.length === all.length - 1 && !has.includes('member') ? 'alle außer member' : has.join(', ') || '–');
+  }
 });

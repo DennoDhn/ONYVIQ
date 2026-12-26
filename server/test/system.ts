@@ -9,6 +9,7 @@ import { readdirSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
 import pg from 'pg';
 import { WebSocket } from 'ws';
+import { EXPORT_AREA_IDS } from '../../src/domain/exportAreas';
 import { hashPassword } from '../src/crypto';
 import { HOST, PORT, address, openBox, q, sleep } from './box';
 
@@ -32,6 +33,15 @@ try {
   // A history of 200,000 messages, so that the database does not simply fit into its cache.
   await c.query(`insert into messages (channel_id, seq, rev, author_id, text, created_at) select 'global', i, i, (select id from users order by id limit 1), 'Verlauf ' || i || ' ' || md5(i::text) || ' ' || md5((i * 7)::text), now() - (200001 - i) * interval '20 seconds' from generate_series(1, 200000) i`);
   await c.query(`update channels set last_seq = 200000, last_rev = 200000 where id = 'global'`);
+  // Two years of figures, several hundred rooms, and one person with rights for the evaluation.
+  await c.query(`insert into channels (id, kind) select 'load-' || i, 'room' from generate_series(1, 300) i`);
+  await c.query(`insert into rooms (id, slug, name, description, kind, category, position) select 'load-' || i, 'load-' || i, (array['Garten','Reisen','Kochen','Filme','Bücher','Musik','Technik','Sport'])[1 + i % 8] || ' ' || i, 'Synthetischer Raum', 'open', 'lounge', 100 + i from generate_series(1, 300) i`);
+  await c.query(`insert into metrics_daily (day, metric, dim, value) select current_date - d, m, dim, 20 + d % 7 from generate_series(1, 729) d, (values ('visit','guest'),('visit','member'),('active.day',''),('active.week',''),('active.month',''),('messages.open',''),('register.done',''),('http.ms','25'),('http.ms','50'),('visit.os','Windows'),('visit.browser','Chrome 140'),('visit.device','phone')) x(m, dim)`);
+  await c.query(`insert into metrics_daily (day, metric, dim, value) select current_date - d, m, 'load-' || i, 5 + i % 9 from generate_series(1, 90) d, generate_series(1, 300) i, unnest(array['room.messages','room.writers']) m`);
+  await c.query(`insert into wishes (user_id, kind, title, body, status) select id, 'feature', 'Wunsch ' || row_number() over (), 'x', 'open' from users limit 200`);
+  const [analyst] = (await c.query(`update users set role_checked_at = now() where id = (select id from users where email = 'l1@example.org') returning id`)).rows as { id: string }[];
+  await c.query(`insert into role_grants (user_id, role, scope_kind) values ($1, 'administrator', 'global')`, [analyst!.id]);
+  await c.query('update sessions set mfa = true where user_id = $1', [analyst!.id]);
   await c.query('vacuum analyze');
   await c.end();
 
@@ -120,6 +130,17 @@ try {
     add((async () => { const t = performance.now(); const rs = [await http(i, 'GET', '/'), ...(await Promise.all(assets.map((a) => http(i, 'GET', a)))), await http(i, 'GET', '/api/bootstrap'), await http(i, 'GET', '/api/channels/global/messages')]; const bad = rs.find((r) => r.status !== 200); count(bad ?? { status: 200, ms: performance.now() - t }, pages, 'open'); })());
   }, 1000);
   const signins = setInterval(() => { const i = (visitor * 7) % connections; add(http(i, 'POST', '/api/login', { email: `l${i + 1}@example.org`, password: PASSWORD }).then((r) => count(r, logins, 'login'))); }, 2000);
+  // The parts new in 0.9 at the same time: each opening of the app is counted, and every ten seconds the team looks at figures and builds a full export.
+  const beacons = setInterval(() => add(http(visitor % connections, 'POST', '/api/count', { event: 'start', screen: 'xs', touch: true, version: '0.9.0' }).then((r) => count(r, [], 'count'))), 200);
+  const desk: Record<string, number[]> = { insights: [], operation: [], advice: [], export: [] };
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(Date.now());
+  const from = new Date(Date.now() - 89 * 86_400_000).toISOString().slice(0, 10);
+  let round = 0;
+  const evaluation = setInterval(() => add((async () => {
+    for (const [what, path] of [['insights', 'insights?days=90'], ['operation', 'operation'], ['advice', 'advice']] as const) count(await http(0, 'GET', `/api/council/${path}`), desk[what]!, what);
+    // At most twelve an hour are allowed.
+    if (round++ < 10) count(await http(0, 'POST', '/api/council/exports', { areas: EXPORT_AREA_IDS, from, to: today }), desk.export!, 'export');
+  })()), 10_000);
   let expected = 0;
   for (let n = 0; n < rate * seconds; n++) {
     await sleep(Math.max(0, begin + (n * 1000) / rate - performance.now()));
@@ -128,7 +149,7 @@ try {
     if (sent.size > 5000) sent.delete(sent.keys().next().value!);
     add(http(n % connections, 'POST', '/api/messages', { channelId: 'global', clientId: randomUUID(), text }).then((r) => { if (r.status === 200) expected += connections; count(r, accepted, 'send'); }));
   }
-  for (const t of [visits, signins, watch, peaks]) clearInterval(t);
+  for (const t of [visits, signins, watch, peaks, beacons, evaluation]) clearInterval(t);
   const wall = (performance.now() - begin) / 1000;
   const cpu = cpuSeconds() - cpu0;
   const thr1 = box.throttled();
@@ -161,6 +182,7 @@ try {
     acceptMs: { p50: q(accepted, 50), p95: q(accepted, 95) },
     openAppMs: { n: pages.length, p50: q(pages, 50), p95: q(pages, 95) },
     signInMs: { n: logins.length, p50: q(logins, 50), p95: q(logins, 95) },
+    evaluationMs: Object.fromEntries(Object.entries(desk).map(([k, v]) => [k, { n: v.length, p50: q(v, 50), max: Math.round(Math.max(0, ...v)) }])),
     cpuPercent: Math.round((cpu / wall) * 100),
     throttledPercent: Math.round((((thr1.nr_throttled ?? 0) - (thr0.nr_throttled ?? 0)) / Math.max(1, (thr1.nr_periods ?? 0) - (thr0.nr_periods ?? 0))) * 100),
     memoryMb: { idle, connected, after, peakWithoutCache: peak },

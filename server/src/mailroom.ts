@@ -8,7 +8,7 @@ import type { Q, Row } from './db';
 import { AppError, conflict, forbidden, invalid, notFound } from './errors';
 import { MailRefused, resendApi } from './mail';
 import { clean, cleanLine, htmlToText, parseAddress } from './mailText';
-import { mailMac, validAddress } from './outbox';
+import { mailHint, mailMac, validAddress } from './outbox';
 import { may, type Me } from './session';
 import { count } from './stats';
 import { openFromMail, replyFromMail } from './support';
@@ -400,6 +400,16 @@ export async function configureBox(c: Ctx, me: Me, id: string, p: { name?: strin
     if ((p.autoReply ?? b.auto_reply) && !text) throw invalid('Für die Eingangsbestätigung fehlt ein Text.', { fields: { autoText: 'Bitte schreibe einen Text.' } });
     await q.run('update mailboxes set name = coalesce($2, name), purpose = coalesce($3, purpose), auto_reply = coalesce($4, auto_reply), auto_text = $5, signature = coalesce($6, signature) where id = $1', [id, p.name ?? null, p.purpose ?? null, p.autoReply ?? null, text, p.signature === undefined ? null : clean(p.signature).trim()]);
     await audit(q, me, { permission: 'mail.manage', action: 'mailbox.update', objectType: 'mailbox', objectId: id });
+  });
+}
+
+/** After a bounce or complaint nothing goes to an address any more, not even a link for the password. A person can lift that. */
+export async function releaseAddress(c: Ctx, me: Me, address: string, reason: string) {
+  const entry = { action: 'mail.release-address', objectType: 'mail', objectId: mailHint(address) };
+  await requirePermission(c.db, me, 'mail.manage', entry);
+  await c.db.tx(async (q) => {
+    if (!(await q.run('delete from mail_suppressions where mac = $1', [mailMac(c, address)]))) throw notFound('Diese Adresse ist nicht gesperrt.');
+    await audit(q, me, { ...entry, permission: 'mail.manage', reason });
   });
 }
 

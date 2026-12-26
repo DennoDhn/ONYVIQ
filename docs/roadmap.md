@@ -1,8 +1,9 @@
 # Roadmap
 
-1. **Jetzt:** Server einrichten ([SERVER_SETUP.md](SERVER_SETUP.md)), Stufe A der [Release-Checkliste](RELEASE_CHECKLIST.md).
-2. **Geschlossene Alpha:** Stufe B, Einladungen für eine kleine Gruppe, Messung auf dem VPS.
-3. **1.0:** Stufe C mit rechtlicher Freigabe und unabhängigem Sicherheitstest.
-4. **Danach:** private Bilder (Stufe D), ONYVIQ Signal (Stufe E), Spiele (Stufe F), Nachweise (Stufe G), Safe Zone (Stufe H), CSS weiter zusammenführen.
+1. **0.9.0:** auf dem Server einspielen und Resend im Testbetrieb prüfen ([Übergabe](CODEX_HANDOVER_0.9.0.md)).
+2. **Geschlossene Alpha:** Stufe B der [Release-Checkliste](RELEASE_CHECKLIST.md), Einladungen für eine kleine Gruppe, Messung auf dem VPS.
+3. **Nächste Version:** aus dem ersten [Intelligence Export](INTELLIGENCE_EXPORT.md), den Wünschen und den Anfragen planen.
+4. **1.0:** Stufe C mit rechtlicher Freigabe und unabhängigem Sicherheitstest.
+5. **Danach, je nach Freigabe:** Newsletter, private Bilder, Signal, Spiele, Nachweise, Safe Zone.
 
-Der Stand jeder Aufgabe steht in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+Der Stand jeder Aufgabe steht in [TASKS.md](TASKS.md).

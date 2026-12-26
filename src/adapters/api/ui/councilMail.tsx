@@ -469,8 +469,37 @@ function BoxSheet({ box, onClose }: { box: Mailbox; onClose: () => void }) {
 }
 
 const KIND: Record<string, string> = { verify: 'Adresse bestätigen', invite: 'Einladung', reset: 'Passwort zurücksetzen', 'password-changed': 'Passwort geändert', 'email-confirm': 'Neue Adresse bestätigen', 'email-requested': 'Adressänderung angefordert', 'email-changed': 'Adresse geändert', security: 'Sicherheit', 'deletion-planned': 'Löschung vorgemerkt', 'deletion-done': 'Konto gelöscht', ticket: 'Supportantwort', digest: 'Erinnerung', newsletter: 'Newsletter', 'newsletter-confirm': 'Newsletter bestätigen', 'newsletter-test': 'Newsletter-Test', receipt: 'Eingangsbestätigung', reply: 'Post aus dem Council', ops: 'Betriebswarnung' };
+function Release({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [address, setAddress] = useState('');
+  const [reason, setReason] = useState('');
+  const { busy, failure, run } = useSubmit();
+  return (
+    <Sheet open onClose={onClose} kind="dialog" size="sm" title="Adresse freigeben" subtitle="Danach verschickt ONYVIQ wieder E-Mails dorthin. Nach einer Beschwerde nur, wenn die Person das selbst möchte.">
+      <form
+        className="reg-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!(await run(() => desk.releaseAddress(address, reason)))) return;
+          toast('Die Adresse ist wieder frei.');
+          onDone();
+          onClose();
+        }}
+      >
+        <Problem failure={failure} />
+        <Field label="E-Mail-Adresse" type="email" inputMode="email" autoComplete="off" required maxLength={254} value={address} onChange={(e) => setAddress(e.target.value)} error={failure?.fields.address} />
+        <Field label="Grund" required minLength={5} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} error={failure?.fields.reason} hint="Steht im Protokoll." />
+        <p className="hint">Auch Resend sperrt solche Adressen. Dort muss der Eintrag unter „Suppressions“ ebenfalls entfernt werden.</p>
+        <Button variant="primary" block type="submit" disabled={busy}>
+          Freigeben
+        </Button>
+      </form>
+    </Sheet>
+  );
+}
+
 function Delivery() {
   const [status, setStatus] = useState('');
+  const [release, setRelease] = useState(false);
   const { data, state, reload } = useList(() => desk.delivery(status || undefined));
   const first = useRef(true);
   useEffect(() => {
@@ -490,6 +519,12 @@ function Delivery() {
         <Card label="In der Warteschlange" value={num(f.waiting)} note={f.oldestWaiting ? `Älteste seit ${dateTime(f.oldestWaiting)}` : 'Nichts wartet'} />
         <Card label="Gesperrte Adressen" value={num(f.suppressed)} note="Nach Rückläufern und Beschwerden" />
       </div>
+      {f.suppressed > 0 && (
+        <Button size="sm" onClick={() => setRelease(true)}>
+          Adresse freigeben
+        </Button>
+      )}
+      {release && <Release onClose={() => setRelease(false)} onDone={() => void reload()} />}
       {f.paused && <p className="banner">Der Versand pausiert bis {dateTime(f.paused)}.</p>}
       {f.problem && <p className="banner">Letzte Störung ({dateTime(f.problem.at)}): {f.problem.text}</p>}
       <Bars rows={f.byKind.map((k) => ({ name: KIND[k.kind] ?? k.kind, n: k.n }))} />

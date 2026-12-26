@@ -341,6 +341,8 @@ export async function patchPrefs(c: Ctx, me: Me, patch: Partial<UserPreferences>
   const next = sanitizePrefs(patch, before);
   await c.db.run('update profiles set prefs = $2 where user_id = $1', [me.id, JSON.stringify(next)]);
   c.people.invalidate(me.id);
+  // Objecting also takes back the days already noted.
+  if (!next.statistics && before.statistics) await c.db.run('delete from active_days where who = $1', [c.keys.pseudonym('active', me.id)]);
   if (next.showPresence !== before.showPresence) c.hub.presenceChanged(me.id);
   if (next.allowRequests === 'nobody' && before.allowRequests !== 'nobody') {
     // Fully off also withdraws what is still waiting for an answer.

@@ -2,6 +2,29 @@
 
 Bis v0.5.0 gab es nur die Demo ohne echte Konten und ohne echten Nachrichtenaustausch.
 
+## 0.9.0 – 26.12.2026
+
+Ausbau zur vollständigen Plattform. Stand aller Aufgaben: [docs/TASKS.md](docs/TASKS.md), Prüfung: [docs/QUALITY_0.9.0.md](docs/QUALITY_0.9.0.md), Installation: [docs/CODEX_HANDOVER_0.9.0.md](docs/CODEX_HANDOVER_0.9.0.md).
+
+### Neu
+- **E-Mail über Resend** mit dauerhafter Warteschlange, Zustellstatus, Testbetrieb und einheitlichen Vorlagen. Ohne Schlüssel bleibt der Versand aus.
+- **Postfächer im Council** mit eigenen Rechten; Datenschutz und Sicherheit vertraulich und mit Protokoll.
+- **Hilfe und Support**: Anfragen in der App und per E-Mail in einem Verlauf.
+- **Erste Schritte** nach der Registrierung, überspringbar und wieder aufrufbar.
+- **Räume**: Aktivität, zuletzt besucht, stumm, Filter und Suche, die einen Tippfehler verzeiht, auch bei mehreren hundert Räumen.
+- **Freiwillige Region** für Vorschläge, nie öffentlich.
+- **Wünsche** vorschlagen, abstimmen, verfolgen.
+- **Ankündigungen** in der App. **Newsletter** mit doppelter Bestätigung, abgeschaltet bis zur rechtlichen Prüfung.
+- **Installationshilfe** passend zu Gerät und Browser.
+- **Insights, Empfehlungen und Betriebsübersicht** ohne fremde Dienste. Kleine Gruppen bleiben verborgen, Widerspruch im Profil.
+- **Intelligence Export** mit Datenschutzprüfung und befristetem Lesezugang.
+- Neue Rollen: `mailagent`, `privacyofficer`, `securityofficer`, `newseditor`, `analyst`.
+- E-Mail-Adresse ändern, Sicherheitsmails, Einladung per E-Mail.
+
+### Geändert
+- Der Council ist in Gruppen gegliedert und lädt seine Bereiche einzeln.
+- Eine einzige Aufgabenliste ersetzt die Matrizen aus 0.8.
+
 ## 0.8.3 – 26.12.2026
 
 Mobile Fehlerbehebung und Update-Weg. Einzelheiten: [docs/QUALITY_0.8.3.md](docs/QUALITY_0.8.3.md).

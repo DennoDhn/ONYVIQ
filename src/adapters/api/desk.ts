@@ -49,6 +49,7 @@ export const desk = {
   deleteDraft: (id: Id) => ok(() => api('DELETE', `/council/mail/drafts/${id}`)),
   configureBox: (id: string, p: { autoReply?: boolean; autoText?: string; signature?: string }) => ok(() => api('PATCH', `/council/mail/boxes/${id}`, p)),
   delivery: (status?: string) => get<{ figures: MailFigures; log: MailLogRow[] }>(`/mail/delivery${query({ status })}`),
+  releaseAddress: (address: string, reason: string) => api('POST', '/council/mail/release-address', { address, reason }),
 
   tickets: (f: TicketFilter) => get<{ items: DeskTicket[]; more: boolean; categories: SupportCategory[] }>(`/tickets${query(f)}`),
   ticket: (id: Id) => get<DeskTicketDetail>(`/tickets/${id}`),

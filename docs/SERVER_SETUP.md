@@ -28,7 +28,7 @@ Beim Domainanbieter eintragen:
 | AAAA | `@`, `www` | IPv6-Adresse, nur wenn der Server wirklich eine hat |
 
 Vorhandene AAAA-Einträge, die woanders hinzeigen, löschen. Sonst schlägt das Zertifikat fehl.
-Für E-Mail-Versand kommen SPF, DKIM und DMARC nach den Vorgaben des Mailanbieters dazu.
+Für E-Mail kommen Einträge nach [RESEND.md](RESEND.md) dazu.
 
 Prüfen: `getent ahosts example.org` muss die Adresse des Servers zeigen.
 
@@ -108,9 +108,9 @@ HTML-Dateien nach `/etc/onyviq/legal/` legen und in `/etc/onyviq/onyviq.env` ein
 sudo onyviq check-config && sudo systemctl restart onyviq
 ```
 
-Alle Einstellungen stehen mit Erklärung in [`deploy/config/.env.example`](../deploy/config/.env.example). Bis zur jeweiligen Freigabe in der [Release-Checkliste](RELEASE_CHECKLIST.md) bleiben aus: öffentliche Registrierung, private Bilder, ONYVIQ Signal, Spiele, Nachweise und die Safe Zone.
+Alle Einstellungen stehen mit Erklärung in [`deploy/config/.env.example`](../deploy/config/.env.example). Bis zur jeweiligen Freigabe in der [Release-Checkliste](RELEASE_CHECKLIST.md) bleiben aus: öffentliche Registrierung, Newsletter, private Bilder, ONYVIQ Signal, Spiele, Nachweise und die Safe Zone.
 
-- **E-Mail** (`SMTP_URL`): nötig für „Passwort vergessen“. Ohne E-Mail setzt `sudo onyviq set-password --email …` ein neues Passwort.
+- **E-Mail** über Resend: [RESEND.md](RESEND.md). Nötig für „Passwort vergessen“, Einladungen und die Postfächer im Council. Ohne E-Mail setzt `sudo onyviq set-password --email …` ein neues Passwort.
 - **Push**: `sudo onyviq vapid` erzeugt die Schlüssel für die drei `VAPID_`-Zeilen.
 
 ## 9. Weiterer Administrationszugang
