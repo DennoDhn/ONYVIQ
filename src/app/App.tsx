@@ -134,7 +134,7 @@ function Shell() {
   const signal = features.signal;
   const NAV = signal ? NAV_ALL : NAV_WITHOUT_SIGNAL;
 
-  // Switched off, the module's address shows Global.
+  // Give unavailable routes an explicit way back.
   const off = (section === 'signal' && !signal) || (section === 'safe-zone' && !features.safeZone);
   const Extra = off ? undefined : SCREENS[section];
   const Access = SCREENS.access;
@@ -154,7 +154,12 @@ function Shell() {
       screen = <CouncilScreen tab={detail} />;
       break;
     default:
-      screen = Extra ? <Extra detail={detail} /> : <GlobalScreen />;
+      screen = Extra ? <Extra detail={detail} /> : section === 'global' ? <GlobalScreen /> : (
+        <div className="screen screen--center">
+          <h1>{off ? 'Dieser Bereich ist deaktiviert' : 'Seite nicht gefunden'}</h1>
+          <a className="text-link" href="#/global">Zum Global Chat</a>
+        </div>
+      );
   }
   const nested = (section === 'rooms' || section === 'private') && !!detail;
   const isGlobal = !['rooms', 'private', 'profile', 'council'].includes(section) && !Extra;

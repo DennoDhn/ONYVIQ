@@ -302,7 +302,7 @@
   flex: none;
   display: grid;
   grid-template-columns: repeat(var(--nav-n, 4), 1fr);
-  padding: 0 max(6px, var(--safe-left)) var(--safe-bottom) max(6px, var(--safe-right));
+  padding: 0 max(6px, var(--safe-right)) var(--safe-bottom) max(6px, var(--safe-left));
 }
 .tabbar__item {
   position: relative;

@@ -46,6 +46,21 @@ export default defineConfig({
     },
     live && {
       name: 'onyviq-live',
+      buildStart() {
+        for (const file of ['01-impressum', '02-datenschutz', '03-nutzungsbedingungen']) {
+          const slug = file.slice(3);
+          const text = readFileSync(at('./docs/rechtsentwuerfe/' + file + '.md'), 'utf8').replace(/\r/g, '');
+          const lines = text.split('\n').filter((s) => s && !s.startsWith('> **ENTWURF'));
+          const html = lines.map((line) => {
+            const tag = line.startsWith('# ') ? 'h1' : line.startsWith('## ') ? 'h2' : 'p';
+            const body = line.replace(/^#+ /, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            return '<' + tag + '>' + body + '</' + tag + '>';
+          }).join('\n');
+          this.emitFile({ type: 'asset', fileName: 'entwurf-' + slug + '.html',
+            source: '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Entwurf · ONYVIQ</title><link rel="stylesheet" href="/entwurf.css"><main><strong>Interner Entwurf · ungeprüft und nicht freigegeben</strong><p>Angaben in 【Klammern】 sind noch offen.</p>' + html + '</main></html>' });
+        }
+        this.emitFile({ type: 'asset', fileName: 'entwurf.css', source: 'body{background:#12151a;color:#faf7ed;font:1rem/1.6 system-ui;margin:0}main{max-width:65ch;margin:auto;padding:2rem 5%;overflow-wrap:anywhere}strong,h2{color:#eed09c}h1{line-height:1.15}' });
+      },
       transformIndexHtml: (html: string) => html.replace(' Öffentliche Demo-Vorschau mit ausschließlich fiktiven Inhalten.', ''),
       // Demo pictures live in the public folder and must not reach the live site.
       writeBundle: () => rmSync(at('./dist-live/demo'), { recursive: true, force: true }),

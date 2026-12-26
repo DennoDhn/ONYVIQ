@@ -83,6 +83,10 @@ export const TEXT = {
 const ENV: Record<string, string> = { alpha: 'Geschlossene Alpha', development: 'Entwicklung', test: 'Test' };
 
 /** Says which stage this is; production shows nothing. Team members without a second factor are told what is missing. */
+export function useNeedsMfa() {
+  return useAccount((s) => !!s.account?.mfaNeeded);
+}
+
 export function TopBar() {
   const env = useAccount((s) => ENV[s.env]);
   const mfa = useAccount((s) => s.account?.mfaNeeded);
@@ -94,7 +98,7 @@ export function TopBar() {
         <strong>{env ?? 'Team'}</strong>
       </span>
       {mfa && (
-        <button className="demobar__btn" onClick={() => navigate('/profile')}>
+        <button className="demobar__btn" onClick={() => navigate('/profile/mfa')}>
           Zweiter Faktor fehlt
         </button>
       )}

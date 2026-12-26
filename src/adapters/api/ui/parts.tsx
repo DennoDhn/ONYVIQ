@@ -10,16 +10,16 @@ import { Problem, dateTime, useSubmit } from './form';
 export function LegalLinks() {
   const f = useApp((s) => s.features);
   const links = [
-    ['Impressum', f.imprint],
-    ['Datenschutz', f.privacy],
-    ['Nutzungsbedingungen', f.terms],
+    ['Impressum', f.imprint || '/entwurf-impressum.html'],
+    ['Datenschutz', f.privacy || '/entwurf-datenschutz.html'],
+    ['Nutzungsbedingungen', f.terms || '/entwurf-nutzungsbedingungen.html'],
   ].filter((l): l is [string, string] => !!l[1]);
   if (!links.length) return null;
   return (
     <nav className="legal" aria-label="Rechtliches">
       {links.map(([label, url]) => (
         <a key={label} href={url} target="_blank" rel="noopener noreferrer">
-          {label}
+          {label}{url.startsWith('/entwurf-') ? ' (Entwurf)' : ''}
         </a>
       ))}
     </nav>

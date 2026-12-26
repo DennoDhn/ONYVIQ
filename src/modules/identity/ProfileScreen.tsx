@@ -4,8 +4,8 @@ import type { Density, EnterBehaviour, Interest, MotionPref, FxLevel, PresenceSt
 import { INTERESTS } from '../../domain/types';
 import { RANK_META, TITLE_META } from '../../domain/reputation';
 import { RANK_ORDER } from '../../domain/types';
-import { AccountSection, NotifyExtra, PersonNote, RankBasis, SCREENS, TEXT } from '#adapter/ui';
-import { toast, useApp, useMe } from '../../state/store';
+import { useNeedsMfa, AccountSection, NotifyExtra, PersonNote, RankBasis, SCREENS, TEXT } from '#adapter/ui';
+import { hasCouncil, toast, useApp, useMe } from '../../state/store';
 import { checkNick, loadProfile, setMe, setPrefs, toggleBlock } from '#adapter/later';
 import { ui } from '../../state/ui';
 import { useInstall } from '../../app/pwa';
@@ -32,6 +32,8 @@ function jumpTo(id: string) {
 
 export function ProfileScreen() {
   const me = useMe();
+  const council = useApp(hasCouncil);
+  const needsMfa = useNeedsMfa();
   const roleLabel = useApp((s) => s.roleLabel);
   const privateImages = useApp((s) => s.features.privateImages);
   const prefs = useApp((s) => s.prefs);
@@ -99,6 +101,8 @@ export function ProfileScreen() {
         </header>
 
         <nav className="profile-jump" aria-label="Profilbereiche">
+          {SCREENS.access && <button className="profile-jump__item" onClick={() => jumpTo('sec-account')}>Sicherheit</button>}
+          {(council || needsMfa) && <button className="profile-jump__item" onClick={() => navigate('/council')}>Council</button>}
           {JUMPS.map(([id, label]) => (
             <button key={id} className="profile-jump__item" onClick={() => jumpTo(id)}>
               {label}

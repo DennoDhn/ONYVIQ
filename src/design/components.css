@@ -796,12 +796,16 @@
   justify-content: center;
 }
 .overlay--dialog {
+  grid-template-columns: minmax(0, 1fr);
   z-index: var(--z-dialog);
   display: grid;
   place-items: center;
   padding: 16px;
 }
 .surface {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   color: var(--text-1);
@@ -1326,7 +1330,9 @@ code {
 }
 .codes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16ch), 1fr));
+  overflow-wrap: anywhere;
+  padding-inline-start: 0;
   gap: 8px;
   margin-bottom: 12px;
   user-select: all;
@@ -1398,4 +1404,33 @@ a.btn {
   .segmented:not(.segmented--sm) .segmented__item {
     padding-inline: 8px;
   }
+}
+
+
+.case-context, .surface__title, .identity__nick-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.council-picker {
+  display: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--r-control);
+  background: var(--surface-1);
+  color: var(--text-1);
+}
+@media (max-width: 899px) {
+  .council-picker { display: block; }
+  .council-tabs { margin-top: 8px; }
+  .app :is(input, textarea, select), .overlay :is(input, textarea, select), .welcome :is(input, textarea, select) {
+    font-size: max(16px, var(--fs-md, 1rem));
+  }
+  .app .segmented .segmented__item, .app .reactions .reaction { min-height: 36px; }
+  .identity__nick .identity__nick-text { white-space: normal; }
+  .app .interest { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+}
+@media (orientation: landscape) {
+  .app__body, .welcome { margin-left: var(--safe-left); margin-right: var(--safe-right); }
+  .overlay { left: var(--safe-left); right: var(--safe-right); }
 }

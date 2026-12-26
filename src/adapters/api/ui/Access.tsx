@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BadgeCheck, ChevronLeft, Clock, Mail, ShieldCheck, UserCheck, type LucideIcon } from 'lucide-react';
 import { OUTCOME_LABEL, type AccessDecision, type TrustOverview } from '../../../domain/trust';
-import { toast } from '../../../state/core';
+import { toast, useApp } from '../../../state/core';
 import { navigate } from '../../../app/router';
 import { Button, IconButton, Section } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
@@ -19,6 +19,7 @@ const done = async (fn: () => Promise<unknown>) => (await attempt(async () => (a
 
 /** What this person has proven, may enter, has asked for, and what was decided. */
 export function AccessScreen() {
+  const mail = useApp((s) => s.features.mail);
   const { data, state, reload } = useList(() => attempt(() => api<TrustOverview>('GET', '/trust')));
   const account = useAccount((s) => s.account);
   const [complaint, setComplaint] = useState<AccessDecision | null>(null);
@@ -47,7 +48,7 @@ export function AccessScreen() {
             <Section title="Nachweise" id="sec-proofs">
               <ul className="proofs">
                 <Proof icon={UserCheck} name="Altersangabe" state={data.declaredAdult ? `Selbst bestätigt am ${day(data.declaredAdult)}. Das ist kein geprüfter Nachweis.` : 'Nicht bestätigt'} ok={!!data.declaredAdult} />
-                <Proof icon={Mail} name="E-Mail-Adresse" state={data.email ? `Bestätigt am ${day(data.email)}` : 'Noch nicht bestätigt. Das geht im Profil unter „Konto“.'} ok={!!data.email} />
+                <Proof icon={Mail} name="E-Mail-Adresse" state={data.email ? `Bestätigt am ${day(data.email)}` : mail ? 'Noch nicht bestätigt. Das geht im Profil unter „Konto“.' : 'Der E-Mail-Versand ist derzeit deaktiviert.'} ok={!!data.email} />
                 {data.proofs.map((p) => (
                   <Proof
                     key={p.kind}

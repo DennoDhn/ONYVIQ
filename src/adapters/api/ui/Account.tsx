@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { BellRing, Download, Fingerprint, KeyRound, LogOut, MonitorSmartphone, ShieldCheck, Trash2 } from 'lucide-react';
 import { PASSWORD_MIN } from '../../../domain/registration';
 import { toast, useApp } from '../../../state/core';
+import { navigate, useRoute } from '../../../app/router';
 import { BUILD } from '../../../app/build';
 import { Button, Section } from '../../../design/components/primitives';
 import { Sheet } from '../../../design/components/Sheet';
@@ -30,8 +32,13 @@ type Panel = 'password' | 'passkeys' | 'mfa' | 'sessions' | 'delete' | null;
 export function AccountSection() {
   const a = useAccount((s) => s.account);
   const mail = useApp((s) => s.features.mail);
-  const [panel, setPanel] = useState<Panel>(null);
-  const close = useCallback(() => setPanel(null), []);
+  const direct = useRoute().parts[1] === 'mfa';
+  const [selected, setPanel] = useState<Panel>(null);
+  const panel = direct ? 'mfa' : selected;
+  const close = useCallback(() => {
+    setPanel(null);
+    if (direct) navigate('/profile');
+  }, [direct]);
   if (!a) return null;
   return (
     <Section title="Konto und Sicherheit" id="sec-account">
@@ -294,6 +301,15 @@ function MfaSheet({ onClose, enabled }: { onClose: () => void; enabled: boolean 
               </a>{' '}
               oder diesen Schlüssel dort eingeben:
             </p>
+            <QRCodeSVG value={setup.uri} size={176} marginSize={4} title="Mit der Authenticator-App scannen" style={{ maxWidth: '100%', height: 'auto', alignSelf: 'center' }} />
+            <Button type="button" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(setup.secret);
+                toast('Schlüssel kopiert. Leere danach die Zwischenablage.', 'positive');
+              } catch {
+                toast('Bitte den Schlüssel markieren und manuell kopieren.');
+              }
+            }}>Schlüssel kopieren</Button>
             <code className="secret">{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
             <Field label="Sechsstelliger Code aus der App" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
           </>

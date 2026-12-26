@@ -18,8 +18,8 @@ export default defineConfig({
     // One after the other: they share one chat, and WebKit draws slowly on machines without a graphics card.
     ...(process.env.ALL_ENGINES
       ? [
-          { name: 'webkit', testMatch: /talk|private/, timeout: 120_000, dependencies: ['live'], use: { ...devices['iPhone 15'], actionTimeout: 25_000 } },
-          { name: 'firefox', testMatch: /talk|private/, dependencies: ['webkit'], use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', testMatch: /talk|private|mobile/, timeout: 120_000, dependencies: ['live'], use: { ...devices['iPhone 15'], actionTimeout: 25_000 } },
+          { name: 'firefox', testMatch: /talk|private|mobile/, dependencies: ['webkit'], use: { ...devices['Desktop Firefox'] } },
         ]
       : []),
   ],

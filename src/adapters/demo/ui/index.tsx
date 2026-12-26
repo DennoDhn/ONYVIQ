@@ -102,6 +102,8 @@ export const Games = null as null | ((p: { conversationId: Id; open: boolean; on
 
 export const NotifyExtra = () => <p className="hint">In der Demo gibt es keine echten Push-Nachrichten. Die Schalter wirken auf Ton, Vibration und kurze Hinweise in der App.</p>;
 
+export function useNeedsMfa() { return false; }
+
 export function AccountSection() {
   const [confirmReset, setConfirmReset] = useState(false);
   return (

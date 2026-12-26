@@ -26,11 +26,9 @@ export function Entry() {
   const [action, token] = route.parts;
   // An invitation link leads straight to the form.
   const invited = action === 'join' ? token : undefined;
-  const [mode, setMode] = useState<Mode>(invited ? 'register' : 'start');
-  useEffect(() => {
-    if (invited) setMode('register');
-  }, [invited]);
-  const back = () => (navigate('/welcome'), setMode('start'));
+  const mode: Mode = invited ? 'register' : action === 'welcome' && (token === 'login' || token === 'register' || token === 'forgot' || token === 'refused') ? token : 'start';
+  const setMode = (next: Mode) => navigate(next === 'start' ? '/welcome' : '/welcome/' + next);
+  const back = () => setMode('start');
   useLayoutEffect(() => void document.querySelector('.welcome')?.scrollTo(0, 0), [mode, phase]);
 
   let body: ReactNode;
@@ -332,7 +330,7 @@ function Register({ code, onBack, onRefused }: { code?: string; onBack: () => vo
           <label className={`check ${err('termsAccepted') ? 'is-error' : ''}`}>
             <input type="checkbox" checked={form.termsAccepted} onChange={(e) => change('termsAccepted', e.target.checked)} />
             <span>
-              Ich stimme den {features.terms ? <a href={features.terms} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen</a> : 'Nutzungsbedingungen'} zu.
+              Ich stimme den <a href={features.terms || '/entwurf-nutzungsbedingungen.html'} target="_blank" rel="noopener noreferrer">Nutzungsbedingungen{features.terms ? '' : ' (ungeprüfter Entwurf)'}</a> zu.
             </span>
           </label>
           {err('termsAccepted') && <span className="hint is-error">{err('termsAccepted')}</span>}

@@ -75,14 +75,22 @@ test('the owner sets up the second factor; a report leads to a suspension that r
   // Without a second factor the role has no rights.
   await owner.goto('./#/council');
   await expect(owner.locator('.case-list, .council-tabs')).toHaveCount(0);
-  await owner.getByRole('button', { name: 'Zweiter Faktor fehlt' }).click();
-  await owner.getByRole('button', { name: /Zweiter Faktor: aus/ }).click();
+  await owner.getByRole('button', { name: 'Einrichtung starten' }).click();
   await owner.getByLabel('Passwort').fill(PASSWORD);
   await owner.getByRole('button', { name: 'Weiter', exact: true }).click();
   const secret = (await owner.locator('.secret').innerText()).replace(/\s/g, '');
   await owner.getByLabel(/Sechsstelliger Code/).fill(code(secret));
   await owner.getByRole('button', { name: 'Einschalten' }).click();
   await expect(owner.locator('.codes li')).toHaveCount(8);
+  for (const width of [320, 375, 393, 430]) {
+    await owner.setViewportSize({ width, height: 780 });
+    const fits = await owner.locator('.codes').evaluate((list) => {
+      const dialog = list.closest('[role=dialog]')!;
+      const box = dialog.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && list.scrollWidth <= list.clientWidth;
+    });
+    expect(fits).toBe(true);
+  }
   await owner.getByRole('button', { name: /gesichert/ }).click();
 
   const [an, bn] = [uniqueNick('Kiesel'), uniqueNick('Lotse')];

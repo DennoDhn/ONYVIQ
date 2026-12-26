@@ -9,7 +9,7 @@ import { ACTION_LABEL, hasCouncil, permit, roleLabel, useApp, useMe } from '../.
 import { caseTransition, loadAudit, loadCases, resolveCase } from '#adapter/later';
 import { navigate } from '../../app/router';
 import { CouncilNote, PolicyProbe, councilTabs } from '#adapter/council';
-import { TEXT } from '#adapter/ui';
+import { TEXT, useNeedsMfa } from '#adapter/ui';
 import { Sheet } from '../../design/components/Sheet';
 import { Avatar, Button, EmptyState, Segmented } from '../../design/components/primitives';
 
@@ -23,6 +23,16 @@ export function CouncilScreen({ tab = 'cases' }: { tab?: string }) {
     { value: 'audit', label: 'Audit', on: permit('audit.read').allowed, render: () => <Audit /> },
     { value: 'rights', label: 'Rechte', on: true, render: () => <Rights /> },
   ].filter((t) => t.on);
+  const needsMfa = useNeedsMfa();
+  if (needsMfa) {
+    return (
+      <div className="screen screen--center">
+        <EmptyState icon={<ShieldCheck size={22} />} title="Zweiten Faktor einrichten" action={<Button onClick={() => navigate('/profile/mfa')}>Einrichtung starten</Button>}>
+          Für den Council brauchst du zusätzlich zum Passwort eine Authenticator-App. Richte sie unter Konto und Sicherheit ein, um deine Teamrechte zu nutzen.
+        </EmptyState>
+      </div>
+    );
+  }
   if (!me || !actor || !access) {
     return (
       <div className="screen screen--center">
@@ -44,6 +54,9 @@ export function CouncilScreen({ tab = 'cases' }: { tab?: string }) {
             </p>
           </div>
         </header>
+        <select className="council-picker" aria-label="Council-Bereich" value={t.value} onChange={(event) => navigate('/council/' + event.target.value)}>
+          {tabs.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+        </select>
         <div className="council-tabs">
           <Segmented label="Bereich" value={t.value} onChange={(v) => navigate(`/council/${v}`)} options={tabs.map((x) => ({ value: x.value, label: x.label }))} />
         </div>
@@ -322,7 +335,7 @@ function Audit() {
         <table className="table">
           <thead>
             <tr>
-              <th>Zeit (UTC)</th>
+              <th>Ortszeit</th>
               <th>Person</th>
               <th>Aktion</th>
               <th>Objekt</th>
@@ -333,7 +346,7 @@ function Audit() {
           <tbody>
             {list.map((e) => (
               <tr key={e.id}>
-                <td className="num">{e.at.slice(5, 16).replace('T', ' ')}</td>
+                <td className="num">{new Date(e.at).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</td>
                 <td>
                   {profiles[e.actorId]?.nick ?? e.actorId}
                   <div className="muted small">{e.actorRoles.filter((r) => r !== 'member').join(', ') || 'member'}</div>
@@ -378,7 +391,7 @@ const SHOWN_PERMS: Permission[] = ['message.send', 'report.read', 'report.resolv
 function Rights() {
   return (
     <>
-      <p className="hint">Default deny: Rechte entstehen nur aus Rollen mit passendem Scope. Rank, Titel und Kosmetik verleihen keine Rechte. {TEXT.rightsNote}</p>
+      <p className="hint">Nur ausdrücklich zugewiesene Rollen geben Rechte im jeweiligen Bereich. Rang, Titel und Darstellung ändern daran nichts. {TEXT.rightsNote}</p>
       <TableWrap label="Berechtigungen je Rolle">
         <table className="table table--matrix">
           <thead>

@@ -1,7 +1,7 @@
 {
   "name": "onyviq",
   "private": true,
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "ONYVIQ – Connect Beyond. Premium-Textchat für Erwachsene: Web-App und Server.",
   "type": "module",
   "license": "UNLICENSED",
@@ -34,6 +34,7 @@
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/instrument-serif": "^5.3.1",
     "lucide-react": "^1.94.0",
+    "qrcode.react": "4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

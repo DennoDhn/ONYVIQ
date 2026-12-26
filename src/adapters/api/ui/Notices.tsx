@@ -56,6 +56,7 @@ export function NoticesScreen() {
       <div className="page">
         <header className="page-head page-head--council">
           <h1 className="page-head__title display">Mitteilungen</h1>
+          <Button size="sm" onClick={() => navigate('/global')}>Zum Global Chat</Button>
         </header>
         {failed && !items ? (
           <EmptyState title="Nicht geladen" action={<Button onClick={() => void load()}>Erneut versuchen</Button>}>
